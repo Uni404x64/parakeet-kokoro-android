@@ -9,34 +9,50 @@ Built on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (native C++), with
 2. Download the newest `SpeechKit404-buildN-npu.apk` and install it (allow "install unknown apps" for your browser once).
 3. First launch downloads the models once, about 600 MB. Wi-Fi recommended.
 
-Every push to `main` builds a new APK with GitHub Actions. Official builds are all signed with the same key, so a new one installs over the old one and keeps your history and themes.
+Every push to `main` builds an APK with GitHub Actions (kept as a workflow artifact). Commits marked `[release]`, or a manual run with **release** ticked, also publish it on the Releases page. Official builds are all signed with the same key, so a new one installs over the old one and keeps your history and themes.
 
 ## Tabs
 
 | Tab | What it does |
 |---|---|
-| **Speak** | Paste or type text, pick one of 54 Kokoro voices, set speed, play / pause / stop. Starts talking after the first sentence. Share or save the WAV. |
+| **Speak** | Paste or type text, pick one of 54 Kokoro voices from a searchable list (each with a sample button), set speed. **Read it** plays as it goes; **Make file only** writes the audio without playing, fine for hour-long scripts. Save as **MP3, M4A or WAV** to any folder you pick. |
 | **Files** | Pick any audio or video file (memo, mp3, m4a, opus, mp4…) and get a transcript. |
 | **YouTube** | Paste a link (or share from the YouTube app) → yt-dlp grabs the audio → Parakeet transcript. Built-in yt-dlp updater for when YouTube breaks things. |
 | **Live** | Live mic dictation. Talk, pause, the text appears. |
 | **History** | Every transcript saved on the phone. Search, copy, share, read aloud, delete. |
-| **Style** | Presets (Midnight, AMOLED, 404 Red, Synthwave, Terminal, Paper), per-color editor with hex, text sizes, corner roundness, monospace transcripts, save your own themes. Also the Engine settings. |
+| **Settings** | Appearance: presets (Midnight, AMOLED, 404 Red, Synthwave, Terminal, Paper), per-color editor with hex, text sizes, corner roundness, monospace transcripts, save your own themes. Engine: threads, NPU, yt-dlp updater. Pronunciations: teach Kokoro new words. |
 
 Every transcript has a one-tap **Copy**, plus Share and "read it aloud". Views: plain, paragraphs, or timestamped.
 
 **Share sheet:** share text to SpeechKit → Speak tab. Share a YouTube link → transcribes it right away. Share an audio/video file → Files tab transcribes it right away.
 
+## Text cleanup and pronunciations
+
+Kokoro skips anything that isn't in its dictionary, so the app cleans text first:
+
+- Numbers, money, percents, ordinals, years, decades, times, versions, `&`, `#5`, `°F`, web addresses → words ("$1,234.56" → "one thousand two hundred thirty four dollars and fifty six cents").
+- ALL-CAPS acronyms are spelled out (NPU → "N P U"). Normal words are never spelled letter by letter.
+- Plurals and past tenses the dictionary lacks are worked out from the base word and remembered.
+- Anything still unknown is listed under the Speak button after reading. Tap one to say how it sounds.
+
+Your fixes live in Settings → Pronunciations (`lexicon-custom.txt`), one per line:
+
+```
+Uni = you knee        # say it like these words
+Uni || j ˈ u n i      # exact phonemes, Kokoro dictionary style
+```
+
 ## NPU (Galaxy S25 Ultra, Snapdragon 8 Elite)
 
 | Part | Runs on |
 |---|---|
-| Parakeet transcription | **Hexagon NPU** via Qualcomm QNN (optional ~420 MB NPU pack, download from Style → Engine) |
+| Parakeet transcription | **Hexagon NPU** via Qualcomm QNN (optional ~420 MB NPU pack, download from Settings → Engine) |
 | Kokoro voices | CPU (sherpa-onnx has no NPU path for Kokoro) |
 | Silero speech detector | CPU (tiny, doesn't matter) |
 | yt-dlp | CPU |
 
 - The NPU model takes fixed 20-second chunks. Speech is split at pauses so that's invisible.
-- If the NPU fails to start, or crashes the app, the next launch drops back to CPU by itself and says so on the Style tab.
+- If the NPU fails to start, or crashes the app, the next launch drops back to CPU by itself and says so in Settings → Engine.
 - Any other phone just uses the CPU.
 
 ## How it's built
@@ -45,8 +61,9 @@ Every transcript has a one-tap **Copy**, plus Share and "read it aloud". Views: 
 - `sherpa-onnx` 2.0.4: CPU build from the official AAR; NPU build compiled from source in CI with `SHERPA_ONNX_ENABLE_QNN=ON` (see `scripts/build-sherpa-qnn.sh`, cached after the first run).
 - Speech never touches Python or PyTorch. yt-dlp needs Python, so it uses the bundled runtime from `youtubedl-android`, only to download audio.
 - Audio decoding: Android MediaCodec → 16 kHz mono → Silero VAD → Parakeet per segment.
+- MP3 / M4A export: the ffmpeg from `youtubedl-android` (the same binary yt-dlp uses, so only one ffmpeg ships).
 
 ## Notes
 
-- Release APKs are signed with a key kept in GitHub Actions secrets (`SIGNING_KEYSTORE_B64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_PASSWORD`, `SIGNING_KEY_ALIAS`). Forks and local builds without them get the standard debug key.
+- Signing: add one repository secret, `SIGNING_PASSWORD` (Settings → Secrets and variables → Actions → New repository secret), set to a long random password. The next build creates `signing/release.p12` locked with it, commits it, and signs every later build with it. Lose the password and you'd need a new key, which means uninstalling once. Forks and builds without the secret get the standard debug key.
 - Models live in the app's private storage. Uninstalling removes them.
