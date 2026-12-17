@@ -9,7 +9,12 @@ data class Segment(val startSec: Float, val endSec: Float, val text: String)
  * what Parakeet and its NPU build like), then Parakeet transcribes each one.
  * Feed it audio with [accept]; call [finish] at the end.
  */
-class Transcriber(private val engine: Engine, private val onSegment: (Segment) -> Unit) {
+class Transcriber(
+    private val engine: Engine,
+    /** Added to every timestamp, so a restarted dictation keeps counting up. */
+    private val offsetSec: Float = 0f,
+    private val onSegment: (Segment) -> Unit,
+) {
     private val vad: Vad
     private val window = 512
     private var pending = FloatArray(0)
@@ -50,7 +55,7 @@ class Transcriber(private val engine: Engine, private val onSegment: (Segment) -
             vad.pop()
             val text = engine.recognize(seg.samples)
             if (text.isNotBlank()) {
-                val start = seg.start / 16000f
+                val start = offsetSec + seg.start / 16000f
                 onSegment(Segment(start, start + seg.samples.size / 16000f, text))
             }
         }

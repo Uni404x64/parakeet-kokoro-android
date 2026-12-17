@@ -17,15 +17,18 @@ android {
         ndk { abiFilters += listOf("arm64-v8a") }
     }
 
-    // Release signing key comes from GitHub Actions secrets (see .github/workflows/build.yml).
-    // Without them (forks, local builds) the APK is signed with the standard debug key.
-    val ksFile = System.getenv("SIGNING_KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
+    // Release signing: CI makes signing/release.p12 once, locked with the SIGNING_PASSWORD
+    // repository secret, and reuses it so every build installs over the last one.
+    // Without the password (forks, local builds) the APK gets the standard debug key.
+    val ksFile = rootProject.file("signing/release.p12").takeIf { it.exists() }
+    val ksPassword = System.getenv("SIGNING_PASSWORD")?.takeIf { it.isNotEmpty() }
     signingConfigs {
-        if (ksFile != null) create("release") {
+        if (ksFile != null && ksPassword != null) create("release") {
             storeFile = ksFile
-            storePassword = System.getenv("SIGNING_STORE_PASSWORD")
-            keyAlias = System.getenv("SIGNING_KEY_ALIAS") ?: "speechkit"
-            keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+            storeType = "pkcs12"
+            storePassword = ksPassword
+            keyAlias = "speechkit"
+            keyPassword = ksPassword
         }
     }
 
@@ -50,6 +53,9 @@ android {
     packaging {
         // yt-dlp's bundled Python needs real files on disk
         jniLibs.useLegacyPackaging = true
+        // Leave these untouched: the QNN libs are prebuilt by Qualcomm, and the *.zip.so
+        // files are really zip archives that yt-dlp and ffmpeg unpack at runtime.
+        jniLibs.keepDebugSymbols += listOf("**/libQnn*.so", "**/libffmpeg.zip.so", "**/libpython.zip.so")
         resources.excludes += listOf("META-INF/*.kotlin_module", "META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*")
     }
 }
@@ -60,6 +66,8 @@ dependencies {
 
     // yt-dlp on Android (bundles Python + QuickJS, used only for YouTube)
     implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
+    // One ffmpeg for both: yt-dlp merging and MP3 / M4A export of Kokoro audio
+    implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
 
     // .tar.bz2 model archives
     implementation("org.apache.commons:commons-compress:1.27.1")

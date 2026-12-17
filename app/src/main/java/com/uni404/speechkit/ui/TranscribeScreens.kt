@@ -97,11 +97,17 @@ fun YouTubeScreen(vm: AppViewModel) {
                     }) { Icon(Icons.Filled.ContentPaste, "Paste") }
                 },
             )
-            Button(
-                onClick = { vm.transcribeYouTube() },
-                enabled = vm.ytUrl.isNotBlank() && !vm.yt.running,
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Get transcript") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { vm.transcribeYouTube() },
+                    enabled = vm.ytUrl.isNotBlank() && !vm.yt.running,
+                    modifier = Modifier.weight(1f),
+                ) { Text("Get transcript") }
+                OutlinedButton(
+                    onClick = { vm.clearYouTube() },
+                    enabled = !vm.yt.running && (vm.ytUrl.isNotEmpty() || vm.yt.segments.isNotEmpty() || vm.yt.error != null),
+                ) { Text("Clear") }
+            }
             JobHeader(vm.yt) { vm.cancelYouTube() }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Muted("yt-dlp ${vm.ytVersion}")
@@ -137,10 +143,11 @@ fun LiveScreen(vm: AppViewModel) {
                         Icon(Icons.Filled.Stop, null); Spacer(Modifier.width(8.dp)); Text("Stop")
                     }
                 }
-                OutlinedButton(onClick = { vm.liveSegments.clear() }, enabled = vm.liveSegments.isNotEmpty() && !vm.liveRunning) { Text("Clear") }
+                OutlinedButton(onClick = { vm.clearLive() }, enabled = vm.liveSegments.isNotEmpty() && !vm.liveRunning) { Text("Clear") }
                 IconButton(onClick = { vm.saveLiveToHistory() }, enabled = vm.liveSegments.isNotEmpty()) { Icon(Icons.Filled.Save, "Save to history") }
             }
             if (vm.liveRunning) LevelMeter(vm.liveLevel, vm.liveSpeech)
+            if (vm.liveStarting) Muted("Loading Parakeet… you can start talking, nothing is lost.")
             vm.liveError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
         TranscriptBox(vm, vm.liveSegments, "Your words land here.")

@@ -5,18 +5,19 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material3.Icon
@@ -31,13 +32,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.saveable.rememberSaveable
+import android.graphics.Color as AColor
 import com.uni404.speechkit.ui.FilesScreen
 import com.uni404.speechkit.ui.HistoryScreen
 import com.uni404.speechkit.ui.LiveScreen
 import com.uni404.speechkit.ui.SetupScreen
 import com.uni404.speechkit.ui.SpeakScreen
 import com.uni404.speechkit.ui.SpeechKitTheme
-import com.uni404.speechkit.ui.StyleScreen
+import com.uni404.speechkit.ui.SettingsScreen
 import com.uni404.speechkit.ui.YouTubeScreen
 
 class MainActivity : ComponentActivity() {
@@ -48,6 +51,13 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null) vm.handleIntent(intent)
         setContent {
+            val dark = vm.theme.dark
+            LaunchedEffect(dark) {
+                // light icons on a dark theme, dark icons on a light one
+                val style = if (dark) SystemBarStyle.dark(AColor.TRANSPARENT)
+                else SystemBarStyle.light(AColor.TRANSPARENT, AColor.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
             SpeechKitTheme(vm.theme) { Root(vm) }
             LaunchedEffect(vm.busy) {
                 if (vm.busy) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -69,7 +79,7 @@ private fun Tab.icon() = when (this) {
     Tab.YOUTUBE -> Icons.Filled.PlayCircle
     Tab.LIVE -> Icons.Filled.Mic
     Tab.HISTORY -> Icons.Filled.History
-    Tab.STYLE -> Icons.Filled.Palette
+    Tab.SETTINGS -> Icons.Filled.Settings
 }
 
 @Composable
@@ -89,24 +99,33 @@ private fun Root(vm: AppViewModel) {
                         onClick = { vm.tab = t },
                         icon = { Icon(t.icon(), null) },
                         label = { Text(t.label, maxLines = 1) },
-                        alwaysShowLabel = false,
+                        alwaysShowLabel = true,
                     )
                 }
             }
         },
     ) { pad ->
-        Box(
-            Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp)
-        ) {
-            if (!ready) SetupScreen(vm)
-            else when (vm.tab) {
-                Tab.SPEAK -> SpeakScreen(vm)
-                Tab.FILES -> FilesScreen(vm)
-                Tab.YOUTUBE -> YouTubeScreen(vm)
-                Tab.LIVE -> LiveScreen(vm)
-                Tab.HISTORY -> HistoryScreen(vm)
-                Tab.STYLE -> StyleScreen(vm)
+        // Each tab keeps its own scroll position.
+        val scrolls = rememberSaveable(saver = scrollMapSaver) { HashMap<Tab, ScrollState>() }
+        fun scroll(t: Tab) = scrolls.getOrPut(t) { ScrollState(0) }
+        Box(Modifier.fillMaxSize().padding(pad)) {
+            if (!ready) Box(Modifier.fillMaxSize().verticalScroll(scroll(Tab.SETTINGS)).padding(16.dp)) { SetupScreen(vm) }
+            else if (vm.tab == Tab.HISTORY) HistoryScreen(vm) // a lazy list that scrolls itself
+            else Box(Modifier.fillMaxSize().verticalScroll(scroll(vm.tab)).padding(16.dp)) {
+                when (vm.tab) {
+                    Tab.SPEAK -> SpeakScreen(vm)
+                    Tab.FILES -> FilesScreen(vm)
+                    Tab.YOUTUBE -> YouTubeScreen(vm)
+                    Tab.LIVE -> LiveScreen(vm)
+                    Tab.SETTINGS -> SettingsScreen(vm)
+                    Tab.HISTORY -> Unit
+                }
             }
         }
     }
 }
+
+private val scrollMapSaver = androidx.compose.runtime.saveable.Saver<HashMap<Tab, ScrollState>, List<Int>>(
+    save = { m -> Tab.entries.map { m[it]?.value ?: 0 } },
+    restore = { l -> HashMap<Tab, ScrollState>().apply { Tab.entries.forEachIndexed { i, t -> put(t, ScrollState(l.getOrElse(i) { 0 })) } } },
+)

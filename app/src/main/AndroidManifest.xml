@@ -8,7 +8,8 @@
         android:name=".SpeechKitApp"
         android:allowBackup="false"
         android:extractNativeLibs="true"
-        android:icon="@drawable/ic_launcher"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:label="SpeechKit 404"
         android:largeHeap="true"
         android:theme="@style/Theme.SpeechKit">
@@ -25,8 +26,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Share text from any app -> Speak -->
-            <intent-filter android:label="Read aloud">
+            <!-- Share text from any app -> Speak (or YouTube, for a video link) -->
+            <intent-filter android:label="SpeechKit 404">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
@@ -43,6 +44,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="content" />
                 <data android:mimeType="audio/*" />
+                <data android:mimeType="video/*" />
             </intent-filter>
         </activity>
 

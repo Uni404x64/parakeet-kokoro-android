@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      release:
+        description: Publish this build as a GitHub release
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -98,20 +103,34 @@ jobs:
 
       - name: Signing key
         env:
-          KS: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ -n "$KS" ]; then
-            echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
-            echo "SIGNING_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-          else
-            echo "::warning::No signing secrets; this APK uses a throwaway debug key and won't install over other builds."
+          if [ -z "$SIGNING_PASSWORD" ]; then
+            echo "::warning::No SIGNING_PASSWORD secret; this APK uses a throwaway debug key and won't install over other builds."
+            exit 0
           fi
+          if [ ! -f signing/release.p12 ]; then
+            mkdir -p signing
+            # another run may have made it since this checkout
+            if gh api "repos/$GITHUB_REPOSITORY/contents/signing/release.p12?ref=main" --jq .content > "$RUNNER_TEMP/ks.b64" 2>/dev/null && [ -s "$RUNNER_TEMP/ks.b64" ]; then
+              base64 -d "$RUNNER_TEMP/ks.b64" > signing/release.p12
+            else
+              keytool -genkeypair -keystore signing/release.p12 -storetype PKCS12 \
+                -storepass:env SIGNING_PASSWORD -keypass:env SIGNING_PASSWORD -alias speechkit \
+                -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=SpeechKit 404, O=Uni404x64"
+              gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/signing/release.p12" \
+                -f message="Add the release signing key, locked with SIGNING_PASSWORD [skip ci]" \
+                -f branch=main -f content="$(base64 -w0 signing/release.p12)" --jq .commit.sha
+            fi
+          fi
+          keytool -list -keystore signing/release.p12 -storetype PKCS12 -storepass:env SIGNING_PASSWORD -alias speechkit > /dev/null \
+            || { echo "::error::SIGNING_PASSWORD doesn't open signing/release.p12"; exit 1; }
+          keytool -list -v -keystore signing/release.p12 -storetype PKCS12 -storepass:env SIGNING_PASSWORD -alias speechkit | grep -m1 "SHA256:"
 
       - name: Build
         env:
-          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
         run: ./gradlew --no-daemon assembleRelease
 
       - name: Name the APK
@@ -127,10 +146,16 @@ jobs:
           name: SpeechKit404-apk
           path: ${{ steps.apk.outputs.file }}
 
+      # Only commits marked [release] (or a manual run with "release" ticked) become a
+      # GitHub release. Every build still leaves its APK as a workflow artifact above.
       - name: Publish as a release
+        if: ${{ contains(github.event.head_commit.message, '[release]') || inputs.release }}
         env:
           GH_TOKEN: ${{ github.token }}
+          KIND: ${{ steps.flavor.outputs.kind }}
         run: |
+          latest=--latest=false
+          [ "$KIND" = npu ] && latest=--latest
           gh release create "build-${GITHUB_RUN_NUMBER}" "${{ steps.apk.outputs.file }}" \
-            --title "SpeechKit 404 build ${GITHUB_RUN_NUMBER} (${{ steps.flavor.outputs.kind }})" \
-            --notes "Install the .apk on your phone. Built from ${GITHUB_SHA::7}." --latest
+            --title "SpeechKit 404 build ${GITHUB_RUN_NUMBER} (${KIND})" \
+            --notes "Install the .apk on your phone. Built from ${GITHUB_SHA::7}." $latest

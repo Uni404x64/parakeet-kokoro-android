@@ -83,6 +83,12 @@ object Models {
     fun isInstalled(ctx: Context, p: ModelPack) =
         p.required.all { File(dir(ctx, p), it).let { f -> f.exists() && f.length() > 0 } }
 
+    /** Clears leftovers from an install that died halfway (app killed, phone rebooted). */
+    fun cleanLeftovers(ctx: Context) {
+        root(ctx).listFiles()?.filter { it.name.startsWith(".staging-") }?.forEach { it.deleteRecursively() }
+        ctx.cacheDir.listFiles()?.filter { it.name.endsWith(".part") }?.forEach { it.delete() }
+    }
+
     fun coreReady(ctx: Context) = CORE.all { isInstalled(ctx, it) }
 
     /** True on Snapdragon 8 Elite phones (S25 Ultra reports SM8750). */
@@ -97,22 +103,39 @@ object Models {
 
     /**
      * Download + extract. [progress] gets (bytesDone, bytesTotal or -1).
-     * Downloads to a .part file first, so a dropped connection never leaves a half model.
+     * Downloads to a .part file and unpacks into a temp folder, then swaps the
+     * finished folder in, so a dropped connection or a crash never leaves a
+     * half-installed model behind.
      */
     fun install(ctx: Context, p: ModelPack, progress: (Long, Long) -> Unit) {
         val root = root(ctx)
         val tmp = File(ctx.cacheDir, "${p.id}.part")
-        download(p.url, tmp, progress)
-        val target = dir(ctx, p)
-        if (p.rawFileName != null) {
-            target.mkdirs()
-            tmp.copyTo(File(target, p.rawFileName), overwrite = true)
-        } else {
-            extractTarBz2(tmp, root, p.keep)
+        val staging = File(root, ".staging-${p.id}")
+        try {
+            download(p.url, tmp, progress)
+            staging.deleteRecursively()
+            staging.mkdirs()
+            val stagedDir = File(staging, p.dir)
+            if (p.rawFileName != null) {
+                stagedDir.mkdirs()
+                tmp.copyTo(File(stagedDir, p.rawFileName), overwrite = true)
+            } else {
+                extractTarBz2(tmp, staging, p.keep)
+            }
+            check(p.required.all { File(stagedDir, it).let { f -> f.exists() && f.length() > 0 } }) {
+                "${p.title}: files missing after extract"
+            }
+            File(stagedDir, COMPLETE).writeText(p.url)
+            val target = dir(ctx, p)
+            target.deleteRecursively()
+            check(stagedDir.renameTo(target)) { "${p.title}: couldn't move the model into place" }
+        } finally {
+            tmp.delete()
+            staging.deleteRecursively()
         }
-        tmp.delete()
-        check(isInstalled(ctx, p)) { "${p.title}: files missing after extract" }
     }
+
+    private const val COMPLETE = ".complete"
 
     fun remove(ctx: Context, p: ModelPack) {
         dir(ctx, p).deleteRecursively()
