@@ -1,0 +1,29 @@
+name: Kokoro audio check
+on: workflow_dispatch
+jobs:
+  render:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04-arm, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q sherpa-onnx==2.0.4 numpy
+      - name: Models
+        run: |
+          B=https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
+          curl -sSL $B/kokoro-int8-multi-lang-v1_0.tar.bz2 | tar xj
+          curl -sSL $B/kokoro-multi-lang-v1_0.tar.bz2 | tar xj
+      - name: Render
+        run: |
+          mkdir out
+          for sid in 0 3 11; do
+            python tools/tts_render.py kokoro-int8-multi-lang-v1_0 model.int8.onnx out/int8-$sid.wav $sid 2>/dev/null
+            python tools/tts_render.py kokoro-multi-lang-v1_0 model.onnx out/fp32-$sid.wav $sid 2>/dev/null
+          done
+          python tools/tts_render.py kokoro-int8-multi-lang-v1_0 model.int8.onnx out/int8-0-t1.wav 0 1 2>/dev/null
+          python tools/tts_analyze.py out/*.wav | tee out/report.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kokoro-${{ matrix.os }}
+          path: out
