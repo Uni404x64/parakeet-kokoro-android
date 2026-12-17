@@ -60,7 +60,7 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
         val cfg = OfflineTtsConfig(
             model = OfflineTtsModelConfig(
                 kokoro = OfflineTtsKokoroModelConfig(
-                    model = Models.path(ctx, Models.KOKORO, "model.int8.onnx"),
+                    model = Models.path(ctx, Models.KOKORO, Models.KOKORO_MODEL),
                     voices = Models.path(ctx, Models.KOKORO, "voices.bin"),
                     tokens = Models.path(ctx, Models.KOKORO, "tokens.txt"),
                     lexicon = lexicons,

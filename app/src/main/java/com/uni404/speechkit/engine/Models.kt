@@ -30,16 +30,24 @@ data class ModelPack(
 
 object Models {
     private const val GH = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
+    const val KOKORO_MODEL = "model.onnx"
+    /** Folder of the old int8 voice model (builds 1 to 7), removed once the new one is in. */
+    private const val OLD_KOKORO_DIR = "kokoro-int8-multi-lang-v1_0"
+
+    fun hasOldKokoro(ctx: Context) = File(root(ctx), OLD_KOKORO_DIR).exists()
 
     val KOKORO = ModelPack(
         id = "kokoro",
         title = "Kokoro voices (text to speech)",
-        url = "$GH/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2",
-        dir = "kokoro-int8-multi-lang-v1_0",
-        required = listOf("model.int8.onnx", "voices.bin", "tokens.txt", "lexicon-us-en.txt"),
+        // Full-precision model. The int8 one is smaller but its audio has
+        // hiss above 9 kHz and thin mids (sounds like a blown speaker), and on
+        // ARM it's no faster. Checked in CI by .github/workflows/tts-check.yml.
+        url = "$GH/tts-models/kokoro-multi-lang-v1_0.tar.bz2",
+        dir = "kokoro-multi-lang-v1_0",
+        required = listOf(KOKORO_MODEL, "voices.bin", "tokens.txt", "lexicon-us-en.txt"),
         // espeak-ng-data and dict are not used by sherpa-onnx 2.x Kokoro; skip ~40 MB
         keep = { !it.contains("/espeak-ng-data/") && !it.contains("/dict/") },
-        approxMb = 130,
+        approxMb = 350,
     )
 
     val PARAKEET = ModelPack(
@@ -87,6 +95,7 @@ object Models {
     fun cleanLeftovers(ctx: Context) {
         root(ctx).listFiles()?.filter { it.name.startsWith(".staging-") }?.forEach { it.deleteRecursively() }
         ctx.cacheDir.listFiles()?.filter { it.name.endsWith(".part") }?.forEach { it.delete() }
+        if (isInstalled(ctx, KOKORO)) File(root(ctx), OLD_KOKORO_DIR).deleteRecursively()
     }
 
     fun coreReady(ctx: Context) = CORE.all { isInstalled(ctx, it) }
@@ -132,6 +141,7 @@ object Models {
             val target = dir(ctx, p)
             target.deleteRecursively()
             check(stagedDir.renameTo(target)) { "${p.title}: couldn't move the model into place" }
+            if (p.id == KOKORO.id) File(root(ctx), OLD_KOKORO_DIR).deleteRecursively()
         } finally {
             tmp.delete()
             staging.deleteRecursively()

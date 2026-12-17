@@ -7,7 +7,7 @@ Built on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (native C++), with
 
 1. Open the **Releases** page of this repo on your phone (signed in to GitHub).
 2. Download the newest `SpeechKit404-buildN-npu.apk` and install it (allow "install unknown apps" for your browser once).
-3. First launch downloads the models once, about 600 MB. Wi-Fi recommended.
+3. First launch downloads the models once, about 810 MB. Wi-Fi recommended.
 
 Every push to `main` builds an APK with GitHub Actions (kept as a workflow artifact). Commits marked `[release]`, or a manual run with **release** ticked, also publish it on the Releases page. Official builds are all signed with the same key, so a new one installs over the old one and keeps your history and themes.
 
