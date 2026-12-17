@@ -17,24 +17,22 @@ android {
         ndk { abiFilters += listOf("arm64-v8a") }
     }
 
+    // Release signing key comes from GitHub Actions secrets (see .github/workflows/build.yml).
+    // Without them (forks, local builds) the APK is signed with the standard debug key.
+    val ksFile = System.getenv("SIGNING_KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
     signingConfigs {
-        create("release") {
-            // Personal signing key kept in this private repo so every build
-            // installs over the last one. Swap for a secret if the repo goes public.
-            storeFile = file("release.keystore")
-            storePassword = "speechkit404"
-            keyAlias = "speechkit"
-            keyPassword = "speechkit404"
+        if (ksFile != null) create("release") {
+            storeFile = ksFile
+            storePassword = System.getenv("SIGNING_STORE_PASSWORD")
+            keyAlias = System.getenv("SIGNING_KEY_ALIAS") ?: "speechkit"
+            keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("release")
-        }
-        debug {
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 

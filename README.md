@@ -9,7 +9,7 @@ Built on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (native C++), with
 2. Download the newest `SpeechKit404-buildN-npu.apk` and install it (allow "install unknown apps" for your browser once).
 3. First launch downloads the models once, about 600 MB. Wi-Fi recommended.
 
-Every push to `main` builds a new APK with GitHub Actions. They're all signed with the same key, so a new build installs over the old one and keeps your history and themes.
+Every push to `main` builds a new APK with GitHub Actions. Official builds are all signed with the same key, so a new one installs over the old one and keeps your history and themes.
 
 ## Tabs
 
@@ -48,5 +48,5 @@ Every transcript has a one-tap **Copy**, plus Share and "read it aloud". Views: 
 
 ## Notes
 
-- `app/release.keystore` is the signing key, committed on purpose so builds install over each other. If this repo ever goes public, move it into a GitHub secret first.
+- Release APKs are signed with a key kept in GitHub Actions secrets (`SIGNING_KEYSTORE_B64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_PASSWORD`, `SIGNING_KEY_ALIAS`). Forks and local builds without them get the standard debug key.
 - Models live in the app's private storage. Uninstalling removes them.
