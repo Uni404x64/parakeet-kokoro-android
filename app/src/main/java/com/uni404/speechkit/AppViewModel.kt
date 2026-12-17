@@ -112,7 +112,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------ models
     var modelsReady by mutableStateOf(Models.coreReady(app))
-    val downloadProgress = mutableStateListOf<Pair<String, Float>>()
+    /** One row per model: name, what it's doing right now, and how far (-1 = size unknown). */
+    data class DownloadRow(val title: String, val stage: String, val fraction: Float)
+    val downloadProgress = mutableStateListOf<DownloadRow>()
     var downloading by mutableStateOf(false)
     var downloadError by mutableStateOf<String?>(null)
     var npuPackInstalled by mutableStateOf(Models.isInstalled(app, Models.PARAKEET_NPU_SM8750))
@@ -131,17 +133,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         downloading = true
         downloadError = null
         downloadProgress.clear()
-        packs.forEach { downloadProgress.add(it.title to 0f) }
+        packs.forEach { downloadProgress.add(DownloadRow(it.title, "Waiting", 0f)) }
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 packs.forEachIndexed { i, p ->
-                    var lastPct = -1
-                    Models.install(ctx, p) { done, total ->
-                        val f = if (total > 0) done.toFloat() / total else 0f
-                        val pct = (f * 200).toInt()
-                        if (pct != lastPct) { lastPct = pct; ui { downloadProgress[i] = p.title to f } }
+                    var lastKey = ""
+                    ui { downloadProgress[i] = DownloadRow(p.title, "Starting", -1f) }
+                    Models.install(ctx, p) { stage, f ->
+                        val key = "${stage.name}:${(f * 200).toInt()}"
+                        if (key != lastKey) { lastKey = key; ui { downloadProgress[i] = DownloadRow(p.title, stage.label, f) } }
                     }
-                    withContext(Dispatchers.Main) { downloadProgress[i] = p.title to 1f }
+                    withContext(Dispatchers.Main) { downloadProgress[i] = DownloadRow(p.title, "Done", 1f) }
                 }
             } catch (t: Throwable) {
                 withContext(Dispatchers.Main) { downloadError = t.message ?: t.toString() }
