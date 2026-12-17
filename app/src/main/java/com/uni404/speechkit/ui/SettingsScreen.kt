@@ -40,6 +40,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import kotlin.math.roundToInt
 import com.uni404.speechkit.AppViewModel
 import com.uni404.speechkit.data.ThemeSpec
 import com.uni404.speechkit.engine.Models
@@ -62,7 +70,7 @@ private fun ThemeSpec.with(s: ColorSlot, v: Long): ThemeSpec = when (s) {
     ColorSlot.TRANSCRIPT -> copy(transcriptText = v)
 }
 
-private fun hex(v: Long) = "#%06X".format(v and 0xFFFFFF)
+private fun hex(v: Long) = if ((v ushr 24) and 0xFF == 0xFFL) "#%06X".format(v and 0xFFFFFF) else "#%08X".format(v and 0xFFFFFFFFL)
 
 private fun parseHex(s: String): Long? {
     val t = s.trim().removePrefix("#")
@@ -71,11 +79,30 @@ private fun parseHex(s: String): Long? {
     return if (t.length == 6) 0xFF000000L or n else n
 }
 
+private enum class Section(val label: String) { LOOK("Appearance"), ENGINE("Engine"), WORDS("Pronunciations") }
+
 @Composable
-fun StyleScreen(vm: AppViewModel) {
+fun SettingsScreen(vm: AppViewModel) {
+    var section by rememberSaveable { mutableStateOf(Section.LOOK) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Section.entries.forEach { s -> FilterChip(selected = section == s, onClick = { section = s }, label = { Text(s.label) }) }
+        }
+        when (section) {
+            Section.LOOK -> AppearanceSection(vm)
+            Section.ENGINE -> EngineSection(vm)
+            Section.WORDS -> PronunciationSection(vm)
+        }
+    }
+}
+
+@Composable
+private fun AppearanceSection(vm: AppViewModel) {
     val t = vm.theme
     var slot by remember { mutableStateOf(ColorSlot.ACCENT) }
     var newName by remember { mutableStateOf("") }
+    fun edit(n: ThemeSpec) = vm.applyTheme(n.copy(name = "Custom"))
+    fun preview(n: ThemeSpec) = vm.previewTheme(n.copy(name = "Custom"))
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Panel {
@@ -89,7 +116,7 @@ fun StyleScreen(vm: AppViewModel) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Swatch(s.accent, 22)
                         Spacer(Modifier.width(10.dp))
-                        Text(s.name, Modifier.weight(1f).clickable { vm.applyTheme(s) })
+                        Text(s.name, Modifier.weight(1f).clickable { vm.applyTheme(s) }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         TextButton(onClick = { vm.applyTheme(s) }) { Text("Use") }
                         IconButton(onClick = { vm.deleteSavedTheme(s.name) }) { Icon(Icons.Filled.Delete, "Delete theme") }
                     }
@@ -101,7 +128,7 @@ fun StyleScreen(vm: AppViewModel) {
             SectionTitle("Colors")
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Dark mode", Modifier.weight(1f))
-                Switch(checked = t.dark, onCheckedChange = { vm.applyTheme(t.copy(dark = it, name = "Custom")) })
+                Switch(checked = t.dark, onCheckedChange = { edit(t.copy(dark = it)) })
             }
             ColorSlot.entries.forEach { s ->
                 Row(
@@ -114,23 +141,29 @@ fun StyleScreen(vm: AppViewModel) {
                     Muted(hex(t.get(s)))
                 }
             }
-            ColorEditor(slot.label, t.get(slot)) { vm.applyTheme(t.with(slot, it).copy(name = "Custom")) }
+            ColorEditor(
+                slot = slot,
+                value = t.get(slot),
+                resetKey = t.name,
+                onPreview = { preview(vm.theme.with(slot, it)) },
+                onCommit = { vm.commitTheme() },
+            )
         }
 
         Panel {
             SectionTitle("Text and shape")
-            LabeledSlider("App text size", "%.0f%%".format(t.fontScale * 100), t.fontScale, 0.8f..1.4f) {
-                vm.applyTheme(t.copy(fontScale = (it * 20).toInt() / 20f))
+            LabeledSlider("App text size", "%d%%".format((t.fontScale * 100).roundToInt()), t.fontScale, 0.8f..1.4f, { vm.commitTheme() }) {
+                preview(t.copy(fontScale = (it * 20).roundToInt() / 20f))
             }
-            LabeledSlider("Transcript text size", "%.0f".format(t.transcriptFontSize), t.transcriptFontSize, 12f..30f) {
-                vm.applyTheme(t.copy(transcriptFontSize = it.toInt().toFloat()))
+            LabeledSlider("Transcript text size", t.transcriptFontSize.roundToInt().toString(), t.transcriptFontSize, 12f..30f, { vm.commitTheme() }) {
+                preview(t.copy(transcriptFontSize = it.roundToInt().toFloat()))
             }
-            LabeledSlider("Corner roundness", "%.0f".format(t.cornerRadius), t.cornerRadius, 0f..32f) {
-                vm.applyTheme(t.copy(cornerRadius = it.toInt().toFloat()))
+            LabeledSlider("Corner roundness", t.cornerRadius.roundToInt().toString(), t.cornerRadius, 0f..32f, { vm.commitTheme() }) {
+                preview(t.copy(cornerRadius = it.roundToInt().toFloat()))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Monospace transcripts", Modifier.weight(1f))
-                Switch(checked = t.monoTranscript, onCheckedChange = { vm.applyTheme(t.copy(monoTranscript = it)) })
+                Switch(checked = t.monoTranscript, onCheckedChange = { edit(t.copy(monoTranscript = it)) })
             }
         }
 
@@ -143,10 +176,28 @@ fun StyleScreen(vm: AppViewModel) {
                 )
                 Button(onClick = { vm.saveThemeAs(newName); newName = "" }) { Text("Save") }
             }
-            Muted("Everything on this tab is saved on the phone and comes back next time you open the app.")
+            Muted("Everything here is saved on the phone and comes back next time you open the app.")
         }
+    }
+}
 
-        EngineSection(vm)
+@Composable
+private fun PronunciationSection(vm: AppViewModel) {
+    LaunchedEffect(Unit) { vm.loadCustomLexicon() }
+    var text by remember(vm.customLexicon) { mutableStateOf(vm.customLexicon) }
+    Panel {
+        SectionTitle("Pronunciations")
+        Muted("Teach Kokoro words it doesn't know. One per line:\n  Uni = you knee   (say it like these words)\n  Uni || j ˈ u n i   (exact phonemes)\nLines starting with # are notes.")
+        OutlinedTextField(
+            value = text, onValueChange = { text = it },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp),
+            textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { vm.saveCustomLexicon(text) }, enabled = text != vm.customLexicon) { Text("Save") }
+            OutlinedButton(onClick = { text = vm.customLexicon }, enabled = text != vm.customLexicon) { Text("Undo changes") }
+        }
+        Muted("Numbers, money, dates, times and acronyms like NPU or APK are handled for you. Words Kokoro skips show up under the Speak button after reading.")
     }
 }
 
@@ -176,20 +227,32 @@ private fun Swatch(v: Long, sizeDp: Int, selected: Boolean = false) {
 }
 
 @Composable
-private fun LabeledSlider(label: String, value: String, v: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
+private fun LabeledSlider(
+    label: String, value: String, v: Float, range: ClosedFloatingPointRange<Float>,
+    onFinished: () -> Unit = {}, enabled: Boolean = true, onChange: (Float) -> Unit,
+) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f)); Muted(value)
     }
-    Slider(value = v.coerceIn(range), onValueChange = onChange, valueRange = range)
+    Slider(value = v.coerceIn(range), onValueChange = onChange, onValueChangeFinished = onFinished, valueRange = range, enabled = enabled)
 }
 
-/** Hex box plus hue / saturation / brightness sliders for one color. */
+/**
+ * Hex box plus hue / saturation / brightness sliders for one color.
+ * The sliders keep their own HSV so hue doesn't jump when saturation hits 0,
+ * and the hex box only pushes a color once what's typed parses.
+ */
 @Composable
-private fun ColorEditor(label: String, value: Long, onChange: (Long) -> Unit) {
-    val hsv = remember(value) { FloatArray(3).also { AColor.colorToHSV(value.toInt(), it) } }
-    var hexText by remember(value) { mutableStateOf(hex(value)) }
+private fun ColorEditor(slot: ColorSlot, value: Long, resetKey: Any, onPreview: (Long) -> Unit, onCommit: () -> Unit) {
+    var hsv by remember(slot, resetKey) { mutableStateOf(FloatArray(3).also { AColor.colorToHSV(value.toInt(), it) }.toList()) }
+    var hexText by remember(slot, resetKey) { mutableStateOf(hex(value)) }
+    val alpha = (value ushr 24) and 0xFF
     fun emit(h: Float, s: Float, b: Float) {
-        onChange(AColor.HSVToColor(floatArrayOf(h, s, b)).toLong() and 0xFFFFFFFFL)
+        hsv = listOf(h, s, b)
+        val rgb = AColor.HSVToColor(floatArrayOf(h, s, b)).toLong() and 0xFFFFFFL
+        val v = (alpha shl 24) or rgb
+        hexText = hex(v)
+        onPreview(v)
     }
     Column(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background, MaterialTheme.shapes.medium).padding(12.dp),
@@ -198,19 +261,25 @@ private fun ColorEditor(label: String, value: Long, onChange: (Long) -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(36.dp).background(value.c(), MaterialTheme.shapes.small))
             Spacer(Modifier.width(12.dp))
-            Text("Editing: $label", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Text("Editing: ${slot.label}", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
         }
         OutlinedTextField(
             value = hexText,
-            onValueChange = { hexText = it; parseHex(it)?.let(onChange) },
+            onValueChange = { txt ->
+                hexText = txt
+                parseHex(txt)?.let { v ->
+                    hsv = FloatArray(3).also { AColor.colorToHSV(v.toInt(), it) }.toList()
+                    onPreview(v); onCommit()
+                }
+            },
             singleLine = true, label = { Text("Hex") }, modifier = Modifier.fillMaxWidth(),
         )
         Muted("Hue")
-        Slider(value = hsv[0], onValueChange = { emit(it, hsv[1], hsv[2]) }, valueRange = 0f..360f)
+        Slider(value = hsv[0], onValueChange = { emit(it, hsv[1], hsv[2]) }, onValueChangeFinished = onCommit, valueRange = 0f..360f)
         Muted("Saturation")
-        Slider(value = hsv[1], onValueChange = { emit(hsv[0], it, hsv[2]) })
+        Slider(value = hsv[1], onValueChange = { emit(hsv[0], it, hsv[2]) }, onValueChangeFinished = onCommit)
         Muted("Brightness")
-        Slider(value = hsv[2], onValueChange = { emit(hsv[0], hsv[1], it) })
+        Slider(value = hsv[2], onValueChange = { emit(hsv[0], hsv[1], it) }, onValueChangeFinished = onCommit)
     }
 }
 
@@ -220,9 +289,13 @@ private fun EngineSection(vm: AppViewModel) {
     Panel {
         SectionTitle("Engine")
         Muted("Chip: ${Models.deviceSoc()}")
-        LabeledSlider("CPU threads", vm.threads.toString(), vm.threads.toFloat(), 1f..8f) {
-            val n = it.toInt().coerceIn(1, 8); if (n != vm.threads) vm.setThreadCount(n)
-        }
+        val locked = vm.busy || vm.settingsBusy
+        if (locked) Muted(if (vm.settingsBusy) "Applying…" else "Finish or stop what's running to change engine settings.")
+        var threadsUi by remember(vm.threads) { mutableStateOf(vm.threads) }
+        LabeledSlider(
+            "CPU threads", threadsUi.toString(), threadsUi.toFloat(), 1f..8f,
+            onFinished = { vm.setThreadCount(threadsUi) }, enabled = !locked,
+        ) { threadsUi = it.roundToInt().coerceIn(1, 8) }
 
         val qnn = eng.apkHasQnn()
         val sm8750 = Models.isSm8750()
@@ -237,7 +310,7 @@ private fun EngineSection(vm: AppViewModel) {
                     }
                 )
             }
-            Switch(checked = vm.useNpu, onCheckedChange = { vm.setNpu(it) }, enabled = qnn && sm8750)
+            Switch(checked = vm.useNpu, onCheckedChange = { vm.setNpu(it) }, enabled = qnn && sm8750 && !locked)
         }
         if (vm.npuCrashed) {
             Text(
@@ -245,7 +318,7 @@ private fun EngineSection(vm: AppViewModel) {
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        eng.npuError?.let { Text("NPU didn't start this session: $it", color = MaterialTheme.colorScheme.error) }
+        vm.npuError?.let { Text("NPU didn't start this session: $it", color = MaterialTheme.colorScheme.error) }
 
         if (qnn && sm8750) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -253,13 +326,22 @@ private fun EngineSection(vm: AppViewModel) {
                     Text("NPU model pack")
                     Muted(if (vm.npuPackInstalled) "Installed" else "About ${Models.PARAKEET_NPU_SM8750.approxMb} MB download")
                 }
-                if (vm.npuPackInstalled) OutlinedButton(onClick = { vm.removeNpuPack() }) { Text("Remove") }
+                if (vm.npuPackInstalled) OutlinedButton(onClick = { vm.removeNpuPack() }, enabled = !locked) { Text("Remove") }
                 else Button(onClick = { vm.downloadNpuPack() }, enabled = !vm.downloading) { Text("Download") }
             }
             if (vm.downloading) vm.downloadProgress.forEach { (n, f) ->
                 Muted("$n  ${(f * 100).toInt()}%"); LinearProgressIndicator(progress = { f }, modifier = Modifier.fillMaxWidth())
             }
             vm.downloadError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        }
+
+        LaunchedEffect(Unit) { if (vm.ytVersion.isEmpty()) vm.refreshYtVersion() }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("YouTube downloader")
+                Muted("yt-dlp ${vm.ytVersion}. Update it if YouTube links stop working.")
+            }
+            OutlinedButton(onClick = { vm.updateYtDlp() }, enabled = !vm.ytUpdating) { Text(if (vm.ytUpdating) "Updating…" else "Update") }
         }
     }
 }

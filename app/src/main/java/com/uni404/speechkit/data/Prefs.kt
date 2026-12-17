@@ -44,4 +44,8 @@ class Prefs(ctx: Context) {
     var saveHistory: Boolean
         get() = sp.getBoolean("save_history", true)
         set(v) = sp.edit().putBoolean("save_history", v).apply()
+
+    var saveFormat: String
+        get() = sp.getString("save_format", "MP3") ?: "MP3"
+        set(v) = sp.edit().putString("save_format", v).apply()
 }

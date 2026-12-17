@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.RecordVoiceOver
@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -45,6 +46,14 @@ import com.uni404.speechkit.engine.Segment
 fun copyText(ctx: Context, text: String) {
     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     cm.setPrimaryClip(ClipData.newPlainText("Transcript", text))
+}
+
+/** Whatever text is on the clipboard, or null when it's empty or not text. */
+fun pasteText(ctx: Context): String? {
+    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    val clip = cm.primaryClip ?: return null
+    if (clip.itemCount == 0) return null
+    return clip.getItemAt(0)?.coerceToText(ctx)?.toString()?.takeIf { it.isNotEmpty() }
 }
 
 fun shareText(ctx: Context, text: String) {
@@ -85,7 +94,7 @@ fun ProgressLine(st: TranscriptState) {
 
 @Composable
 fun ViewModeChips(vm: AppViewModel) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf("Plain", "Paragraphs", "Timestamps").forEachIndexed { i, l ->
             FilterChip(selected = vm.transcriptView == i, onClick = { vm.transcriptView = i }, label = { Text(l) })
         }
@@ -102,23 +111,26 @@ fun TranscriptBox(vm: AppViewModel, segments: List<Segment>, emptyHint: String) 
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             SectionTitle("Transcript")
             Spacer(Modifier.weight(1f))
-            Muted(if (text.isEmpty()) "" else "${text.split(Regex("\\s+")).size} words")
+            val words = remember(text) { if (text.isEmpty()) 0 else text.split(Regex("\\s+")).count { it.isNotEmpty() } }
+            Muted(if (words == 0) "" else "$words words")
         }
         ViewModeChips(vm)
+        // No inner scroll: the whole tab scrolls, so long transcripts never fight the page.
         Column(
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 120.dp, max = 420.dp)
+                .heightIn(min = 120.dp)
                 .background(spec.background.c(), MaterialTheme.shapes.small)
-                .verticalScroll(rememberScrollState())
                 .padding(12.dp)
         ) {
             SelectionContainer {
                 Text(
                     text.ifEmpty { emptyHint },
                     style = TextStyle(
-                        fontSize = spec.transcriptFontSize.sp,
-                        lineHeight = (spec.transcriptFontSize * 1.45f).sp,
+                        // the app-wide text scale already applies to sp, so undo it here:
+                        // the transcript has its own size slider
+                        fontSize = (spec.transcriptFontSize / spec.fontScale).sp,
+                        lineHeight = (spec.transcriptFontSize * 1.45f / spec.fontScale).sp,
                         fontFamily = if (spec.monoTranscript) FontFamily.Monospace else FontFamily.Default,
                         color = if (text.isEmpty()) spec.textMuted.c() else spec.transcriptText.c(),
                     )

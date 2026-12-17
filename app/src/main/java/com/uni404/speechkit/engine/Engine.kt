@@ -30,18 +30,30 @@ enum class AsrBackend(val label: String) { CPU("CPU"), NPU("NPU (Hexagon)") }
 class Engine(private val ctx: Context, private val prefs: Prefs) {
 
     // ---------------------------------------------------------------- TTS
+    val textPrep = TextPrep(ctx)
     private var tts: OfflineTts? = null
     private var ttsKey = ""
+    /** Held for the whole of every generation, so a reset or voice switch can't free Kokoro mid-sentence. */
+    private val ttsLock = Any()
 
-    @Synchronized
-    fun tts(voice: Voice): OfflineTts {
-        val lexicons = buildList {
-            add(if (voice.british) "lexicon-gb-en.txt" else "lexicon-us-en.txt")
-            add("lexicon-zh.txt")
-        }.map { Models.path(ctx, Models.KOKORO, it) }.filter { File(it).exists() }.joinToString(",")
-        val key = "$lexicons|${prefs.threads}"
+    /**
+     * Runs [block] with a ready Kokoro for [voice], holding the lock the whole
+     * time. Settings changes wait until the current generation finishes.
+     */
+    fun <T> withTts(voice: Voice, block: (OfflineTts) -> T): T = synchronized(ttsLock) { block(ttsLocked(voice)) }
+
+    private fun ttsLocked(voice: Voice): OfflineTts {
+        val files = buildList {
+            add(textPrep.mainLexicon(voice.british))
+            add(File(Models.dir(ctx, Models.KOKORO), "lexicon-zh.txt"))
+            addAll(textPrep.extraLexicons(voice.british))
+        }.filter { it.exists() }
+        val lexicons = files.joinToString(",") { it.absolutePath }
+        // file sizes in the key: new dictionary entries reload Kokoro once
+        val key = files.joinToString("|") { "${it.name}:${it.length()}:${it.lastModified()}" } + "|${prefs.threads}"
         tts?.let { if (key == ttsKey) return it }
         tts?.release()
+        tts = null
         val dir = Models.dir(ctx, Models.KOKORO)
         val fsts = listOf("phone-zh.fst", "date-zh.fst", "number-zh.fst")
             .map { File(dir, it) }.filter { it.exists() }.joinToString(",") { it.absolutePath }
@@ -77,15 +89,18 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
         apkHasQnn() && Models.isSm8750() && Models.isInstalled(ctx, Models.PARAKEET_NPU_SM8750)
 
     /** Set when the NPU refused to start this session; we stay on CPU until restart. */
-    var npuError: String? = null
+    @Volatile var npuError: String? = null
         private set
+    @Volatile private var npuFirstDecodePending = false
 
     fun wantNpu(): Boolean = prefs.useNpu && !prefs.npuCrashed && npuError == null && npuEligible()
 
     /** Max seconds of speech per chunk fed to Parakeet. NPU models have a fixed window. */
     fun chunkSeconds(): Float = if (asrBackend == AsrBackend.NPU) Models.NPU_CHUNK_SECONDS - 0.5f else 20f
 
-    fun ensureAsr(): OfflineRecognizer { synchronized(asrLock) {
+    fun ensureAsr(): OfflineRecognizer = synchronized(asrLock) { ensureAsrLocked() }
+
+    private fun ensureAsrLocked(): OfflineRecognizer {
         val npu = wantNpu()
         val key = "${if (npu) "npu" else "cpu"}|${prefs.threads}"
         asr?.let { if (key == asrKey) return it }
@@ -115,7 +130,8 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
                     ),
                 )
                 val r = OfflineRecognizer(config = cfg)
-                prefs.npuStarting = false
+                // npuStarting stays set until the first chunk decodes on the NPU (see recognize)
+                npuFirstDecodePending = true
                 asr = r
                 asrBackend = AsrBackend.NPU
                 asrKey = key
@@ -147,15 +163,19 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
         asrBackend = AsrBackend.CPU
         asrKey = "cpu|${prefs.threads}"
         return r
-    } }
+    }
 
     /** Recognize one chunk of 16 kHz mono audio. */
     fun recognize(samples: FloatArray): String = synchronized(asrLock) {
-        val r = ensureAsr()
+        val r = ensureAsrLocked()
         val s = r.createStream()
         try {
             s.acceptWaveform(samples, 16000)
             r.decode(s)
+            if (npuFirstDecodePending) {
+                npuFirstDecodePending = false
+                prefs.npuStarting = false
+            }
             r.getResult(s).text.trim()
         } finally {
             s.release()
@@ -177,9 +197,15 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
         )
     )
 
-    /** Drop loaded models, e.g. after changing threads or NPU settings. */
+    /**
+     * Drop loaded models, e.g. after changing threads or NPU settings.
+     * Blocks until running work finishes, so never call it on the main thread.
+     */
     fun reset() {
-        synchronized(asrLock) { asr?.release(); asr = null; asrKey = ""; npuError = null }
-        synchronized(this) { tts?.release(); tts = null; ttsKey = "" }
+        synchronized(asrLock) {
+            asr?.release(); asr = null; asrKey = ""; npuError = null
+            if (npuFirstDecodePending) { npuFirstDecodePending = false; prefs.npuStarting = false }
+        }
+        synchronized(ttsLock) { tts?.release(); tts = null; ttsKey = "" }
     }
 }

@@ -12,7 +12,9 @@ data class HistoryItem(
     val kind: String,
     val title: String,
     val text: String,
-)
+) {
+    val words: Int by lazy { text.split(Regex("\\s+")).count { it.isNotEmpty() } }
+}
 
 /** Past transcripts, kept in one JSON file in the app's private storage. */
 class History(ctx: Context) {
