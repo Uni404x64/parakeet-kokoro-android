@@ -1,0 +1,47 @@
+package com.uni404.speechkit.data
+
+import android.content.Context
+import android.content.SharedPreferences
+
+/** Everything the app remembers between launches. Stored on the phone only. */
+class Prefs(ctx: Context) {
+    val sp: SharedPreferences = ctx.getSharedPreferences("speechkit", Context.MODE_PRIVATE)
+
+    var voiceId: Int
+        get() = sp.getInt("voice", 3) // af_heart
+        set(v) = sp.edit().putInt("voice", v).apply()
+
+    var speed: Float
+        get() = sp.getFloat("speed", 1.0f)
+        set(v) = sp.edit().putFloat("speed", v).apply()
+
+    var threads: Int
+        get() = sp.getInt("threads", 4)
+        set(v) = sp.edit().putInt("threads", v).apply()
+
+    /** User wants Parakeet on the NPU when the NPU pack is installed. */
+    var useNpu: Boolean
+        get() = sp.getBoolean("use_npu", true)
+        set(v) = sp.edit().putBoolean("use_npu", v).apply()
+
+    /**
+     * Set right before the NPU engine starts and cleared once it is up.
+     * If the app dies in between, the next launch sees it still set and
+     * falls back to the CPU automatically.
+     */
+    var npuStarting: Boolean
+        get() = sp.getBoolean("npu_starting", false)
+        set(v) = sp.edit().putBoolean("npu_starting", v).commit().let { }
+
+    var npuCrashed: Boolean
+        get() = sp.getBoolean("npu_crashed", false)
+        set(v) = sp.edit().putBoolean("npu_crashed", v).apply()
+
+    var lastText: String
+        get() = sp.getString("last_text", "") ?: ""
+        set(v) = sp.edit().putString("last_text", v).apply()
+
+    var saveHistory: Boolean
+        get() = sp.getBoolean("save_history", true)
+        set(v) = sp.edit().putBoolean("save_history", v).apply()
+}

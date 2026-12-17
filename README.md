@@ -1,39 +1,52 @@
-# Parakeet + Kokoro for Android
+# SpeechKit 404
 
-A free, fully offline speech app for Android. Text-to-speech with **Kokoro**, speech-to-text with **Parakeet**, all running on the phone's CPU through **sherpa-onnx**. No cloud, no subscription, no Python.
+Free, offline text-to-speech and speech-to-text for Android. No account, no cloud, no fees.
+Built on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (native C++), with Kokoro for voices and NVIDIA Parakeet TDT 0.6B v2 for transcription.
 
-> Status: planning. The app code hasn't been written yet. This README is the plan.
+## Get it
 
-## How it's built
+1. Open the **Releases** page of this repo on your phone (signed in to GitHub).
+2. Download the newest `SpeechKit404-buildN-npu.apk` and install it (allow "install unknown apps" for your browser once).
+3. First launch downloads the models once, about 600 MB. Wi-Fi recommended.
 
-- **Kotlin** Android app using the **sherpa-onnx Android library**, so Kokoro and Parakeet run natively (C++ under the hood, CPU only, zero Python or PyTorch).
-- **Models aren't bundled.** On first launch the app downloads them once, then works offline forever:
-  - Kokoro `kokoro-int8-multi-lang-v1_0` (~140 MB)
-  - Parakeet `sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8` (~650 MB)
-- **GitHub Actions builds the APK** on every push. Download the APK from the Actions run (or a Release) and install it on the phone. No laptop or Android Studio needed for normal use.
-
-Target device for testing: Snapdragon 865, 12 GB RAM.
+Every push to `main` builds a new APK with GitHub Actions. They're all signed with the same key, so a new build installs over the old one and keeps your history and themes.
 
 ## Tabs
 
-1. **Speak** – paste text, pick a Kokoro voice, set speed, play/pause. Reads sentence by sentence so long text starts fast. Save or share the audio.
-2. **Transcribe** – pick any audio or video file, Parakeet transcribes it, one-tap **Copy**.
-3. **YouTube** – paste a link, built-in yt-dlp grabs the audio, Parakeet transcribes it, clean text plus **Copy**. Includes an "Update yt-dlp" button, since YouTube breaks it every so often.
+| Tab | What it does |
+|---|---|
+| **Speak** | Paste or type text, pick one of 54 Kokoro voices, set speed, play / pause / stop. Starts talking after the first sentence. Share or save the WAV. |
+| **Files** | Pick any audio or video file (memo, mp3, m4a, opus, mp4…) and get a transcript. |
+| **YouTube** | Paste a link (or share from the YouTube app) → yt-dlp grabs the audio → Parakeet transcript. Built-in yt-dlp updater for when YouTube breaks things. |
+| **Live** | Live mic dictation. Talk, pause, the text appears. |
+| **History** | Every transcript saved on the phone. Search, copy, share, read aloud, delete. |
+| **Style** | Presets (Midnight, AMOLED, 404 Red, Synthwave, Terminal, Paper), per-color editor with hex, text sizes, corner roundness, monospace transcripts, save your own themes. Also the Engine settings. |
 
-## Build order
+Every transcript has a one-tap **Copy**, plus Share and "read it aloud". Views: plain, paragraphs, or timestamped.
 
-1. Skeleton + first-run model download
-2. Speak tab
-3. Transcribe tab
-4. YouTube tab
-5. Extras
+**Share sheet:** share text to SpeechKit → Speak tab. Share a YouTube link → transcribes it right away. Share an audio/video file → Files tab transcribes it right away.
 
-## Possible extras
+## NPU (Galaxy S25 Ultra, Snapdragon 8 Elite)
 
-- **Share sheet:** share text from any app to hear it; share an audio file to transcribe it
-- **Live mic dictation**
-- **History** of past transcripts
+| Part | Runs on |
+|---|---|
+| Parakeet transcription | **Hexagon NPU** via Qualcomm QNN (optional ~420 MB NPU pack, download from Style → Engine) |
+| Kokoro voices | CPU (sherpa-onnx has no NPU path for Kokoro) |
+| Silero speech detector | CPU (tiny, doesn't matter) |
+| yt-dlp | CPU |
 
-## License
+- The NPU model takes fixed 20-second chunks. Speech is split at pauses so that's invisible.
+- If the NPU fails to start, or crashes the app, the next launch drops back to CPU by itself and says so on the Style tab.
+- Any other phone just uses the CPU.
 
-TBD.
+## How it's built
+
+- Kotlin + Jetpack Compose, one module, arm64 only.
+- `sherpa-onnx` 2.0.4: CPU build from the official AAR; NPU build compiled from source in CI with `SHERPA_ONNX_ENABLE_QNN=ON` (see `scripts/build-sherpa-qnn.sh`, cached after the first run).
+- Speech never touches Python or PyTorch. yt-dlp needs Python, so it uses the bundled runtime from `youtubedl-android`, only to download audio.
+- Audio decoding: Android MediaCodec → 16 kHz mono → Silero VAD → Parakeet per segment.
+
+## Notes
+
+- `app/release.keystore` is the signing key, committed on purpose so builds install over each other. If this repo ever goes public, move it into a GitHub secret first.
+- Models live in the app's private storage. Uninstalling removes them.

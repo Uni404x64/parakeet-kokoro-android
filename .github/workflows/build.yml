@@ -1,0 +1,121 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SHERPA_VERSION: 2.0.4
+
+jobs:
+  qnn:
+    name: sherpa-onnx with NPU (QNN)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: qnn-out
+          key: sherpa-qnn-${{ env.SHERPA_VERSION }}-tts-${{ hashFiles('scripts/build-sherpa-qnn.sh') }}
+      - name: Build sherpa-onnx with QNN
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: ./scripts/build-sherpa-qnn.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qnn-libs
+          path: qnn-out/*.so
+          retention-days: 3
+
+  check:
+    name: Compile check (fast)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Get sherpa-onnx AAR
+        run: |
+          mkdir -p app/libs
+          curl -fSL -o app/libs/sherpa-onnx.aar \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/v$SHERPA_VERSION/sherpa-onnx-$SHERPA_VERSION.aar
+      - run: ./gradlew --no-daemon compileReleaseKotlin
+
+  apk:
+    name: APK
+    needs: [qnn, check]
+    # Still builds a CPU-only APK if the NPU build broke.
+    if: ${{ !cancelled() && needs.check.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Get sherpa-onnx AAR
+        run: |
+          mkdir -p app/libs
+          curl -fSL -o app/libs/sherpa-onnx.aar \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/v$SHERPA_VERSION/sherpa-onnx-$SHERPA_VERSION.aar
+
+      - name: Get NPU libs
+        id: qnn
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: qnn-libs
+          path: app/src/main/jniLibs/arm64-v8a
+
+      - name: Use NPU libs instead of the AAR's
+        id: flavor
+        run: |
+          if [ -f app/src/main/jniLibs/arm64-v8a/libsherpa-onnx-jni.so ] && [ -f app/src/main/jniLibs/arm64-v8a/libQnnHtp.so ]; then
+            mkdir aar && cd aar && unzip -q ../app/libs/sherpa-onnx.aar && rm -rf jni && zip -qr ../app/libs/sherpa-onnx.aar.new . && cd ..
+            mv app/libs/sherpa-onnx.aar.new app/libs/sherpa-onnx.aar && rm -rf aar
+            echo "kind=npu" >> "$GITHUB_OUTPUT"
+          else
+            rm -rf app/src/main/jniLibs
+            echo "kind=cpu" >> "$GITHUB_OUTPUT"
+          fi
+          ls -lh app/src/main/jniLibs/arm64-v8a || true
+
+      - name: Build
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Name the APK
+        id: apk
+        run: |
+          f=SpeechKit404-build${GITHUB_RUN_NUMBER}-${{ steps.flavor.outputs.kind }}.apk
+          cp app/build/outputs/apk/release/app-release.apk "$f"
+          ls -lh "$f"
+          echo "file=$f" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SpeechKit404-apk
+          path: ${{ steps.apk.outputs.file }}
+
+      - name: Publish as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${GITHUB_RUN_NUMBER}" "${{ steps.apk.outputs.file }}" \
+            --title "SpeechKit 404 build ${GITHUB_RUN_NUMBER} (${{ steps.flavor.outputs.kind }})" \
+            --notes "Install the .apk on your phone. Built from ${GITHUB_SHA::7}." --latest

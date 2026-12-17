@@ -1,0 +1,120 @@
+package com.uni404.speechkit.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.uni404.speechkit.AppViewModel
+import com.uni404.speechkit.data.HistoryItem
+import java.text.DateFormat
+import java.util.Date
+
+@Composable
+fun HistoryScreen(vm: AppViewModel) {
+    LaunchedEffect(Unit) { vm.refreshHistory() }
+    var query by remember { mutableStateOf("") }
+    var confirmClear by remember { mutableStateOf(false) }
+    var saveOn by remember { mutableStateOf(vm.prefs.saveHistory) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Panel {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SectionTitle("History")
+                Spacer(Modifier.weight(1f))
+                Text("Save new transcripts", style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.width(8.dp))
+                Switch(checked = saveOn, onCheckedChange = { saveOn = it; vm.prefs.saveHistory = it })
+            }
+            OutlinedTextField(
+                value = query, onValueChange = { query = it }, singleLine = true,
+                modifier = Modifier.fillMaxWidth(), placeholder = { Text("Search transcripts") },
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Muted("${vm.historyItems.size} saved, stored only on this phone")
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { confirmClear = true }, enabled = vm.historyItems.isNotEmpty()) { Text("Clear all") }
+            }
+        }
+        val items = vm.historyItems.filter {
+            query.isBlank() || it.title.contains(query, true) || it.text.contains(query, true)
+        }
+        if (items.isEmpty()) Muted(if (query.isBlank()) "Nothing yet. Transcripts from Files, YouTube and Live land here." else "No matches.")
+        items.forEach { HistoryRow(vm, it) }
+    }
+
+    if (confirmClear) AlertDialog(
+        onDismissRequest = { confirmClear = false },
+        title = { Text("Clear all history?") },
+        text = { Text("This deletes every saved transcript on this phone. It can't be undone.") },
+        confirmButton = { TextButton(onClick = { vm.clearHistory(); confirmClear = false }) { Text("Delete all") } },
+        dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun HistoryRow(vm: AppViewModel, item: HistoryItem) {
+    val ctx = LocalContext.current
+    val spec = LocalSpec.current
+    var open by remember(item.id) { mutableStateOf(false) }
+    Panel(Modifier.clickable { open = !open }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Muted("${kindLabel(item.kind)} · ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(item.time))} · ${item.text.split(Regex("\\s+")).count { it.isNotBlank() }} words")
+            }
+        }
+        if (open) {
+            SelectionContainer {
+                Text(
+                    item.text,
+                    color = spec.transcriptText.c(),
+                    fontSize = spec.transcriptFontSize.sp,
+                    fontFamily = if (spec.monoTranscript) FontFamily.Monospace else FontFamily.Default,
+                )
+            }
+        } else {
+            Text(item.text, maxLines = 3, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Row {
+            IconButton(onClick = { copyText(ctx, item.text) }) { Icon(Icons.Filled.ContentCopy, "Copy") }
+            IconButton(onClick = { shareText(ctx, item.text) }) { Icon(Icons.Filled.Share, "Share") }
+            IconButton(onClick = { vm.speakFromHistory(item) }) { Icon(Icons.Filled.RecordVoiceOver, "Read aloud") }
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = { vm.deleteHistory(item) }) { Icon(Icons.Filled.Delete, "Delete") }
+        }
+    }
+}
+
+private fun kindLabel(k: String) = when (k) {
+    "youtube" -> "YouTube"; "file" -> "File"; "live" -> "Live"; "speak" -> "Speak"; else -> k
+}
