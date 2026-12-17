@@ -1,0 +1,179 @@
+package com.uni404.speechkit.engine
+
+import android.content.Context
+import android.os.Build
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
+import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
+import java.io.BufferedInputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * One downloadable model pack. Everything lives in filesDir/models/<dir> and
+ * is downloaded once, then the app runs fully offline.
+ */
+data class ModelPack(
+    val id: String,
+    val title: String,
+    val url: String,
+    val dir: String,
+    /** Files (relative to [dir]) that must exist for the pack to count as installed. */
+    val required: List<String>,
+    /** Only extract tar entries whose name passes this filter (saves space). */
+    val keep: (String) -> Boolean = { true },
+    val approxMb: Int,
+    /** Raw file download (not a tarball). */
+    val rawFileName: String? = null,
+)
+
+object Models {
+    private const val GH = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
+
+    val KOKORO = ModelPack(
+        id = "kokoro",
+        title = "Kokoro voices (text to speech)",
+        url = "$GH/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2",
+        dir = "kokoro-int8-multi-lang-v1_0",
+        required = listOf("model.int8.onnx", "voices.bin", "tokens.txt", "lexicon-us-en.txt"),
+        // espeak-ng-data and dict are not used by sherpa-onnx 2.x Kokoro; skip ~40 MB
+        keep = { !it.contains("/espeak-ng-data/") && !it.contains("/dict/") },
+        approxMb = 130,
+    )
+
+    val PARAKEET = ModelPack(
+        id = "parakeet",
+        title = "Parakeet (speech to text)",
+        url = "$GH/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2",
+        dir = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8",
+        required = listOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"),
+        keep = { !it.contains("/test_wavs/") },
+        approxMb = 460,
+    )
+
+    val VAD = ModelPack(
+        id = "vad",
+        title = "Silero VAD (splits speech)",
+        url = "$GH/asr-models/silero_vad.onnx",
+        dir = "silero-vad",
+        required = listOf("silero_vad.onnx"),
+        approxMb = 2,
+        rawFileName = "silero_vad.onnx",
+    )
+
+    /** Snapdragon 8 Elite (SM8750, Galaxy S25 series) NPU build of Parakeet. 20 s max per chunk. */
+    const val NPU_CHUNK_SECONDS = 20
+    val PARAKEET_NPU_SM8750 = ModelPack(
+        id = "parakeet_npu",
+        title = "Parakeet NPU pack (Snapdragon 8 Elite)",
+        url = "$GH/asr-models-qnn-binary-2/sherpa-onnx-qnn-SM8750-binary-parakeet-tdt-0.6b-v2-${NPU_CHUNK_SECONDS}s-transducer.tar.bz2",
+        dir = "sherpa-onnx-qnn-SM8750-binary-parakeet-tdt-0.6b-v2-${NPU_CHUNK_SECONDS}s-transducer",
+        required = listOf("encoder.bin", "decoder.bin", "joiner.bin", "tokens.txt"),
+        keep = { !it.contains("/test_wavs/") },
+        approxMb = 420,
+    )
+
+    val CORE = listOf(KOKORO, PARAKEET, VAD)
+
+    fun root(ctx: Context) = File(ctx.filesDir, "models").apply { mkdirs() }
+    fun dir(ctx: Context, p: ModelPack) = File(root(ctx), p.dir)
+    fun path(ctx: Context, p: ModelPack, f: String) = File(dir(ctx, p), f).absolutePath
+
+    fun isInstalled(ctx: Context, p: ModelPack) =
+        p.required.all { File(dir(ctx, p), it).let { f -> f.exists() && f.length() > 0 } }
+
+    fun coreReady(ctx: Context) = CORE.all { isInstalled(ctx, it) }
+
+    /** True on Snapdragon 8 Elite phones (S25 Ultra reports SM8750). */
+    fun isSm8750(): Boolean {
+        val soc = if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL ?: "" else ""
+        // "sun" is Qualcomm's board name for the 8 Elite
+        return soc.contains("SM8750", true) || (Build.BOARD ?: "").equals("sun", true)
+    }
+
+    fun deviceSoc(): String =
+        if (Build.VERSION.SDK_INT >= 31) "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}" else Build.HARDWARE
+
+    /**
+     * Download + extract. [progress] gets (bytesDone, bytesTotal or -1).
+     * Downloads to a .part file first, so a dropped connection never leaves a half model.
+     */
+    fun install(ctx: Context, p: ModelPack, progress: (Long, Long) -> Unit) {
+        val root = root(ctx)
+        val tmp = File(ctx.cacheDir, "${p.id}.part")
+        download(p.url, tmp, progress)
+        val target = dir(ctx, p)
+        if (p.rawFileName != null) {
+            target.mkdirs()
+            tmp.copyTo(File(target, p.rawFileName), overwrite = true)
+        } else {
+            extractTarBz2(tmp, root, p.keep)
+        }
+        tmp.delete()
+        check(isInstalled(ctx, p)) { "${p.title}: files missing after extract" }
+    }
+
+    fun remove(ctx: Context, p: ModelPack) {
+        dir(ctx, p).deleteRecursively()
+    }
+
+    private fun download(url: String, out: File, progress: (Long, Long) -> Unit) {
+        var u = URL(url)
+        var conn: HttpURLConnection
+        var redirects = 0
+        while (true) {
+            conn = u.openConnection() as HttpURLConnection
+            conn.instanceFollowRedirects = false
+            conn.connectTimeout = 20_000
+            conn.readTimeout = 60_000
+            val code = conn.responseCode
+            if (code in 300..399 && redirects < 8) {
+                u = URL(u, conn.getHeaderField("Location"))
+                conn.disconnect()
+                redirects++
+                continue
+            }
+            if (code != 200) throw IllegalStateException("HTTP $code for $url")
+            break
+        }
+        val total = conn.contentLengthLong
+        var done = 0L
+        var last = 0L
+        conn.inputStream.use { input ->
+            FileOutputStream(out).use { o ->
+                val buf = ByteArray(1 shl 16)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    o.write(buf, 0, n)
+                    done += n
+                    if (done - last > 512 * 1024) {
+                        last = done
+                        progress(done, total)
+                    }
+                }
+            }
+        }
+        progress(done, total)
+    }
+
+    private fun extractTarBz2(file: File, dest: File, keep: (String) -> Boolean) {
+        val canonicalDest = dest.canonicalPath + File.separator
+        TarArchiveInputStream(BZip2CompressorInputStream(BufferedInputStream(file.inputStream(), 1 shl 16))).use { tar ->
+            while (true) {
+                val e = tar.nextEntry ?: break
+                if (!keep(e.name)) continue
+                val out = File(dest, e.name)
+                // never write outside the models folder
+                if (!out.canonicalPath.startsWith(canonicalDest)) continue
+                if (e.isDirectory) {
+                    out.mkdirs()
+                } else {
+                    out.parentFile?.mkdirs()
+                    FileOutputStream(out).use { tar.copyTo(it, 1 shl 16) }
+                }
+            }
+        }
+    }
+}
