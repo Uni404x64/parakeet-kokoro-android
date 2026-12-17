@@ -26,10 +26,8 @@ fun SetupScreen(vm: AppViewModel) {
             Muted("The voice and transcription models are about $mb MB. Wi-Fi recommended. After this, everything works offline except YouTube downloads.")
             missing.forEach { Muted("• ${it.title}, about ${it.approxMb} MB") }
             if (vm.downloading) {
-                vm.downloadProgress.forEach { (n, f) ->
-                    Text("$n  ${(f * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
-                    LinearProgressIndicator(progress = { f }, modifier = Modifier.fillMaxWidth())
-                }
+                DownloadRows(vm)
+                Muted("Unpacking takes a minute or two after each download finishes. The moving bar means it's still working.")
             } else {
                 Button(onClick = { vm.downloadCore() }, modifier = Modifier.fillMaxWidth()) {
                     Text(if (vm.downloadError != null) "Try again" else "Download models")
@@ -38,7 +36,22 @@ fun SetupScreen(vm: AppViewModel) {
             vm.downloadError?.let { Text("Download stopped: $it", color = MaterialTheme.colorScheme.error) }
         }
         if (Models.isSm8750() && vm.engine.apkHasQnn()) {
-            Muted("Your phone has a Snapdragon 8 Elite. Once this finishes, the Style tab has an optional NPU pack that speeds up transcription.")
+            Muted("Your phone has a Snapdragon 8 Elite. Once this finishes, the Settings tab has an optional NPU pack that speeds up transcription.")
+        }
+    }
+}
+
+/** Shows each model's stage (downloading, unpacking) so a long unpack never looks frozen. */
+@Composable
+fun DownloadRows(vm: AppViewModel) {
+    vm.downloadProgress.forEach { row ->
+        val pct = if (row.fraction >= 0f && row.stage != "Done" && row.stage != "Waiting") "  ${(row.fraction * 100).toInt()}%" else ""
+        Text("${row.title}: ${row.stage}$pct", style = MaterialTheme.typography.bodySmall)
+        when {
+            row.stage == "Waiting" -> LinearProgressIndicator(progress = { 0f }, modifier = Modifier.fillMaxWidth())
+            row.fraction < 0f || row.stage == "Finishing up" ->
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) // moving bar: still working
+            else -> LinearProgressIndicator(progress = { row.fraction }, modifier = Modifier.fillMaxWidth())
         }
     }
 }

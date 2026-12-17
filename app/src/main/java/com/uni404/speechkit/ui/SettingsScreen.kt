@@ -329,9 +329,7 @@ private fun EngineSection(vm: AppViewModel) {
                 if (vm.npuPackInstalled) OutlinedButton(onClick = { vm.removeNpuPack() }, enabled = !locked) { Text("Remove") }
                 else Button(onClick = { vm.downloadNpuPack() }, enabled = !vm.downloading) { Text("Download") }
             }
-            if (vm.downloading) vm.downloadProgress.forEach { (n, f) ->
-                Muted("$n  ${(f * 100).toInt()}%"); LinearProgressIndicator(progress = { f }, modifier = Modifier.fillMaxWidth())
-            }
+            if (vm.downloading) DownloadRows(vm)
             vm.downloadError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
 

@@ -23,6 +23,12 @@ jobs:
           done
           python tools/tts_render.py kokoro-int8-multi-lang-v1_0 model.int8.onnx out/int8-0-t1.wav 0 1 2>/dev/null
           python tools/tts_analyze.py out/*.wav | tee out/report.txt
+          for t in 2 4; do
+            sed -i "s/num_threads=[0-9]*/num_threads=$t/" tools/tts_speed.py
+            echo "threads=$t"
+            python tools/tts_speed.py kokoro-int8-multi-lang-v1_0 model.int8.onnx 2>/dev/null | tail -1
+            python tools/tts_speed.py kokoro-multi-lang-v1_0 model.onnx 2>/dev/null | tail -1
+          done | tee -a out/report.txt
       - uses: actions/upload-artifact@v4
         with:
           name: kokoro-${{ matrix.os }}

@@ -102,17 +102,19 @@ object Models {
         if (Build.VERSION.SDK_INT >= 31) "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}" else Build.HARDWARE
 
     /**
-     * Download + extract. [progress] gets (bytesDone, bytesTotal or -1).
+     * Download + extract. [progress] gets the current stage and how far
+     * through it we are (0..1, or -1 when the size is unknown).
      * Downloads to a .part file and unpacks into a temp folder, then swaps the
      * finished folder in, so a dropped connection or a crash never leaves a
      * half-installed model behind.
      */
-    fun install(ctx: Context, p: ModelPack, progress: (Long, Long) -> Unit) {
+    fun install(ctx: Context, p: ModelPack, progress: (InstallStage, Float) -> Unit) {
         val root = root(ctx)
         val tmp = File(ctx.cacheDir, "${p.id}.part")
         val staging = File(root, ".staging-${p.id}")
         try {
-            download(p.url, tmp, progress)
+            download(p.url, tmp) { done, total -> progress(InstallStage.DOWNLOADING, if (total > 0) done.toFloat() / total else -1f) }
+            progress(InstallStage.UNPACKING, 0f)
             staging.deleteRecursively()
             staging.mkdirs()
             val stagedDir = File(staging, p.dir)
@@ -120,8 +122,9 @@ object Models {
                 stagedDir.mkdirs()
                 tmp.copyTo(File(stagedDir, p.rawFileName), overwrite = true)
             } else {
-                extractTarBz2(tmp, staging, p.keep)
+                extractTarBz2(tmp, staging, p.keep) { f -> progress(InstallStage.UNPACKING, f) }
             }
+            progress(InstallStage.FINISHING, 1f)
             check(p.required.all { File(stagedDir, it).let { f -> f.exists() && f.length() > 0 } }) {
                 "${p.title}: files missing after extract"
             }
@@ -136,6 +139,10 @@ object Models {
     }
 
     private const val COMPLETE = ".complete"
+
+    enum class InstallStage(val label: String) {
+        DOWNLOADING("Downloading"), UNPACKING("Unpacking"), FINISHING("Finishing up")
+    }
 
     fun remove(ctx: Context, p: ModelPack) {
         dir(ctx, p).deleteRecursively()
@@ -181,9 +188,21 @@ object Models {
         progress(done, total)
     }
 
-    private fun extractTarBz2(file: File, dest: File, keep: (String) -> Boolean) {
+    /** Counts compressed bytes read, so unpacking can show real progress. */
+    private class CountingStream(inner: java.io.InputStream, val onRead: (Long) -> Unit) : java.io.FilterInputStream(inner) {
+        var count = 0L
+        override fun read(): Int = super.read().also { if (it >= 0) { count++; onRead(count) } }
+        override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) { count += it; onRead(count) } }
+    }
+
+    private fun extractTarBz2(file: File, dest: File, keep: (String) -> Boolean, progress: (Float) -> Unit) {
         val canonicalDest = dest.canonicalPath + File.separator
-        TarArchiveInputStream(BZip2CompressorInputStream(BufferedInputStream(file.inputStream(), 1 shl 16))).use { tar ->
+        val total = file.length().coerceAtLeast(1)
+        var last = 0L
+        val counting = CountingStream(file.inputStream()) { n ->
+            if (n - last > 1L shl 20) { last = n; progress(n.toFloat() / total) }
+        }
+        TarArchiveInputStream(BZip2CompressorInputStream(BufferedInputStream(counting, 1 shl 16))).use { tar ->
             while (true) {
                 val e = tar.nextEntry ?: break
                 if (!keep(e.name)) continue
