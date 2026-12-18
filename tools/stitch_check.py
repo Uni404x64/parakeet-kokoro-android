@@ -86,12 +86,17 @@ def run(x, limit_sec):
     return " ".join(w[0] for l in lines for w in l)
 
 # Real speech: the model's test clips glued with 0.15 s, 0.5 s and 1.5 s gaps.
-clips = [load(p) for p in sys.argv[1:]]
+clips = [load(p) for p in sys.argv[1:]] * 4  # repeated, so there is enough speech to need seams
 gaps = [0.15, 0.5, 1.5]
 x = np.concatenate([np.concatenate([c, np.zeros(int(gaps[i % 3] * R), np.float32)]) for i, c in enumerate(clips)])
 print(f"{len(x)/R:.1f}s of test speech from {len(clips)} clips")
 t, toks, ts = recog(clips[0]); print("token sample:", list(zip(toks[:12], [round(v, 2) for v in ts[:12]])))
 ref = " ".join(recog(c)[0] for c in clips)
 print("== each clip alone:\n  ", ref)
-a = run(x, 60); b = run(x, 8); c = run(x, 5)
-print("same words with forced seams (8 s):", plain(a) == plain(b), "| (5 s):", plain(a) == plain(c))
+a = run(x, 60); b = run(x, 8)
+print("VAD path, 60 s vs 8 s passes same words:", plain(a) == plain(b))
+for lim in (60, 9, 6):
+    lines = []; read(x, 0, len(x), int(lim * R), lines)  # one range in overlapping passes, like the no-VAD fallback
+    got = " ".join(w[0] for l in lines for w in l)
+    print(f"== whole clip in {lim}s passes, seams at the overlap midpoints:\n   {got}")
+    print("   same words as reading each clip alone:", plain(got) == plain(ref))
