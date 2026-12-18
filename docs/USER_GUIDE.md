@@ -1,0 +1,179 @@
+# SpeechKit 404 user guide
+
+This is the full walkthrough of the app: every tab, button, menu and setting, where to find it, and what to do when something goes wrong. It's written so that a person, or an AI assistant helping someone, can answer "where is X?" or "why does Y happen?" from this page alone. It matches build 8 and later.
+
+SpeechKit 404 is a free Android app that does two things fully on the phone, with no account and no internet once set up:
+
+- **Text to speech (TTS):** reads text aloud with Kokoro voices, and saves it as an audio file.
+- **Speech to text (STT):** turns audio, video, YouTube links and your own voice into text with NVIDIA Parakeet.
+
+## The layout in one minute
+
+- **Six tabs** along the bottom: **Speak, Files, YouTube, Live, History, Settings**.
+- **Swipe left or right** anywhere on the screen to move to the next or previous tab. Tapping a tab at the bottom works too.
+- **Everything you tap is near the bottom of the screen** (thumb reach). Each tab has a bottom panel (the "dock") with its text box and main buttons. Results and transcripts show above the dock.
+- When the keyboard opens, the dock moves up with it.
+- Sliders (speed, seek bar, colors) drag normally; swiping on a slider moves the slider, not the tab.
+
+## First launch: setup
+
+The first time you open the app it shows **One-time download**.
+
+- It lists the models it needs: Parakeet (transcription, about 460 MB), Kokoro voices, standard (about 130 MB) and the speech detector (2 MB). About 600 MB in total. Wi-Fi recommended.
+- On a phone with a **Snapdragon 8 Elite** (Galaxy S25 Ultra and similar), setup shows two buttons:
+  - **Download with the NPU pack**: adds about 420 MB and turns on the NPU (faster transcription).
+  - **Skip the NPU pack**: just the normal models. You can add the NPU pack later in Settings → Engine.
+- On other phones there's one button: **Download models**.
+- Each model shows its stage: **Downloading** with a percentage, then **Unpacking** with a percentage, then **Finishing up** with a moving bar. Unpacking takes a minute or two per model. **It is not frozen.**
+- If the download stops (lost Wi-Fi, etc.), a red message appears and the button becomes **Try again**. It picks up the models that are still missing.
+
+## Speak tab (text to speech)
+
+From top to bottom:
+
+1. **Voice row** (top panel)
+   - **Voice button**: shows the current voice and its accent, like "Heart · US English". Tap it to open **Pick a voice**: a searchable list of all 54 voices, grouped by language, each with a speaker icon to hear a sample. Tap a name to choose it.
+   - **Speaker icon** (Hear a sample): plays a short sample of the current voice.
+   - **⋮ menu** (More): has **Pronunciations**, the list of words you've taught Kokoro (see below).
+2. **Speed slider**: from 0.50x to 2.00x, in steps of 0.05. 1.00x is normal.
+3. **Status line**: shows progress while reading or making a file.
+4. **Seek bar** (appears after audio has been made): a play/pause button, a slider you can drag to any point, and the time, like 0:42 / 3:10. It plays the last finished audio, so you can jump back and replay part of it without making it again.
+5. **Text box**: paste or type anything. Long text is fine; it starts talking after the first sentence. Words Kokoro probably doesn't know are **underlined in red**, like a spell checker.
+6. **Under the text box**: **Paste** (pastes from the clipboard), **Clear** (empties the box) and the character count.
+7. **Word hint row**: if there are underlined words, it says something like 'Kokoro may misread "Termux"' with a **Fix how it sounds** button.
+8. **Bottom buttons**:
+   - **Read it**: reads the text aloud as it goes.
+   - **Save file**: saves the audio as a file (see below).
+   - While reading: **Pause / Resume** and a **Stop** button. While making a file: **Making the file** and **Stop**.
+
+### Saving audio (MP3, M4A, WAV)
+
+Tap **Save file**. A box called **Save the audio** asks for the format:
+
+- **MP3**: plays anywhere, small file.
+- **M4A**: smaller at the same quality, good for phones.
+- **WAV**: full quality, big file, for editing.
+
+Then Android asks where to save it (any folder, Google Drive, etc.). If the text hasn't been read yet, or you changed the text, voice or speed since, the app makes the audio first, **without playing it**. This is fine for very long text, like an hour-long script. If the audio is already made, it saves straight away. The box also has **Share WAV** to send the finished audio to another app.
+
+### Fixing how words sound (pronunciations)
+
+Kokoro skips or misreads words that aren't in its dictionary, like names, slang and brand names. The app already turns numbers, money, dates, times, web addresses and ALL-CAPS acronyms into words.
+
+- **Underlined word**: tap it in the text box, or tap **Fix how it sounds**. A box asks 'How do you say "word"?'.
+- **Sounds like**: type everyday words that sound like it, for example `you knee` for Uni, or `term mucks` for Termux. Tap the speaker icon (**Hear it**) to hear it in the current voice before saving. Then tap **Save**.
+- **The saved list**: Speak tab → **⋮** → **Pronunciations**. It opens a panel from the bottom with every word you've taught it, one per line, like `Uni = you knee`. Edit or delete lines, then **Save**, or **Undo changes**. Advanced: `Uni || j ˈ u n i` gives exact phonemes in Kokoro's dictionary style.
+- Fixes apply to every voice with the same accent, and they're saved on the phone in `lexicon-custom.txt`.
+
+## Files tab (transcribe a file)
+
+- Shows a **Transcript** area at the top and a bottom dock.
+- **Pick a file to transcribe** (in the dock): opens Android's file picker. Any audio or video works: voice memos, mp3, m4a, opus, wav, mp4, call recordings.
+- While it runs: a progress bar and an **X** (Cancel) button.
+- When done: **Copy**, **Share** and **Read aloud** (speaker-person icon, sends the text to the Speak tab) sit in the dock.
+- The transcript view has three styles: **Plain**, **Paragraphs** and **Timestamps**.
+- Shortcut: in any other app, share a file to **SpeechKit 404** and it transcribes straight away.
+
+## YouTube tab
+
+- The dock has the **YouTube link** box with a **Paste** icon, and **Get transcript**.
+- It downloads only the audio with yt-dlp, then transcribes it on the phone. The download needs internet; the transcription doesn't.
+- Shortcut: in the YouTube app, tap **Share → SpeechKit 404**.
+- When done: **Copy**, **Share**, **Read aloud**, same as Files.
+- If links stop working, YouTube changed something: Settings → Engine → **YouTube downloader → Update**. The YouTube tab also shows the yt-dlp version.
+
+## Live tab (dictation)
+
+- **Start talking** in the dock. Talk normally; each time you pause, the text appears.
+- **Stop** ends it. **Clear** empties it. The save icon (**Save to history**) keeps it in History.
+- Copy, Share and Read aloud are in the dock, like the other tabs.
+- Asks for microphone permission the first time. Nothing leaves the phone.
+
+## History tab
+
+- A list of saved transcripts, newest first. Each shows the kind (file, YouTube, live), the date and the word count, with **Copy**, **Share**, **Read aloud** and **Delete** icons.
+- Bottom dock: how many are saved, the **Save new** switch (turn it off to stop saving new transcripts), **Search transcripts**, and **Clear all** (asks first; can't be undone).
+- History is only on this phone.
+
+## Settings tab
+
+The two section buttons, **Appearance** and **Engine**, are at the bottom of the screen.
+
+### Appearance
+
+- **Presets**: Midnight, AMOLED, 404 Red, Synthwave, Terminal, Paper.
+- **Dark mode** switch.
+- **Colors**: tap a color to edit it with **Hue**, **Saturation** and **Brightness** sliders, or type a **Hex** code.
+- **Text and shape**: **App text size**, **Transcript text size**, **Corner roundness**, **Monospace transcripts**.
+- **Save this look**: give it a **Theme name** and **Save**. **Your themes** lists them, with **Use** and **Delete**.
+- Everything here is saved on the phone.
+
+### Engine
+
+- **Voice quality** (Kokoro model):
+  - **Standard** (default, about 130 MB): small, works on any phone, but can sound a little hissy, like static.
+  - **High quality** (about 350 MB): clean sound, needs about 350 MB more space and memory.
+  - Picking High quality downloads it, then switches. Once both are downloaded, a **Delete** button removes the one you don't use.
+- **CPU threads**: 1 to 8. 4 is a good default. More isn't always faster.
+- **NPU** (Snapdragon 8 Elite only): **NPU model pack** with **Download** / **Remove**, and **Use the NPU for transcription**. Shows the phone's chip. If the NPU fails, it says "NPU didn't start this session" and uses the CPU.
+- **YouTube downloader**: the yt-dlp version and an **Update** button.
+
+## "I can't find…"
+
+| Looking for | Where it is |
+|---|---|
+| Paste button (Speak) | Under the text box, bottom of the Speak tab |
+| Paste button (YouTube) | The clipboard icon inside the link box, at the bottom |
+| Voice picker | Speak tab, the voice button at the top |
+| Speed | Speak tab, slider under the voice button |
+| Save as MP3 / M4A / WAV | Speak tab → **Save file** (bottom right) → pick the format |
+| "Make file only" | Gone. **Save file** now makes the file without playing it |
+| Jump to a point in the audio / rewind | The seek bar on the Speak tab, above the text box, after audio is made |
+| Words Kokoro may get wrong | Underlined in the Speak text box. Tap one to fix it |
+| Pronunciations list | Speak tab → **⋮** (top right) → **Pronunciations**. It's no longer in Settings |
+| Copy a transcript | **Copy** in the bottom dock of Files, YouTube or Live, or the copy icon on a History item |
+| Voice quality / fix static | Settings → **Engine** (bottom of the screen) → **Voice quality** |
+| NPU | Settings → Engine, or offered during first setup on Snapdragon 8 Elite phones |
+| Update yt-dlp | Settings → Engine → **YouTube downloader** → **Update** |
+| Themes and colors | Settings → **Appearance** |
+| Turn off saving history | History tab → **Save new** switch in the bottom dock |
+| Switch tabs without reaching | Swipe left or right |
+
+## Troubleshooting
+
+**Voices sound staticky, hissy, crackly, fuzzy, or "like a broken speaker".**
+This comes from the default Standard voice model (int8, compressed), not from the phone, the speaker or the player. Saved files sound the same. Fix: Settings → Engine → Voice quality → **High quality**. If it still sounds bad: lower the volume, try another voice, keep speed near 1.0x.
+
+**Setup looks stuck between downloads.**
+It's unpacking. Watch the "Unpacking" percentage or the moving bar. Give it a minute or two per model.
+
+**Download stopped.**
+Check Wi-Fi and free space (about 1 GB to be safe, more for High quality and NPU), then tap **Try again**.
+
+**Some words are skipped or said wrong.**
+Tap the underlined word on the Speak tab and give it a "sounds like". See "Fixing how words sound".
+
+**Save file does nothing / I can't find my file.**
+After you pick a format, Android's save screen opens. Choose a folder and tap Save there. The file is where you chose (often Downloads). If you backed out of that screen, nothing was saved.
+
+**YouTube link fails.**
+Check internet, then Settings → Engine → YouTube downloader → **Update**. Private, members-only and age-restricted videos may not work.
+
+**Transcription is slow.**
+On Snapdragon 8 Elite phones, turn on the NPU (Settings → Engine). Otherwise try **CPU threads** at 4. Long files take a while; the progress bar shows how far it's got.
+
+**The app closes when using the NPU.**
+The next launch switches back to the CPU by itself and says so in Settings → Engine.
+
+**Live tab hears nothing.**
+Allow the microphone in Android settings → Apps → SpeechKit 404 → Permissions.
+
+**Update won't install over the old app.**
+Builds 1 to 6 used different signing keys. Uninstall once, then install the new one. From build 7 on, updates install over the top and keep your history and themes.
+
+**The text box is hidden by the keyboard.**
+The bottom dock rises with the keyboard. If it doesn't on your phone, scroll or close the keyboard; please report it on GitHub.
+
+## Where things are stored
+
+Everything stays on the phone: models, history, themes, pronunciations (`lexicon-custom.txt`). Nothing is uploaded. Only YouTube downloads and model downloads use the internet.
