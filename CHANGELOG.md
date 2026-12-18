@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-41] - 2026-12-18
+
 ### Fixed
 - The lit Speak | Clip | Text pill now slides with your swipe instead of waiting until the page has fully settled. Each label's text color changes as the pill passes under it.
 
@@ -122,7 +124,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-39...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-41...main
+[build-41]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-41
 [build-39]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-39
 [build-37]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-37
 [build-35]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-35
