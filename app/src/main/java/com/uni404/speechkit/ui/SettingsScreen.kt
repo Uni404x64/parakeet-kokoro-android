@@ -423,7 +423,7 @@ private fun MicNoiseFilter(vm: AppViewModel) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Quiet room", "Normal", "Noisy room").forEachIndexed { i, label ->
                 FilterChip(
-                    selected = vm.micNoise == i, onClick = { vm.setMicNoise(i) },
+                    selected = vm.micNoise == i, onClick = { vm.chooseMicNoise(i) },
                     label = { Text(label, maxLines = 1) }, modifier = Modifier.weight(1f),
                 )
             }

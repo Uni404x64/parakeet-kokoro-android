@@ -951,7 +951,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Settings → Engine → Mic noise filter: 0 quiet room, 1 normal, 2 noisy room. Used from the next Start talking. */
     var micNoise by mutableStateOf(prefs.micNoise)
         private set
-    fun setMicNoise(level: Int) { micNoise = level.coerceIn(0, 2); prefs.micNoise = micNoise }
+    fun chooseMicNoise(level: Int) { micNoise = level.coerceIn(0, 2); prefs.micNoise = micNoise }
     /** Single flight: a draft decode never stacks on another one. */
     private val draftRunning = java.util.concurrent.atomic.AtomicBoolean(false)
 
