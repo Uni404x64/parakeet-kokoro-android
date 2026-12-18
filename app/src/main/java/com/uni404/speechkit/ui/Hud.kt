@@ -4,6 +4,12 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import com.uni404.speechkit.audio.Telemetry
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
 import kotlin.math.roundToInt
 import kotlin.math.abs
 import androidx.compose.ui.unit.IntOffset
@@ -74,32 +80,164 @@ fun HudTopBar(vm: AppViewModel, position: () -> Float) {
 }
 
 /**
- * The fixed-height strip under the top bar. Idle, it shows the build stamp; while something
- * runs, the status with a short build tag, so a screenshot always carries the build number.
- * Its height never changes, so nothing below it moves.
+ * The fixed-height strip under the top bar. Idle, it shows the build stamp. While something
+ * runs it shows a live meter (mic, Kokoro playback or the Clip source's loudness), the status
+ * and a short build tag, so a screenshot always carries the build number. Its height never
+ * changes, so nothing below it moves. Tap it for the diagnostics popover.
  */
 @Composable
 fun HudStrip(vm: AppViewModel, onTap: () -> Unit, modifier: Modifier = Modifier) {
     val spec = LocalSpec.current
     val muted = spec.textMuted.c().copy(alpha = 0.8f)
-    Row(
-        modifier.fillMaxWidth().height(22.dp).clip(CircleShape).clickable(onClick = onTap).padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val pill = vm.pillText
-        if (pill == null) {
-            Spacer(Modifier.weight(1f))
-            Text("SpeechKit 404 · build ${BuildConfig.BUILD_NUMBER}", fontSize = 11.sp, color = muted, maxLines = 1)
-            Spacer(Modifier.weight(1f))
-        } else {
-            if (vm.busy || vm.downloading || vm.saving) {
-                CircularProgressIndicator(Modifier.size(10.dp), strokeWidth = 1.5.dp, color = spec.accent.c())
-                Spacer(Modifier.width(6.dp))
+    val tel = vm.telemetry
+    val src by tel.source          // changes rarely; the meter itself is drawn, not composed
+    val quiet by tel.quiet
+    Box(modifier.fillMaxWidth().height(22.dp)) {
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 10.dp).clip(CircleShape).clickable(onClick = onTap).padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val pill = vm.pillText
+            val status = pill ?: when (src) {
+                Telemetry.Source.CLIP -> if (quiet) "Silence here · clean cut" else "Clip level"
+                Telemetry.Source.MIC -> "Listening…"
+                Telemetry.Source.KOKORO -> "Speaking"
+                Telemetry.Source.NONE -> null
             }
-            Text(pill, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            Text(" · b${BuildConfig.BUILD_NUMBER}", fontSize = 10.sp, color = muted, maxLines = 1)
-            Spacer(Modifier.weight(1f))
+            if (status == null) {
+                Spacer(Modifier.weight(1f))
+                Text("SpeechKit 404 · build ${BuildConfig.BUILD_NUMBER}", fontSize = 11.sp, color = muted, maxLines = 1)
+                Spacer(Modifier.weight(1f))
+            } else {
+                if (src != Telemetry.Source.NONE) {
+                    LiveMeter(tel, Modifier.width(92.dp).height(12.dp))
+                    Spacer(Modifier.width(8.dp))
+                } else if (vm.busy || vm.downloading || vm.saving) {
+                    CircularProgressIndicator(Modifier.size(10.dp), strokeWidth = 1.5.dp, color = spec.accent.c())
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(status, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                vm.backendBadge?.let { (label, fellBack) ->
+                    Spacer(Modifier.width(6.dp))
+                    val c = when {
+                        fellBack -> FALLBACK
+                        label == "NPU" -> spec.accent.c()
+                        else -> spec.textMuted.c()
+                    }
+                    Text(
+                        label, fontSize = 9.sp, color = c, maxLines = 1, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.border(1.dp, c.copy(alpha = 0.7f), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp),
+                    )
+                }
+                Text(" · b${BuildConfig.BUILD_NUMBER}", fontSize = 10.sp, color = muted, maxLines = 1)
+                Spacer(Modifier.weight(1f))
+            }
         }
+        if (vm.showTelemetry) TelemetryPopover(vm) { vm.showTelemetry = false }
+    }
+}
+
+/** Amber: the NPU was wanted but the job runs on the CPU. */
+private val FALLBACK = Color(0xFFFFB020)
+private val CLIP_RED = Color(0xFFFF3B30)
+
+/** The accent nudged by voice pitch: deeper turns it cooler, higher warmer and brighter. */
+fun pitchTint(accent: Color, shift: Float, hsv: FloatArray = FloatArray(3)): Color {
+    if (shift == 0f) return accent
+    android.graphics.Color.colorToHSV(accent.toArgb(), hsv)
+    hsv[0] = ((hsv[0] - shift * 28f) % 360f + 360f) % 360f
+    hsv[2] = (hsv[2] * (1f + shift * 0.15f)).coerceIn(0f, 1f)
+    return Color(android.graphics.Color.HSVToColor(hsv))
+}
+
+/**
+ * The meter: a level bar (width = loudness, tint = pitch, red flash = clipping, grey = silence
+ * in Clip) over a thin second track: the speech detector's hold and countdown for the mic, or
+ * seconds rendered ahead for Kokoro. Everything is read in the draw phase.
+ */
+@Composable
+private fun LiveMeter(tel: Telemetry, modifier: Modifier) {
+    val spec = LocalSpec.current
+    val accent = spec.accent.c()
+    val track = spec.textMuted.c().copy(alpha = 0.18f)
+    val quietC = spec.textMuted.c().copy(alpha = 0.45f)
+    val hsv = remember { FloatArray(3) }
+    Canvas(modifier) {
+        val w = size.width
+        val barH = size.height * 0.62f
+        val r = CornerRadius(barH / 2f)
+        drawRoundRect(track, size = Size(w, barH), cornerRadius = r)
+        val lvl = tel.level.floatValue
+        val src = tel.source.value
+        var c = if (src == Telemetry.Source.CLIP && tel.quiet.value) quietC else pitchTint(accent, tel.pitchShift.floatValue, hsv)
+        val clip = tel.clip.floatValue
+        if (clip > 0f) c = androidx.compose.ui.graphics.lerp(c, CLIP_RED, clip)
+        if (lvl > 0.01f) drawRoundRect(c, size = Size(maxOf(barH, w * lvl), barH), cornerRadius = r)
+        val y = size.height - 1.5.dp.toPx()
+        val sw = 1.5.dp.toPx()
+        when (src) {
+            Telemetry.Source.MIC -> {
+                val g = tel.gate.floatValue
+                val commit = tel.commit.floatValue
+                if (g >= 0f) {
+                    // full = speech held; shrinking = silence counting down to the cut
+                    drawLine(accent.copy(alpha = if (g >= 1f) 0.95f else 0.6f), Offset(0f, y), Offset(w * g, y), strokeWidth = sw)
+                    if (g >= 1f) drawCircle(accent.copy(alpha = 0.35f), radius = barH * 0.6f, center = Offset(w, barH / 2f))
+                }
+                if (commit > 0f) drawRoundRect(accent.copy(alpha = commit * 0.8f), size = Size(w, barH), cornerRadius = r, style = Stroke(1.dp.toPx()))
+            }
+            Telemetry.Source.KOKORO -> {
+                val ahead = (tel.buffered.floatValue / 10f).coerceIn(0f, 1f) // full track = 10 s ready
+                drawLine(spec.text.c().copy(alpha = 0.45f), Offset(0f, y), Offset(w * ahead, y), strokeWidth = sw)
+            }
+            else -> {}
+        }
+    }
+}
+
+/** Live diagnostics under the strip. It floats over the card (never moves it); tap outside or the strip to close. */
+@Composable
+private fun TelemetryPopover(vm: AppViewModel, onDismiss: () -> Unit) {
+    val spec = LocalSpec.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val tel = vm.telemetry
+    val y = with(androidx.compose.ui.platform.LocalDensity.current) { 24.dp.roundToPx() }
+    androidx.compose.ui.window.Popup(
+        alignment = Alignment.TopCenter, offset = IntOffset(0, y), onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.PopupProperties(focusable = true),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = spec.surface.c(),
+            contentColor = spec.text.c(),
+            border = BorderStroke(1.dp, spec.accent.c().copy(alpha = 0.5f)),
+            shadowElevation = 8.dp,
+            modifier = Modifier.width(300.dp),
+        ) {
+            androidx.compose.foundation.layout.Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("SpeechKit 404 · build ${BuildConfig.BUILD_NUMBER} · ${BuildConfig.GIT_SHA}", style = MaterialTheme.typography.labelLarge)
+                val live = tel.source.value != Telemetry.Source.NONE
+                val db = tel.db.floatValue
+                val hz = tel.pitchHz.floatValue
+                Row2("Input", if (live) "%.0f dBFS".format(db) + (if (hz > 0f) " · %.0f Hz".format(hz) else "") else "nothing playing or recording")
+                Row2("Mic", tel.micName ?: "not recording")
+                val badge = vm.backendBadge
+                Row2("Parakeet", vm.engine.asrBackend.label + if (badge?.second == true) " (fell back from NPU)" else "")
+                Row2("Kokoro", "CPU" + if (tel.source.value == Telemetry.Source.KOKORO) " · %.1f s ready".format(tel.buffered.floatValue) else "")
+                Row2("Last speed", vm.lastRtf ?: "none yet")
+                androidx.compose.material3.TextButton(onClick = { copyText(ctx, vm.diagnostics()); vm.flash("Diagnostics copied") }) {
+                    Text("Copy diagnostics")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Row2(k: String, v: String) {
+    Row {
+        Text(k, style = MaterialTheme.typography.bodySmall, color = LocalSpec.current.textMuted.c(), modifier = Modifier.width(78.dp))
+        Text(v, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -168,11 +306,16 @@ fun BackgroundCanvas(vm: AppViewModel) {
     if (effect == 0) return
     val owner = LocalLifecycleOwner.current
     val state by owner.lifecycle.currentStateFlow.collectAsState()
-    val busy = vm.busy || vm.downloading
-    val active = state.isAtLeast(Lifecycle.State.RESUMED) && !busy
-    val dim by animateFloatAsState(if (busy) 0.35f else 1f, label = "bg-dim")
+    // Heavy, non-realtime work (exports, downloads, file transcription) holds it still and dim.
+    // Live dictation and reading aloud don't, so the background can move with the voice.
+    val heavy = vm.heavyJob
+    val active = state.isAtLeast(Lifecycle.State.RESUMED) && !heavy
+    val dim by animateFloatAsState(if (heavy) 0.35f else 1f, label = "bg-dim")
     val accent = LocalSpec.current.accent.c()
     val intensity = vm.bgIntensity.coerceIn(0.05f, 1f)
+    val reactive = vm.bgReactive
+    val tel = vm.telemetry
+    val hsv = remember { FloatArray(3) }
 
     val net = remember { NeuralNet() }
     val rain = remember { MatrixRain() }
@@ -189,8 +332,11 @@ fun BackgroundCanvas(vm: AppViewModel) {
     Canvas(Modifier.fillMaxSize()) {
         val f = frame // read here so only drawing repeats, not layout
         val a = intensity * dim
-        if (effect == 1) net.step(size.width, size.height, f).let { net.draw(this, accent, a) }
-        else rain.step(size.width, size.height, density, f).let { rain.draw(this, accent, a) }
+        // Audio coupling: loudness drives glow, size and speed; pitch shifts the tint.
+        val e = if (reactive && active) tel.level.floatValue else 0f
+        val c = if (reactive && active) pitchTint(accent, tel.pitchShift.floatValue, hsv) else accent
+        if (effect == 1) net.step(size.width, size.height, f, 1f + e * 2.2f).let { net.draw(this, c, a, e) }
+        else rain.step(size.width, size.height, density, f, 1f + e * 1.6f).let { rain.draw(this, c, a, e) }
     }
 }
 
@@ -201,7 +347,7 @@ private class NeuralNet {
     private var w = 0f; private var h = 0f
     private var lastFrame = -1L
 
-    fun step(width: Float, height: Float, frame: Long) {
+    fun step(width: Float, height: Float, frame: Long, speed: Float = 1f) {
         if (width != w || height != h) {
             w = width; h = height
             val r = Random(404)
@@ -213,21 +359,24 @@ private class NeuralNet {
         if (frame == lastFrame) return
         lastFrame = frame
         for (i in 0 until n) {
-            x[i] += vx[i]; y[i] += vy[i]
+            x[i] += vx[i] * speed; y[i] += vy[i] * speed
             if (x[i] < 0f || x[i] > w) vx[i] = -vx[i]
             if (y[i] < 0f || y[i] > h) vy[i] = -vy[i]
         }
     }
 
-    fun draw(s: androidx.compose.ui.graphics.drawscope.DrawScope, c: Color, a: Float) {
+    fun draw(s: androidx.compose.ui.graphics.drawscope.DrawScope, c: Color, a: Float, energy: Float = 0f) {
         val reach = minOf(w, h) * 0.28f
+        val lineA = (0.35f * (1f + energy * 1.2f)).coerceAtMost(0.8f)
+        val dotA = (0.55f * (1f + energy * 0.8f)).coerceAtMost(1f)
+        val rad = 3.2f * (1f + energy * 1.3f)
         for (i in 0 until n) {
             for (j in i + 1 until n) {
                 val dx = x[i] - x[j]; val dy = y[i] - y[j]
                 val d = sqrt(dx * dx + dy * dy)
-                if (d < reach) s.drawLine(c.copy(alpha = (1f - d / reach) * 0.35f * a), Offset(x[i], y[i]), Offset(x[j], y[j]), strokeWidth = 1.2f)
+                if (d < reach) s.drawLine(c.copy(alpha = (1f - d / reach) * lineA * a), Offset(x[i], y[i]), Offset(x[j], y[j]), strokeWidth = 1.2f)
             }
-            s.drawCircle(c.copy(alpha = 0.55f * a), radius = 3.2f, center = Offset(x[i], y[i]))
+            s.drawCircle(c.copy(alpha = dotA * a), radius = rad, center = Offset(x[i], y[i]))
         }
     }
 }
@@ -245,7 +394,7 @@ private class MatrixRain {
     private var lastFrame = -1L
     private var h = 0f
 
-    fun step(width: Float, height: Float, density: Float, frame: Long) {
+    fun step(width: Float, height: Float, density: Float, frame: Long, speed: Float = 1f) {
         val c = 16f * density
         val nc = (width / c).toInt().coerceAtLeast(1)
         if (nc != cols || c != cell || height != h) {
@@ -258,13 +407,14 @@ private class MatrixRain {
         if (frame == lastFrame) return
         lastFrame = frame
         for (i in 0 until cols) {
-            heads[i] += speeds[i]
+            heads[i] += speeds[i] * speed
             if (heads[i] * cell > h + 14 * cell) heads[i] = -r.nextFloat() * 10f
             if (r.nextFloat() < 0.08f) chars[i * rows + r.nextInt(rows)] = glyphs[r.nextInt(glyphs.size)]
         }
     }
 
-    fun draw(s: androidx.compose.ui.graphics.drawscope.DrawScope, c: Color, a: Float) {
+    fun draw(s: androidx.compose.ui.graphics.drawscope.DrawScope, c: Color, a: Float, energy: Float = 0f) {
+        val boost = 1f + energy * 0.9f
         s.drawIntoCanvas { cv ->
             val nc = cv.nativeCanvas
             for (i in 0 until cols) {
@@ -274,7 +424,7 @@ private class MatrixRain {
                     if (row < 0) break
                     val yPos = row * cell
                     if (yPos > h) continue
-                    val alpha = (if (k == 0) 0.9f else (1f - k / 14f) * 0.45f) * a
+                    val alpha = ((if (k == 0) 0.9f else (1f - k / 14f) * 0.45f) * a * boost).coerceAtMost(1f)
                     paint.color = c.copy(alpha = alpha).toArgb()
                     nc.drawText(chars, i * rows + (row % rows), 1, i * cell, yPos, paint)
                 }
