@@ -30,25 +30,47 @@ data class ModelPack(
 
 object Models {
     private const val GH = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
-    const val KOKORO_MODEL = "model.onnx"
-    /** Folder of the old int8 voice model (builds 1 to 7), removed once the new one is in. */
-    private const val OLD_KOKORO_DIR = "kokoro-int8-multi-lang-v1_0"
 
-    fun hasOldKokoro(ctx: Context) = File(root(ctx), OLD_KOKORO_DIR).exists()
-
+    /**
+     * Standard voices: int8, small, the default. Runs on any phone, but the
+     * int8 math adds some hiss above 9 kHz and thins the mids.
+     */
     val KOKORO = ModelPack(
         id = "kokoro",
-        title = "Kokoro voices (text to speech)",
-        // Full-precision model. The int8 one is smaller but its audio has
-        // hiss above 9 kHz and thin mids (sounds like a blown speaker), and on
-        // ARM it's no faster. Checked in CI by .github/workflows/tts-check.yml.
+        title = "Kokoro voices, standard",
+        url = "$GH/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2",
+        dir = "kokoro-int8-multi-lang-v1_0",
+        required = listOf("model.int8.onnx", "voices.bin", "tokens.txt", "lexicon-us-en.txt"),
+        // espeak-ng-data and dict are not used by sherpa-onnx 2.x Kokoro; skip ~40 MB
+        keep = { !it.contains("/espeak-ng-data/") && !it.contains("/dict/") },
+        approxMb = 130,
+    )
+
+    /**
+     * High-quality voices: the full-precision model. Clean audio, and in CI
+     * on ARM it ran faster than int8 at 4 threads, but it's a bigger download
+     * and uses about 350 MB more memory. Optional, from Settings.
+     * Compared by .github/workflows/tts-check.yml.
+     */
+    val KOKORO_HQ = ModelPack(
+        id = "kokoro_hq",
+        title = "Kokoro voices, high quality",
         url = "$GH/tts-models/kokoro-multi-lang-v1_0.tar.bz2",
         dir = "kokoro-multi-lang-v1_0",
-        required = listOf(KOKORO_MODEL, "voices.bin", "tokens.txt", "lexicon-us-en.txt"),
-        // espeak-ng-data and dict are not used by sherpa-onnx 2.x Kokoro; skip ~40 MB
+        required = listOf("model.onnx", "voices.bin", "tokens.txt", "lexicon-us-en.txt"),
         keep = { !it.contains("/espeak-ng-data/") && !it.contains("/dict/") },
         approxMb = 350,
     )
+
+    /** The Kokoro pack to use: high quality when chosen and installed, otherwise whichever is there. */
+    fun kokoro(ctx: Context, wantHq: Boolean): ModelPack = when {
+        wantHq && isInstalled(ctx, KOKORO_HQ) -> KOKORO_HQ
+        isInstalled(ctx, KOKORO) -> KOKORO
+        isInstalled(ctx, KOKORO_HQ) -> KOKORO_HQ
+        else -> KOKORO
+    }
+
+    fun kokoroModelFile(p: ModelPack) = p.required.first()
 
     val PARAKEET = ModelPack(
         id = "parakeet",
@@ -95,10 +117,14 @@ object Models {
     fun cleanLeftovers(ctx: Context) {
         root(ctx).listFiles()?.filter { it.name.startsWith(".staging-") }?.forEach { it.deleteRecursively() }
         ctx.cacheDir.listFiles()?.filter { it.name.endsWith(".part") }?.forEach { it.delete() }
-        if (isInstalled(ctx, KOKORO)) File(root(ctx), OLD_KOKORO_DIR).deleteRecursively()
     }
 
-    fun coreReady(ctx: Context) = CORE.all { isInstalled(ctx, it) }
+    /** Core packs still to download. Either Kokoro pack counts as having voices. */
+    fun missingCore(ctx: Context) = CORE.filterNot {
+        isInstalled(ctx, it) || (it == KOKORO && isInstalled(ctx, KOKORO_HQ))
+    }
+
+    fun coreReady(ctx: Context) = missingCore(ctx).isEmpty()
 
     /** True on Snapdragon 8 Elite phones (S25 Ultra reports SM8750). */
     fun isSm8750(): Boolean {
@@ -141,7 +167,6 @@ object Models {
             val target = dir(ctx, p)
             target.deleteRecursively()
             check(stagedDir.renameTo(target)) { "${p.title}: couldn't move the model into place" }
-            if (p.id == KOKORO.id) File(root(ctx), OLD_KOKORO_DIR).deleteRecursively()
         } finally {
             tmp.delete()
             staging.deleteRecursively()

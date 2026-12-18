@@ -30,7 +30,9 @@ enum class AsrBackend(val label: String) { CPU("CPU"), NPU("NPU (Hexagon)") }
 class Engine(private val ctx: Context, private val prefs: Prefs) {
 
     // ---------------------------------------------------------------- TTS
-    val textPrep = TextPrep(ctx)
+    /** The Kokoro pack in use, per the quality setting and what's downloaded. */
+    fun kokoroPack() = Models.kokoro(ctx, prefs.kokoroHq)
+    val textPrep = TextPrep(ctx) { Models.dir(ctx, kokoroPack()) }
     private var tts: OfflineTts? = null
     private var ttsKey = ""
     /** Held for the whole of every generation, so a reset or voice switch can't free Kokoro mid-sentence. */
@@ -43,26 +45,27 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
     fun <T> withTts(voice: Voice, block: (OfflineTts) -> T): T = synchronized(ttsLock) { block(ttsLocked(voice)) }
 
     private fun ttsLocked(voice: Voice): OfflineTts {
+        val pack = kokoroPack()
         val files = buildList {
             add(textPrep.mainLexicon(voice.british))
-            add(File(Models.dir(ctx, Models.KOKORO), "lexicon-zh.txt"))
+            add(File(Models.dir(ctx, pack), "lexicon-zh.txt"))
             addAll(textPrep.extraLexicons(voice.british))
         }.filter { it.exists() }
         val lexicons = files.joinToString(",") { it.absolutePath }
         // file sizes in the key: new dictionary entries reload Kokoro once
-        val key = files.joinToString("|") { "${it.name}:${it.length()}:${it.lastModified()}" } + "|${prefs.threads}"
+        val key = files.joinToString("|") { "${it.name}:${it.length()}:${it.lastModified()}" } + "|${pack.id}|${prefs.threads}"
         tts?.let { if (key == ttsKey) return it }
         tts?.release()
         tts = null
-        val dir = Models.dir(ctx, Models.KOKORO)
+        val dir = Models.dir(ctx, pack)
         val fsts = listOf("phone-zh.fst", "date-zh.fst", "number-zh.fst")
             .map { File(dir, it) }.filter { it.exists() }.joinToString(",") { it.absolutePath }
         val cfg = OfflineTtsConfig(
             model = OfflineTtsModelConfig(
                 kokoro = OfflineTtsKokoroModelConfig(
-                    model = Models.path(ctx, Models.KOKORO, Models.KOKORO_MODEL),
-                    voices = Models.path(ctx, Models.KOKORO, "voices.bin"),
-                    tokens = Models.path(ctx, Models.KOKORO, "tokens.txt"),
+                    model = Models.path(ctx, pack, Models.kokoroModelFile(pack)),
+                    voices = Models.path(ctx, pack, "voices.bin"),
+                    tokens = Models.path(ctx, pack, "tokens.txt"),
                     lexicon = lexicons,
                 ),
                 numThreads = prefs.threads,

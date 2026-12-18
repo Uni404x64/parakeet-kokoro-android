@@ -16,18 +16,15 @@ import com.uni404.speechkit.engine.Models
 @Composable
 fun SetupScreen(vm: AppViewModel) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val missing = Models.CORE.filterNot { Models.isInstalled(ctx, it) }
+    val missing = Models.missingCore(ctx)
     val mb = missing.sumOf { it.approxMb }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("SpeechKit 404", style = MaterialTheme.typography.headlineMedium)
         Text("Text to speech and speech to text, fully on your phone. No account, no cloud, no fees.")
         Panel {
             SectionTitle("One-time download")
-            Muted("The voice and transcription models are about $mb MB. Wi-Fi recommended. After this, everything works offline except YouTube downloads.")
+            Muted("The voice and transcription models are about $mb MB. A high-quality voice model is optional later, in Settings. Wi-Fi recommended. After this, everything works offline except YouTube downloads.")
             missing.forEach { Muted("• ${it.title}, about ${it.approxMb} MB") }
-            if (Models.hasOldKokoro(ctx) && Models.KOKORO in missing) {
-                Muted("New: a clearer Kokoro voice model. The old one had a hiss, like static. It replaces the old one, so you only need this one download.")
-            }
             if (vm.downloading) {
                 DownloadRows(vm)
                 Muted("Unpacking takes a minute or two after each download finishes. The moving bar means it's still working.")

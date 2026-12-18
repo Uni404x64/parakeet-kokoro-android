@@ -27,6 +27,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -297,6 +298,10 @@ private fun EngineSection(vm: AppViewModel) {
             onFinished = { vm.setThreadCount(threadsUi) }, enabled = !locked,
         ) { threadsUi = it.roundToInt().coerceIn(1, 8) }
 
+        KokoroQuality(vm, locked)
+        if (vm.downloading) DownloadRows(vm)
+        vm.downloadError?.let { Text("Download stopped: $it", color = MaterialTheme.colorScheme.error) }
+
         val qnn = eng.apkHasQnn()
         val sm8750 = Models.isSm8750()
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -329,8 +334,6 @@ private fun EngineSection(vm: AppViewModel) {
                 if (vm.npuPackInstalled) OutlinedButton(onClick = { vm.removeNpuPack() }, enabled = !locked) { Text("Remove") }
                 else Button(onClick = { vm.downloadNpuPack() }, enabled = !vm.downloading) { Text("Download") }
             }
-            if (vm.downloading) DownloadRows(vm)
-            vm.downloadError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
 
         LaunchedEffect(Unit) { if (vm.ytVersion.isEmpty()) vm.refreshYtVersion() }
@@ -340,6 +343,40 @@ private fun EngineSection(vm: AppViewModel) {
                 Muted("yt-dlp ${vm.ytVersion}. Update it if YouTube links stop working.")
             }
             OutlinedButton(onClick = { vm.updateYtDlp() }, enabled = !vm.ytUpdating) { Text(if (vm.ytUpdating) "Updating…" else "Update") }
+        }
+    }
+}
+
+/**
+ * Standard (small, default) or high-quality Kokoro voices. The standard
+ * model can sound a bit hissy or like static; high quality fixes that.
+ */
+@Composable
+private fun KokoroQuality(vm: AppViewModel, locked: Boolean) {
+    Text("Voice quality")
+    Muted("Standard is small and runs on any phone, but can sound a little hissy, like static. High quality sounds clean and needs about 350 MB more space and memory.")
+    val options = listOf(
+        Triple(false, "Standard", "${Models.KOKORO.approxMb} MB, " + if (vm.kokoroStdInstalled) "downloaded" else "not downloaded"),
+        Triple(true, "High quality", "${Models.KOKORO_HQ.approxMb} MB, " + if (vm.kokoroHqInstalled) "downloaded" else "downloads when you pick it"),
+    )
+    options.forEach { (hq, name, info) ->
+        val installed = if (hq) vm.kokoroHqInstalled else vm.kokoroStdInstalled
+        val activeHq = (vm.kokoroHq && vm.kokoroHqInstalled) || (!vm.kokoroStdInstalled && vm.kokoroHqInstalled)
+        val inUse = installed && hq == activeHq
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(
+                selected = inUse,
+                onClick = { vm.setKokoroHq(hq) },
+                enabled = !locked && !vm.downloading,
+            )
+            Column(Modifier.weight(1f)) {
+                Text(name)
+                Muted(info)
+            }
+            val otherInstalled = if (hq) vm.kokoroStdInstalled else vm.kokoroHqInstalled
+            if (installed && otherInstalled) {
+                OutlinedButton(onClick = { vm.removeKokoro(hq) }, enabled = !locked && !vm.downloading) { Text("Delete") }
+            }
         }
     }
 }
