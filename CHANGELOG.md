@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-60] - 2026-12-18
+
 ### Fixed
 - Model downloads pick up where they stopped after a dropped connection, a locked screen or a closed app, instead of starting over. Every model is checked against its published SHA-256 before it's unpacked; a damaged download is thrown away and Try again fetches it fresh.
 - History can no longer be wiped by a damaged save. Each save keeps the last good copy, and if the main file is ever unreadable the app restores that copy. Two entries saved in the same instant can't clash any more; old entries load as before.
@@ -178,7 +180,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-56...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-60...main
+[build-60]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-60
 [build-56]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-56
 [build-52]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-52
 [build-49]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-49
