@@ -35,7 +35,7 @@ The first time you open the app it shows **One-time download**.
   - **Skip the NPU pack**: just the normal models. You can add the NPU pack later in Settings → Engine.
 - On other phones there's one button: **Download models**.
 - Each model shows its stage: **Downloading** with a percentage, then **Unpacking** with a percentage, then **Finishing up** with a moving bar. Unpacking takes a minute or two per model. **It is not frozen.**
-- If the download stops (lost Wi-Fi, etc.), a red message appears and the button becomes **Try again**. It picks up the models that are still missing.
+- If the download stops (lost Wi-Fi, etc.), a red message appears and the button becomes **Try again**. It continues each model from where it stopped. Every model is checked before it's unpacked; if one arrived damaged, the message says so and Try again downloads it fresh.
 
 ## Speak (text to speech)
 

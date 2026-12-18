@@ -128,6 +128,10 @@ fun TextScreen(vm: AppViewModel) {
         if (vm.textSource == TextSource.LIVE) {
             if (vm.liveRunning) LevelMeter(vm.liveLevel, vm.liveSpeech)
             if (vm.liveStarting) Muted("Loading Parakeet… you can start talking, nothing is lost.")
+            if (vm.liveDroppedSec > 0f) Text(
+                "Your phone fell behind, so %.1f s of audio was skipped. Closing other apps helps.".format(vm.liveDroppedSec),
+                color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+            )
             vm.liveError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         }
 
