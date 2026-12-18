@@ -85,7 +85,8 @@ Kokoro skips or misreads words that aren't in its dictionary, like names, slang 
 - The very first time, it says "Setting up the YouTube downloader (first time only)" for a few seconds while it unpacks yt-dlp. That only happens once.
 - Shortcut: in the YouTube app, tap **Share → SpeechKit 404**.
 - When done: **Copy**, **Share**, **Read aloud**, same as Files.
-- If links stop working, YouTube changed something: Settings → Engine → **YouTube downloader → Update**. The YouTube tab also shows the yt-dlp version.
+- yt-dlp keeps itself up to date: the first time you use YouTube, and then every few days, it checks for a new version before downloading ("Checking yt-dlp is up to date…"). If a download still fails, it updates once more and retries automatically. Normal links, youtu.be links and Shorts links all work.
+- If it still fails after that, the error shows the real reason (private, age-restricted, region-locked video, or no internet) and an **Update yt-dlp** button. You can also update by hand in Settings → Engine → **YouTube downloader → Update**.
 
 ## Live tab (dictation)
 
@@ -121,7 +122,7 @@ The two section buttons, **Appearance** and **Engine**, are at the bottom of the
   - Picking the one you don't have downloads it, then switches. Once both are downloaded, a **Delete** button removes the one you don't use.
 - **CPU threads**: 1 to 8. 4 is a good default. More isn't always faster.
 - **NPU** (Snapdragon 8 Elite only): **NPU model pack** with **Download** / **Remove**, and **Use the NPU for transcription**. Shows the phone's chip. If the NPU fails, it says "NPU didn't start this session" and uses the CPU.
-- **YouTube downloader**: the yt-dlp version and an **Update** button.
+- **YouTube downloader**: the installed yt-dlp version and an **Update** button. You rarely need it, because yt-dlp updates itself before YouTube downloads.
 
 ## "I can't find…"
 

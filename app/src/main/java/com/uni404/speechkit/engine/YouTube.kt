@@ -21,19 +21,52 @@ object YouTube {
         ready = true
     }
 
+    /**
+     * The yt-dlp version actually installed. youtubedl-android only records a version
+     * after an update, so for the copy bundled in the APK we ask yt-dlp itself.
+     */
     fun version(ctx: Context): String = runCatching {
-        init(ctx); YoutubeDL.getInstance().version(ctx.applicationContext) ?: "?"
+        init(ctx)
+        YoutubeDL.getInstance().version(ctx.applicationContext)?.takeIf { it.isNotBlank() }
+            ?: YoutubeDL.getInstance().execute(YoutubeDLRequest(emptyList<String>()).addOption("--version"))
+                .out.lines().firstOrNull { it.isNotBlank() }?.trim()
+            ?: "?"
     }.getOrDefault("?")
 
     /** Returns a human status like "Updated" or "Already newest". */
     fun update(ctx: Context): String {
         init(ctx)
         val st = YoutubeDL.getInstance().updateYoutubeDL(ctx.applicationContext, YoutubeDL.UpdateChannel.STABLE)
+        markChecked(ctx)
         return when (st) {
             YoutubeDL.UpdateStatus.DONE -> "Updated to ${version(ctx)}"
             YoutubeDL.UpdateStatus.ALREADY_UP_TO_DATE -> "Already on the newest (${version(ctx)})"
             else -> "Update finished"
         }
+    }
+
+    private const val CHECK_EVERY_MS = 3L * 24 * 60 * 60 * 1000
+    private fun sp(ctx: Context) = ctx.applicationContext.getSharedPreferences("speechkit", Context.MODE_PRIVATE)
+    private fun markChecked(ctx: Context) = sp(ctx).edit().putLong("ytdlp_checked_at", System.currentTimeMillis()).apply()
+
+    /**
+     * YouTube changes often and the yt-dlp bundled in the APK goes stale, so before a
+     * download we update yt-dlp the first time and then every few days. Offline or a
+     * failed check just keeps the current copy. Returns true if it ran an update check.
+     */
+    fun updateIfStale(ctx: Context): Boolean {
+        init(ctx)
+        val last = sp(ctx).getLong("ytdlp_checked_at", 0L)
+        if (System.currentTimeMillis() - last < CHECK_EVERY_MS) return false
+        runCatching { update(ctx) }
+        return true
+    }
+
+    /** Keeps the ERROR lines of yt-dlp's output and drops the noisy warnings. */
+    fun explain(t: Throwable): String {
+        val msg = t.message.orEmpty()
+        val errors = msg.lines().filter { it.trimStart().startsWith("ERROR") }
+        return (if (errors.isNotEmpty()) errors.joinToString("\n") else msg).take(500)
     }
 
     class Result(val file: File, val title: String)

@@ -325,7 +325,7 @@ private fun EngineSection(vm: AppViewModel) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("YouTube downloader")
-                Muted("yt-dlp ${vm.ytVersion}. Update it if YouTube links stop working.")
+                Muted("yt-dlp ${vm.ytVersion}. It updates itself before YouTube downloads; this button forces a check now.")
             }
             OutlinedButton(onClick = { vm.updateYtDlp() }, enabled = !vm.ytUpdating) { Text(if (vm.ytUpdating) "Updating…" else "Update") }
         }

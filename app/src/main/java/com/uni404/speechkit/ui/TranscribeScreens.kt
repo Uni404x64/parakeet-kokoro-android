@@ -111,7 +111,8 @@ fun YouTubeScreen(vm: AppViewModel, scroll: ScrollState) {
         }
     }) {
         TranscriptBox(vm, vm.yt.segments, "Paste a link below, or share a video to SpeechKit straight from the YouTube app.")
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // yt-dlp updates itself before downloads; the manual button only shows after a failure.
+        if (vm.yt.error != null && !vm.yt.running) Row(verticalAlignment = Alignment.CenterVertically) {
             Muted("yt-dlp ${vm.ytVersion}")
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { vm.updateYtDlp() }, enabled = !vm.ytUpdating) {
