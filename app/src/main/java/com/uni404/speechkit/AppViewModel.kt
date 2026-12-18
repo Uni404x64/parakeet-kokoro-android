@@ -65,9 +65,11 @@ class TranscriptState {
     var backend by mutableStateOf<AsrBackend?>(null)
     var seconds by mutableStateOf(0f)
     var audioSeconds by mutableStateOf(0f)
+    /** YouTube only: the audio track yt-dlp picked, for the diagnostic line. */
+    var track: YouTube.Track? = null
     fun reset() {
         running = false; phase = ""; progress = 0f; title = ""; segments.clear(); error = null; backend = null
-        seconds = 0f; audioSeconds = 0f
+        seconds = 0f; audioSeconds = 0f; track = null
     }
 }
 
@@ -650,7 +652,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 file = res.file
                 if (ytCancelled) throw CancellationException()
-                withContext(Dispatchers.Main) { yt.title = res.title }
+                withContext(Dispatchers.Main) { yt.title = res.title; yt.track = res.track }
                 runTranscription(yt, "youtube", progressBase = 0.25f) { tr, isCancelled, progress ->
                     AudioDecoder.decodePath(
                         res.file.absolutePath,
@@ -714,7 +716,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (job?.isActive == false) throw CancellationException()
             withContext(Dispatchers.Main) { st.phase = "Finishing…" }
             tr.finish()
-            val stats = tr.summary() + ", build ${BuildConfig.BUILD_NUMBER}"
+            val track = withContext(Dispatchers.Main) { st.track }
+            val stats = tr.summary() + (track?.let { ", track: ${it.describe()}" } ?: "") + ", build ${BuildConfig.BUILD_NUMBER}"
+            val foreignTrack = track?.lang != null && !track.english
             val gotText = tr.textParts > 0
             val heardNothing = tr.peak < 0.001f
             tr = null
@@ -729,6 +733,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 android.util.Log.i("SpeechKit", "$kind: engine $stats; box has ${st.segments.size} parts, ${TextFormat.plain(st.segments).length} chars")
                 if (!gotText) st.error =
                     if (heardNothing) "No sound came through: the audio decoded as silence. ($stats)"
+                    else if (foreignTrack) "No English found. This video's audio track is ${track?.lang}" +
+                        (if (track?.offered?.none { it.lowercase().startsWith("en") } == true) " and YouTube offered no English track" else "") +
+                        ", and Parakeet only understands English. ($stats)"
                     else "No speech found. Parakeet only understands English, and very quiet or music-heavy audio can come back empty. ($stats)"
             }
             if (prefs.saveHistory) {

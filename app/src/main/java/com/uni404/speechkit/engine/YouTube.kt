@@ -69,25 +69,77 @@ object YouTube {
         return (if (errors.isNotEmpty()) errors.joinToString("\n") else msg).take(500)
     }
 
-    class Result(val file: File, val title: String)
+    /**
+     * Which audio track yt-dlp picked. [lang] and [note] come from yt-dlp's format info
+     * (YouTube's own track language, and a note such as "original" or "dubbed-auto");
+     * [offered] is every audio language the video lists.
+     */
+    class Track(val lang: String?, val note: String?, val offered: List<String>, val altClient: Boolean) {
+        val english get() = lang?.lowercase()?.startsWith("en") == true
+        /** For the diagnostic line, e.g. "en (dubbed-auto)" or "ru (no English track offered)". */
+        fun describe(): String {
+            val l = lang ?: return "unknown language"
+            val kind = note?.let { n ->
+                listOf("dubbed-auto", "dubbed", "original", "descriptive").firstOrNull { n.contains(it, ignoreCase = true) }
+            }
+            val extra = when {
+                english -> kind
+                offered.none { it.lowercase().startsWith("en") } -> "no English track offered"
+                else -> kind
+            }
+            return l + (extra?.let { " ($it)" } ?: "") + if (altClient) ", other client" else ""
+        }
+    }
+
+    class Result(val file: File, val title: String, val track: Track? = null)
 
     fun cancel() = runCatching { YoutubeDL.getInstance().destroyProcessById(PROC) }
 
     private const val PROC = "speechkit-yt"
 
+    /**
+     * English first, because Parakeet only understands English: an original English
+     * track, then any English track (YouTube's AI auto-dubs included), then the video's
+     * default track. m4a is preferred at each step because MediaCodec reads it on every phone.
+     */
+    const val AUDIO_FORMAT =
+        "ba[language^=en][format_note*=original][ext=m4a]/ba[language^=en][format_note*=original]/" +
+            "ba[language^=en][ext=m4a]/ba[language^=en]/bestaudio[ext=m4a]/bestaudio/best"
+
+    /** Clients asked for the format list when the default ones show no English track. */
+    private const val ALT_CLIENTS = "youtube:player_client=default,web_safari,mweb,tv"
+
     /** Downloads just the audio stream. [progress] gets 0..1 and the raw yt-dlp line. */
     fun downloadAudio(ctx: Context, url: String, progress: (Float, String) -> Unit): Result {
         init(ctx)
         val dir = File(ctx.cacheDir, "yt").apply { deleteRecursively(); mkdirs() }
+        val first = fetchAudio(url, File(dir, "a"), null, progress)
+        val t = first.track ?: return first
+        if (t.english || t.offered.any { it.lowercase().startsWith("en") }) return first
+        // The default clients listed no English track. Some YouTube clients leave the
+        // dubbed tracks out of their format list, so ask a wider set once before settling.
+        val more = runCatching { probeLanguages(url, ALT_CLIENTS) }.getOrDefault(emptyList())
+        if (more.none { it.lowercase().startsWith("en") }) return first
+        return runCatching { fetchAudio(url, File(dir, "b"), ALT_CLIENTS, progress) }
+            .getOrNull()?.takeIf { it.track?.english == true }
+            ?.also { first.file.delete() }
+            ?: first
+    }
+
+    private fun fetchAudio(url: String, dir: File, clients: String?, progress: (Float, String) -> Unit): Result {
+        dir.mkdirs()
         val req = YoutubeDLRequest(url.trim())
-            .addOption("-f", "bestaudio[ext=m4a]/bestaudio/best")
+            .addOption("-f", AUDIO_FORMAT)
             .addOption("--no-playlist")
             .addOption("--no-mtime")
             .addOption("--no-part")
             .addOption("--no-simulate")
             .addOption("-o", File(dir, "%(id)s.%(ext)s").absolutePath)
             .addOption("--print", "before_dl:TITLE=%(title)s")
+            .addOption("--print", "before_dl:TRACK=%(language)s|%(format_note)s")
+            .addOption("--print", "before_dl:LANGS=%(formats.:.language)j")
             .addOption("--print", "after_move:FILE=%(filepath)s")
+        if (clients != null) req.addOption("--extractor-args", clients)
         val resp = YoutubeDL.getInstance().execute(req, PROC, false) { p, _, line ->
             progress((p / 100f).coerceIn(0f, 1f), line)
         }
@@ -97,6 +149,28 @@ object YouTube {
         val file = path?.let { File(it) }?.takeIf { it.exists() }
             ?: dir.listFiles()?.filter { it.isFile }?.maxByOrNull { it.length() }
             ?: throw IllegalStateException("yt-dlp finished but no audio file showed up.\n${resp.err.takeLast(600)}")
-        return Result(file, title)
+        val trackLine = lines.firstOrNull { it.startsWith("TRACK=") }?.removePrefix("TRACK=")
+        val track = trackLine?.let { tl ->
+            val lang = tl.substringBefore('|').takeUnless { it.isBlank() || it == "NA" || it == "None" }
+            val note = tl.substringAfter('|', "").takeUnless { it.isBlank() || it == "NA" }
+            Track(lang, note, parseLangs(lines.firstOrNull { it.startsWith("LANGS=") }), clients != null)
+        }
+        return Result(file, title, track)
     }
+
+    /** Lists the audio languages a video offers, without downloading anything. */
+    private fun probeLanguages(url: String, clients: String): List<String> {
+        val req = YoutubeDLRequest(url.trim())
+            .addOption("--no-playlist")
+            .addOption("--simulate")
+            .addOption("--extractor-args", clients)
+            .addOption("--print", "LANGS=%(formats.:.language)j")
+        val resp = YoutubeDL.getInstance().execute(req, PROC)
+        return parseLangs(resp.out.lines().firstOrNull { it.startsWith("LANGS=") })
+    }
+
+    /** LANGS=["ru", "en-US", null, ...] -> distinct non-empty language codes. */
+    private fun parseLangs(line: String?): List<String> =
+        Regex("\"([^\"]+)\"").findAll(line?.removePrefix("LANGS=").orEmpty())
+            .map { it.groupValues[1] }.filter { it.isNotBlank() }.distinct().toList()
 }
