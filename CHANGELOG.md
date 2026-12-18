@@ -140,7 +140,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-41...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-46...main
+[build-46]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-46
 [build-41]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-41
 [build-39]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-39
 [build-37]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-37
