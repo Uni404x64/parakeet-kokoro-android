@@ -40,6 +40,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.heightIn
@@ -91,7 +93,12 @@ private enum class Section(val label: String) { LOOK("Appearance"), ENGINE("Engi
 @Composable
 fun SettingsSheet(vm: AppViewModel, onDismiss: () -> Unit) {
     var section by rememberSaveable { mutableStateOf(Section.LOOK) }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        // M3 1.4.0 oscillation bug: the sheet takes no insets; the list pads itself instead.
+        contentWindowInsets = { WindowInsets(0.dp) },
+    ) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).padding(horizontal = 12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Section.entries.forEach { s ->
@@ -99,7 +106,10 @@ fun SettingsSheet(vm: AppViewModel, onDismiss: () -> Unit) {
                 }
             }
             Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 10.dp),
+                Modifier.weight(1f).fillMaxWidth()
+                    .nestedScroll(SheetEdgeGuard)
+                    .verticalScroll(rememberScrollState(), overscrollEffect = null)
+                    .padding(top = 10.dp, bottom = sheetBottomPadding()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (section) {

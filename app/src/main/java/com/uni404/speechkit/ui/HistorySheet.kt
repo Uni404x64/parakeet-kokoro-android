@@ -40,6 +40,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,7 +60,12 @@ fun HistorySheet(vm: AppViewModel, onDismiss: () -> Unit) {
     val items = remember(vm.historyItems, query) {
         vm.historyItems.filter { query.isBlank() || it.title.contains(query, true) || it.text.contains(query, true) }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        // M3 1.4.0 oscillation bug: the sheet takes no insets; the list pads itself instead.
+        contentWindowInsets = { WindowInsets(0.dp) },
+    ) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).padding(horizontal = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
@@ -75,10 +82,10 @@ fun HistorySheet(vm: AppViewModel, onDismiss: () -> Unit) {
                 Switch(checked = vm.saveHistoryOn, onCheckedChange = { vm.setSaveHistory(it) })
             }
             LazyColumn(
-                Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(vertical = 8.dp),
+                Modifier.weight(1f).fillMaxWidth().nestedScroll(SheetEdgeGuard),
+                contentPadding = PaddingValues(top = 8.dp, bottom = sheetBottomPadding()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                // Test (build 37 bug 2): the stretch at the list's end fought the sheet's own drag.
+                // No stretch at the ends to fight the sheet's own drag (build 37 bug 2).
                 overscrollEffect = null,
             ) {
                 if (items.isEmpty()) item(key = "empty") {

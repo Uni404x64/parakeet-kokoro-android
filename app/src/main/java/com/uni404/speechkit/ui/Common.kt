@@ -34,6 +34,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -178,3 +183,32 @@ fun TranscriptBox(vm: AppViewModel, segments: List<Segment>, emptyHint: String) 
         }
     }
 }
+
+/**
+ * Material3 1.4.0 bug on near-full-height ModalBottomSheets: upward drag or fling left over
+ * when an inner list hits its bottom leaks into the sheet's own nested-scroll handler and
+ * can set the whole sheet oscillating with no finger down. Put this on the inner scrollable
+ * (before verticalScroll / on the LazyColumn) to swallow only that upward leftover. Downward
+ * leftover still reaches the sheet, so pulling down at the top of the list still closes it.
+ */
+object SheetEdgeGuard : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+    override fun onPostScroll(
+        consumed: androidx.compose.ui.geometry.Offset,
+        available: androidx.compose.ui.geometry.Offset,
+        source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+    ): androidx.compose.ui.geometry.Offset =
+        if (available.y < 0f) androidx.compose.ui.geometry.Offset(0f, available.y) else androidx.compose.ui.geometry.Offset.Zero
+
+    override suspend fun onPostFling(
+        consumed: androidx.compose.ui.unit.Velocity,
+        available: androidx.compose.ui.unit.Velocity,
+    ): androidx.compose.ui.unit.Velocity =
+        if (available.y < 0f) androidx.compose.ui.unit.Velocity(0f, available.y) else androidx.compose.ui.unit.Velocity.Zero
+}
+
+/** Bottom room for a sheet's inner list once the sheet itself takes no insets: nav bar or keyboard, plus 24dp. */
+@Composable
+fun sheetBottomPadding(): androidx.compose.ui.unit.Dp =
+    WindowInsets.navigationBars
+        .union(WindowInsets.ime)
+        .asPaddingValues().calculateBottomPadding() + 24.dp
