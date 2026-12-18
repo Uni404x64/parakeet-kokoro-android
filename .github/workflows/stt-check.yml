@@ -1,0 +1,31 @@
+name: Speech-to-text check
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Optional YouTube link to test with
+        default: ""
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q sherpa-onnx==2.0.4 numpy yt-dlp && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - name: Models
+        run: |
+          B=https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models
+          curl -sSL $B/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2 | tar xj
+          curl -sSLO $B/silero_vad.onnx
+      - name: Audio
+        env:
+          URL: ${{ inputs.url }}
+        run: |
+          mkdir -p a
+          cp sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/test_wavs/*.wav a/ || true
+          # the same test speech at 44.1 kHz stereo, like a YouTube m4a decodes to
+          f=$(ls a/*.wav | head -1); ffmpeg -loglevel error -i "$f" -ar 44100 -ac 2 a/stereo44k.wav
+          if [ -n "$URL" ]; then
+            yt-dlp -q -f 'bestaudio[ext=m4a]/bestaudio/best' -o yt.%(ext)s "$URL" && \
+              ffmpeg -loglevel error -i yt.* -ar 44100 -ac 2 a/youtube44k.wav || echo "YouTube download failed on the runner"
+          fi
+      - run: python tools/stt_check.py a/*.wav
