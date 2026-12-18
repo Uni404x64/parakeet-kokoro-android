@@ -1,6 +1,6 @@
 # SpeechKit 404 user guide
 
-This is the full walkthrough of the app: every tab, button, menu and setting, where to find it, and what to do when something goes wrong. It's written so that a person, or an AI assistant helping someone, can answer "where is X?" or "why does Y happen?" from this page alone. It matches the current release.
+This is the full walkthrough of the app: every mode, button, menu and setting, where to find it, and what to do when something goes wrong. It's written so that a person, or an AI assistant helping someone, can answer "where is X?" or "why does Y happen?" from this page alone. It matches the current release.
 
 SpeechKit 404 is a free Android app that does two things fully on the phone, with no account and no internet once set up:
 
@@ -9,11 +9,12 @@ SpeechKit 404 is a free Android app that does two things fully on the phone, wit
 
 ## The layout in one minute
 
-- **Six tabs** along the bottom: **Speak, Files, YouTube, Live, History, Settings**.
-- **Swipe left or right** anywhere on the screen to move to the next or previous tab. Tapping a tab at the bottom works too.
-- **Everything you tap is near the bottom of the screen** (thumb reach). Each tab has a bottom panel (the "dock") with its text box and main buttons. Results and transcripts show above the dock.
-- When the keyboard opens, the dock moves up with it.
-- Sliders (speed, seek bar, colors) drag normally; swiping on a slider moves the slider, not the tab.
+- **Top bar:** **History** (clock icon, top left), the **status pill** in the middle, **Settings** (gear, top right). When nothing is running the pill shows "SpeechKit 404 · build N". While something runs it shows what, like "NPU · 42%", "Downloading 63%", "Exporting clip 2/3… 40%" or "Made 0:21 (2.2x)".
+- **The card** in the middle holds the current mode.
+- **Mode switcher** at the bottom: **Speak | Clip | Text**. Tap one, or swipe the card left or right (swiping is off in Clip, so dragging the timeline doesn't change mode). The switcher hides while the keyboard is open.
+- **History** and **Settings** open as sheets from the bottom. Swipe them down or tap outside to close.
+- **One shared text:** Speak and Text use the same text. A transcript lands in Text, **Read in Speak** sends it to Speak, and anything you type in Speak is there in Text too.
+- **Background:** an optional animated background (Neural net or Matrix rain) behind the card. It pauses when the app is in the background and dims while something runs. Settings → Appearance → **Background**.
 
 ## First launch: setup
 
@@ -31,24 +32,20 @@ The first time you open the app it shows **One-time download**.
 - Each model shows its stage: **Downloading** with a percentage, then **Unpacking** with a percentage, then **Finishing up** with a moving bar. Unpacking takes a minute or two per model. **It is not frozen.**
 - If the download stops (lost Wi-Fi, etc.), a red message appears and the button becomes **Try again**. It picks up the models that are still missing.
 
-## Speak tab (text to speech)
+## Speak (text to speech)
 
-From top to bottom:
+From top to bottom of the card:
 
-1. **Voice row** (top panel)
-   - **Voice button**: shows the current voice and its accent, like "Heart · US English". Tap it to open **Pick a voice**: a searchable list of all 54 voices, grouped by language, each with a speaker icon to hear a sample. Tap a name to choose it.
-   - **Speaker icon** (Hear a sample): plays a short sample of the current voice.
-   - **⋮ menu** (More): has **Pronunciations**, the list of words you've taught Kokoro (see below).
-2. **Speed slider**: from 0.50x to 2.00x, in steps of 0.05. 1.00x is normal.
-3. **Status line**: shows progress while reading or making a file.
-4. **Seek bar** (appears after audio has been made): a play/pause button, a slider you can drag to any point, and the time, like 0:42 / 3:10. It plays the last finished audio, so you can jump back and replay part of it without making it again.
-5. **Text box**: paste or type anything. Long text is fine; it starts talking after the first sentence. Words Kokoro probably doesn't know are **underlined in red**, like a spell checker.
-6. **Under the text box**: **Paste** (pastes from the clipboard), **Clear** (empties the box) and the character count.
-7. **Word hint row**: if there are underlined words, it says something like 'Kokoro may misread "Termux"' with a **Fix how it sounds** button.
-8. **Bottom buttons**:
-   - **Read it**: reads the text aloud as it goes.
-   - **Save file**: saves the audio as a file (see below).
-   - While reading: **Pause / Resume** and a **Stop** button. While making a file: **Making the file** and **Stop**.
+1. **Top row**
+   - **Voice chip**: the current voice and its accent, like "Heart · US English". Tap it to open **Pick a voice**: a searchable list of all 54 voices, grouped by language, each with a speaker icon to hear a sample.
+   - **Speed chip** ("1.00x"): tap it for a slider (0.50x to 2.00x) and quick picks 0.8x, 1x, 1.2x and 1.5x.
+   - **⋮ menu** (More): **Hear a sample** and **Pronunciations**.
+2. **Progress bar** while it reads or makes a file.
+3. **Text box**: paste or type anything. Long text is fine; it starts talking after the first sentence. Words Kokoro probably doesn't know are **underlined in red**, like a spell checker.
+4. **Under the text box**: **Paste**, **Clear** and **Copy** icons, a badge like "2 to check" when there are underlined words, and the character count.
+5. **Word hint row**: 'Kokoro may misread "Termux"' with **Fix how it sounds**.
+6. **Player strip** (after audio has been made): play/pause, a seek slider and the time. The **×** hides it. It replays the last finished audio without making it again.
+7. **Bottom buttons**: **Read it** and **Save file**. While it reads: **Stop** and a pause/resume icon.
 
 ### Saving audio (MP3, M4A, WAV)
 
@@ -66,48 +63,57 @@ Kokoro skips or misreads words that aren't in its dictionary, like names, slang 
 
 - **Underlined word**: tap it in the text box, or tap **Fix how it sounds**. A box asks 'How do you say "word"?'.
 - **Sounds like**: type everyday words that sound like it, for example `you knee` for Uni, or `term mucks` for Termux. Tap the speaker icon (**Hear it**) to hear it in the current voice before saving. Then tap **Save**.
-- **The saved list**: Speak tab → **⋮** → **Pronunciations**. It opens a panel from the bottom with every word you've taught it, one per line, like `Uni = you knee`. Edit or delete lines, then **Save**, or **Undo changes**. Advanced: `Uni || j ˈ u n i` gives exact phonemes in Kokoro's dictionary style.
+- **The saved list**: Speak → **⋮** → **Pronunciations**. It opens a panel from the bottom with every word you've taught it, one per line, like `Uni = you knee`. Edit or delete lines, then **Save**, or **Undo changes**. Advanced: `Uni || j ˈ u n i` gives exact phonemes in Kokoro's dictionary style.
 - Fixes apply to every voice with the same accent, and they're saved on the phone in `lexicon-custom.txt`.
 
-## Files tab (transcribe a file)
+## Clip (the pre-editor: cut parts out of videos)
 
-- Shows a **Transcript** area at the top and a bottom dock.
-- **Pick a file to transcribe** (in the dock): opens Android's file picker. Any audio or video works: voice memos, mp3, m4a, opus, wav, mp4, call recordings.
-- While it runs: a progress bar and an **X** (Cancel) button.
-- When done: **Copy**, **Share** and **Read aloud** (speaker-person icon, sends the text to the Speak tab) sit in the dock.
-- The transcript view has three styles: **Plain**, **Paragraphs** and **Timestamps**.
-- Shortcut: in any other app, share a file to **SpeechKit 404** and it transcribes straight away.
+Clip is for grabbing parts of a YouTube video or a video/audio file on your phone, one after another, without reloading. It also transcribes a file or link.
 
-## YouTube tab
+**Picking a source** (when nothing is loaded):
 
-- The dock has the **YouTube link** box with a **Paste** icon, and **Get transcript**.
-- It downloads only the audio with yt-dlp, then transcribes it on the phone. The download needs internet; the transcription doesn't.
-- The very first time, it says "Setting up the YouTube downloader (first time only)" for a few seconds while it unpacks yt-dlp. That only happens once.
-- Shortcut: in the YouTube app, tap **Share → SpeechKit 404**.
-- When done: **Copy**, **Share**, **Read aloud**, same as Files.
-- yt-dlp keeps itself up to date: the first time you use YouTube, and then every few days, it checks for a new version before downloading ("Checking yt-dlp is up to date…"). If a download still fails, it updates once more and retries automatically. Normal links, youtu.be links and Shorts links all work.
-- **Language:** Parakeet only understands English. Many videos now carry several audio tracks, including YouTube's AI dubs, and SpeechKit downloads the English one: an original English track first, then an English dub, then the video's default track. If no English track exists, a blank result says so, for example `track: ru (no English track offered)`.
-- If it still fails after that, the error shows the real reason (private, age-restricted, region-locked video, or no internet) and an **Update yt-dlp** button. You can also update by hand in Settings → Engine → **YouTube downloader → Update**.
+- **YouTube**: the link box (with a **Paste** icon), a quality choice (**1080p**, **720p**, **Best**, **Audio only**), then **Load** to load it for cutting, or **Transcribe** to transcribe the audio straight away. Loading downloads the video into the app's cache with yt-dlp (progress shows, with an **×** to cancel). The English audio track is preferred when the video has several.
+- **Your files**: **Pick a file** opens Android's file picker. Any video or audio works.
+- **Shared from another app**: share a YouTube link to SpeechKit and Clip shows **Load video for clipping** and **Transcribe audio now**. Share a video or audio file and it opens in Clip, ready to cut.
+- If a download fails, a red message shows the reason and an **Update yt-dlp** button.
 
-## Live tab (dictation)
+**The editor** (once something is loaded):
 
-- **Start talking** in the dock. Talk normally; each time you pause, the text appears.
-- **Stop** ends it. **Clear** empties it. The save icon (**Save to history**) keeps it in History.
-- Copy, Share and Read aloud are in the dock, like the other tabs.
+- **Top**: the title, the length, and **New source**, which closes it and deletes the downloaded copy.
+- **Preview**: the video (or a music note for audio). Tap it to play or pause.
+- **Timeline**: picture frames (video) or loudness bars (audio). The bright part between the two handles is the selection; the rest is dimmed. **Drag a handle** to move In or Out. Tap or drag anywhere else to move the white playhead.
+- Under it: the In time, **Selection: 0:14.3**, and the Out time.
+- **Controls**: **Play/Pause** (plays the selection), **Loop** (repeats the selection), **Set In** and **Set Out** (at the playhead), and **Zoom** (zooms the timeline to the selection; tap again to fit the whole thing).
+- **Nudge row**: pick **In** or **Out**, then −0.5, −0.1, +0.1, +0.5 seconds.
+- **Output**: **Video MP4**, **Audio MP3**, **M4A** or **WAV** (MP4 is hidden for audio-only sources).
+- **Save clip**: saves the selection as `<title>_clip01.mp4`, then `_clip02`, and so on. Video goes to **Movies/SpeechKit404**, audio to **Music/SpeechKit404**. The source stays loaded, so move the handles and save again.
+- **+ Mark**: adds the selection to a list of chips like `#1 0:12–0:24 ×`. Tap a chip to jump back to it, **×** to remove it. **Export all (N)** saves every mark, either as **Separate files** or **One joined file** in order.
+- **Transcribe** (subtitles icon): tap to transcribe just the selection, or **hold** to transcribe the whole source. The text appears in Text, with timestamps that match the source.
+- Exporting shows progress in the card and the top pill, with an **×** to cancel.
+
+## Text (transcripts and dictation)
+
+- The card shows the current text: a transcript from Clip, a dictation, or whatever is in Speak.
+- **Top row**: **Plain**, **Paragraphs** and **Timestamps** views, **Save to History** (only when automatic saving is off), **Copy** and **Share**.
+- While a transcript runs: what it's doing, a progress bar and an **×** to cancel.
+- **Start talking**: live dictation. Talk normally; each time you pause, the text appears. The button glows while it listens. **Stop** ends it, and the dictation is saved to History (when saving is on).
+- **Clear** empties the text. **Read in Speak** (speaker-person icon) switches to Speak with the text ready to read.
 - Asks for microphone permission the first time. Nothing leaves the phone.
+- Parakeet only understands English. YouTube downloads pick the English audio track: an original English track first, then an English dub, then the video's default track. If no English track exists, a blank result says so, for example `track: ru (no English track offered)`.
 
-## History tab
+## History (top left)
 
-- A list of saved transcripts, newest first. Each shows the kind (file, YouTube, live), the date and the word count, with **Copy**, **Share**, **Read aloud** and **Delete** icons.
-- Bottom dock: how many are saved, the **Save new** switch (turn it off to stop saving new transcripts), **Search transcripts**, and **Clear all** (asks first; can't be undone).
+- A sheet with every saved transcript, newest first. **Search history** and **Clear all** (asks first; can't be undone) are at the top, with the **Save new** switch (turn it off to stop saving new transcripts automatically).
+- Tap an entry to load its text into Speak and Text. The arrow shows the whole text. Each entry has **Copy**, **Share**, **Read aloud** and **Delete**.
 - History is only on this phone.
 
-## Settings tab
+## Settings (top right)
 
-The two section buttons, **Appearance** and **Engine**, are at the bottom of the screen.
+A sheet with two sections, **Appearance** and **Engine**, picked by the chips at its top. The build number and credits are at the bottom.
 
 ### Appearance
 
+- **Background**: **Off**, **Neural net** or **Matrix rain**, and an **Intensity** slider.
 - **Presets**: Midnight, AMOLED, 404 Red, Synthwave, Terminal, Paper.
 - **Dark mode** switch.
 - **Colors**: tap a color to edit it with **Hue**, **Saturation** and **Brightness** sliders, or type a **Hex** code.
@@ -129,23 +135,29 @@ The two section buttons, **Appearance** and **Engine**, are at the bottom of the
 
 | Looking for | Where it is |
 |---|---|
-| Paste button (Speak) | Under the text box, bottom of the Speak tab |
-| Paste button (YouTube) | The clipboard icon inside the link box, at the bottom |
-| Voice picker | Speak tab, the voice button at the top |
-| Speed | Speak tab, slider under the voice button |
-| Save as MP3 / M4A / WAV | Speak tab → **Save file** (bottom right) → pick the format |
-| "Make file only" | Gone. **Save file** now makes the file without playing it |
-| Jump to a point in the audio / rewind | The seek bar on the Speak tab, above the text box, after audio is made |
+| Paste button (Speak) | Under the Speak text box, the clipboard icon |
+| Paste button (YouTube) | Clip → the clipboard icon inside the YouTube link box |
+| Voice picker | Speak → the voice chip, top left of the card |
+| Speed | Speak → the speed chip ("1.00x") next to the voice |
+| Save as MP3 / M4A / WAV | Speak → **Save file** → pick the format |
+| Jump to a point in the audio / rewind | Speak → the player strip above the buttons, after audio is made |
 | Words Kokoro may get wrong | Underlined in the Speak text box. Tap one to fix it |
-| Pronunciations list | Speak tab → **⋮** (top right) → **Pronunciations**. It's no longer in Settings |
-| Copy a transcript | **Copy** in the bottom dock of Files, YouTube or Live, or the copy icon on a History item |
-| Voice quality / fix static | Settings → **Engine** (bottom of the screen) → **Voice quality** |
+| Pronunciations list | Speak → **⋮** → **Pronunciations** |
+| Transcribe a file | Clip → **Pick a file** → the subtitles button (hold for the whole file), or share the file to SpeechKit |
+| Transcribe a YouTube link | Clip → paste the link → **Transcribe** |
+| Cut a clip out of a video | Clip → load a link or file → drag the handles → **Save clip** |
+| Where saved clips go | Movies/SpeechKit404 (video) and Music/SpeechKit404 (audio) |
+| Dictation / live mic | Text → **Start talking** |
+| Copy a transcript | Text → **Copy** (top right of the card), or the copy icon on a History entry |
+| The old tabs (Files, YouTube, Live) | Files and YouTube are now in Clip; Live is **Start talking** in Text |
+| History | The clock icon, top left |
+| Settings | The gear icon, top right |
+| Voice quality / fix static | Settings → **Engine** → **Voice quality** |
 | NPU | Settings → Engine, or offered during first setup on Snapdragon 8 Elite phones |
 | Update yt-dlp | Settings → Engine → **YouTube downloader** → **Update** |
-| Themes and colors | Settings → **Appearance** |
-| Turn off saving history | History tab → **Save new** switch in the bottom dock |
-| Switch tabs without reaching | Swipe left or right |
-| Which build you have | The small grey label at the very top of every screen ("SpeechKit 404 · build 22 · abc1234"), and again at the bottom of Settings. The number matches the build-N release tag on GitHub |
+| Themes, colors, animated background | Settings → **Appearance** |
+| Turn off saving history | History → **Save new** switch |
+| Which build you have | The pill at the top shows "SpeechKit 404 · build N" when nothing is running, and the bottom of Settings shows the build and commit. The number matches the build-N release tag on GitHub |
 
 ## Troubleshooting
 
@@ -172,7 +184,7 @@ It's unpacking. Watch the "Unpacking" percentage or the moving bar. Give it a mi
 Check Wi-Fi and free space (about 1 GB to be safe, more for High quality and NPU), then tap **Try again**.
 
 **Some words are skipped or said wrong.**
-Tap the underlined word on the Speak tab and give it a "sounds like". See "Fixing how words sound".
+Tap the underlined word in Speak and give it a "sounds like". See "Fixing how words sound".
 
 **The first MP3 or M4A save takes a few extra seconds.**
 The app unpacks its audio converter (ffmpeg) the first time it's needed. Later saves are quick. WAV never needs it.
@@ -192,7 +204,7 @@ On Snapdragon 8 Elite phones, turn on the NPU (Settings → Engine). Otherwise t
 **The app closes when using the NPU.**
 The next launch switches back to the CPU by itself and says so in Settings → Engine.
 
-**Live tab hears nothing.**
+**Dictation (Start talking) hears nothing.**
 Allow the microphone in Android settings → Apps → SpeechKit 404 → Permissions.
 
 **Update won't install over the old app.**

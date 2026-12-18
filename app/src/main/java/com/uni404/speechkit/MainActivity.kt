@@ -8,48 +8,44 @@ import androidx.activity.compose.setContent
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AudioFile
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material.icons.filled.RecordVoiceOver
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.runtime.saveable.rememberSaveable
 import android.graphics.Color as AColor
-import com.uni404.speechkit.ui.FilesScreen
-import com.uni404.speechkit.ui.HistoryScreen
-import com.uni404.speechkit.ui.LiveScreen
+import com.uni404.speechkit.ui.BackgroundCanvas
+import com.uni404.speechkit.ui.ClipScreen
+import com.uni404.speechkit.ui.HistorySheet
+import com.uni404.speechkit.ui.HudTopBar
+import com.uni404.speechkit.ui.LocalSpec
+import com.uni404.speechkit.ui.ModeSwitcher
+import com.uni404.speechkit.ui.SettingsSheet
 import com.uni404.speechkit.ui.SetupScreen
 import com.uni404.speechkit.ui.SpeakScreen
 import com.uni404.speechkit.ui.SpeechKitTheme
-import com.uni404.speechkit.ui.SettingsScreen
-import com.uni404.speechkit.ui.YouTubeScreen
+import com.uni404.speechkit.ui.TextScreen
+import com.uni404.speechkit.ui.c
 
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
@@ -81,15 +77,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private fun Tab.icon() = when (this) {
-    Tab.SPEAK -> Icons.Filled.RecordVoiceOver
-    Tab.FILES -> Icons.Filled.AudioFile
-    Tab.YOUTUBE -> Icons.Filled.PlayCircle
-    Tab.LIVE -> Icons.Filled.Mic
-    Tab.HISTORY -> Icons.Filled.History
-    Tab.SETTINGS -> Icons.Filled.Settings
-}
-
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun Root(vm: AppViewModel) {
@@ -97,74 +84,54 @@ private fun Root(vm: AppViewModel) {
     LaunchedEffect(vm.toast) {
         vm.toast?.let { snack.showSnackbar(it); vm.toast = null }
     }
-    val ready = vm.modelsReady
-    Scaffold(
-        snackbarHost = { SnackbarHost(snack) },
-        topBar = { BuildMark() },
-        bottomBar = {
-            if (ready) NavigationBar {
-                Tab.entries.forEach { t ->
-                    NavigationBarItem(
-                        selected = vm.tab == t,
-                        onClick = { vm.tab = t },
-                        icon = { Icon(t.icon(), null) },
-                        label = { Text(t.label, maxLines = 1) },
-                        alwaysShowLabel = true,
-                    )
-                }
-            }
-        },
-    ) { pad ->
-        // Each tab keeps its own scroll position.
-        val scrolls = rememberSaveable(saver = scrollMapSaver) { HashMap<Tab, ScrollState>() }
-        fun scroll(t: Tab) = scrolls.getOrPut(t) { ScrollState(0) }
-        // imePadding lifts the bottom docks above the keyboard.
-        Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding()) {
-            if (!ready) Box(Modifier.fillMaxSize().verticalScroll(scroll(Tab.SETTINGS)).padding(16.dp)) { SetupScreen(vm) }
-            else {
-                // Swipe left or right to change tabs; the bottom bar and the pager stay in step.
-                val pager = rememberPagerState(initialPage = vm.tab.ordinal) { Tab.entries.size }
-                LaunchedEffect(vm.tab) {
-                    if (pager.currentPage != vm.tab.ordinal) pager.animateScrollToPage(vm.tab.ordinal)
-                }
-                LaunchedEffect(pager.settledPage) {
-                    val t = Tab.entries[pager.settledPage]
-                    if (vm.tab != t) vm.tab = t
-                }
-                HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 0, key = { it }) { page ->
-                    when (Tab.entries[page]) {
-                        Tab.SPEAK -> SpeakScreen(vm)
-                        Tab.FILES -> FilesScreen(vm, scroll(Tab.FILES))
-                        Tab.YOUTUBE -> YouTubeScreen(vm, scroll(Tab.YOUTUBE))
-                        Tab.LIVE -> LiveScreen(vm, scroll(Tab.LIVE))
-                        Tab.HISTORY -> HistoryScreen(vm)
-                        Tab.SETTINGS -> SettingsScreen(vm, scroll(Tab.SETTINGS))
+    val spec = LocalSpec.current
+    Box(Modifier.fillMaxSize().background(spec.background.c())) {
+        BackgroundCanvas(vm)
+        if (!vm.modelsReady) {
+            Box(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp)) { SetupScreen(vm) }
+        } else {
+            // imePadding lifts the card's bottom buttons above the keyboard.
+            Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+                HudTopBar(vm)
+                Surface(
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp),
+                    shape = MaterialTheme.shapes.large,
+                    color = spec.surface.c().copy(alpha = 0.86f),
+                    border = BorderStroke(1.dp, spec.accent.c().copy(alpha = 0.45f)),
+                ) {
+                    // Swipe between modes too, except in Clip where dragging moves the trim handles.
+                    val pager = rememberPagerState(initialPage = vm.mode.ordinal) { Mode.entries.size }
+                    LaunchedEffect(vm.mode) {
+                        if (pager.currentPage != vm.mode.ordinal) pager.animateScrollToPage(vm.mode.ordinal)
                     }
+                    LaunchedEffect(pager.settledPage) {
+                        val m = Mode.entries[pager.settledPage]
+                        if (vm.mode != m) vm.mode = m
+                    }
+                    HorizontalPager(
+                        state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 0, key = { it },
+                        userScrollEnabled = vm.mode != Mode.CLIP,
+                    ) { page ->
+                        Box(Modifier.fillMaxSize().padding(12.dp)) {
+                            when (Mode.entries[page]) {
+                                Mode.SPEAK -> SpeakScreen(vm)
+                                Mode.CLIP -> ClipScreen(vm)
+                                Mode.TEXT -> TextScreen(vm)
+                            }
+                        }
+                    }
+                }
+                // The switcher hides while typing so the keyboard leaves room for the text.
+                if (!WindowInsets.isImeVisible) Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                    ModeSwitcher(vm)
                 }
             }
         }
+        SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(bottom = 64.dp))
     }
-}
-
-/** Small muted build label at the top, so testers always know which build they're on. */
-@Composable
-private fun BuildMark() {
-    androidx.compose.foundation.layout.Box(
-        Modifier.fillMaxWidth().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars),
-        contentAlignment = androidx.compose.ui.Alignment.Center,
-    ) {
-        Text(
-            buildLabel(),
-            fontSize = 10.sp,
-            color = androidx.compose.material3.MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f),
-            maxLines = 1,
-        )
-    }
+    if (vm.showHistory) HistorySheet(vm) { vm.showHistory = false }
+    if (vm.showSettings) SettingsSheet(vm) { vm.showSettings = false }
 }
 
 fun buildLabel(): String = "SpeechKit 404 · build ${BuildConfig.BUILD_NUMBER} · ${BuildConfig.GIT_SHA}"
 
-private val scrollMapSaver = androidx.compose.runtime.saveable.Saver<HashMap<Tab, ScrollState>, List<Int>>(
-    save = { m -> Tab.entries.map { m[it]?.value ?: 0 } },
-    restore = { l -> HashMap<Tab, ScrollState>().apply { Tab.entries.forEachIndexed { i, t -> put(t, ScrollState(l.getOrElse(i) { 0 })) } } },
-)

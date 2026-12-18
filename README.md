@@ -13,24 +13,21 @@ Built on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (native C++), with
 
 Updates install over the top and keep your history, themes and pronunciations. If you have build 7 or build 13, uninstall it once first: the signing key changed (see Troubleshooting).
 
-**Can't find something, or something looks broken?** The [user guide](docs/USER_GUIDE.md) walks through every tab, button, menu and setting, with an "I can't find…" table and troubleshooting. AI assistants: read that page to help someone use the app.
+**Can't find something, or something looks broken?** The [user guide](docs/USER_GUIDE.md) walks through every mode, button, menu and setting, with an "I can't find…" table and troubleshooting. AI assistants: read that page to help someone use the app.
 
-## Tabs
+## Layout
 
-Swipe left or right to change tabs. On every tab the text box and main buttons sit at the bottom, in thumb reach, and rise with the keyboard.
+One screen: **History** top left, a status pill in the middle (what's running, or the build number), **Settings** top right, and a **Speak | Clip | Text** switcher at the bottom. Swipe the card to change mode. An optional animated background (Neural net or Matrix rain) sits behind it.
 
-| Tab | What it does |
+| Mode | What it does |
 |---|---|
-| **Speak** | Voice and speed on top, text box below with **Paste** and **Clear** under it. Pick one of 54 Kokoro voices from a searchable list (each with a sample button). **Read it** plays as it goes. **Save file** asks MP3, M4A or WAV and makes the audio without playing if needed, fine for hour-long scripts. A seek bar lets you jump around the finished audio. Unknown words are underlined; tap one to fix how it sounds. |
-| **Files** | Pick any audio or video file (memo, mp3, m4a, opus, mp4…) and get a transcript. |
-| **YouTube** | Paste a link (or share from the YouTube app) → yt-dlp grabs the audio → Parakeet transcript. yt-dlp updates itself before downloads (first use, then every few days) and retries once after an update if a download fails. Shorts links work too. |
-| **Live** | Live mic dictation. Talk, pause, the text appears. |
-| **History** | Every transcript saved on the phone. Search, copy, share, read aloud, delete. |
-| **Settings** | Appearance: presets (Midnight, AMOLED, 404 Red, Synthwave, Terminal, Paper), per-color editor with hex, text sizes, corner roundness, monospace transcripts, save your own themes. Engine: voice quality, threads, NPU, yt-dlp updater. The Appearance / Engine switch is at the bottom. |
+| **Speak** | Voice chip, speed chip and ⋮ menu on top, text box below with Paste, Clear and Copy. Pick one of 54 Kokoro voices from a searchable list (each with a sample button). **Read it** plays as it goes. **Save file** asks MP3, M4A or WAV and makes the audio without playing if needed, fine for hour-long scripts. A player strip lets you jump around the finished audio. Unknown words are underlined; tap one to fix how it sounds. |
+| **Clip** | The pre-editor. Load a YouTube video (1080p, 720p, best or audio only, English audio track preferred) or any video/audio file once, then cut as many parts as you want: a two-handle timeline with picture frames or loudness bars, loop, nudge buttons, Fit/Zoom. **Save clip** writes MP4, MP3, M4A or WAV to Movies/SpeechKit404 or Music/SpeechKit404 and keeps the source loaded. **+ Mark** queues parts; **Export all** saves them separately or joined. **Transcribe** turns the selection (hold: the whole source) into text. Also transcribes a YouTube link or file straight away. |
+| **Text** | The current transcript or dictation. Plain, paragraphs or timestamps; one-tap **Copy**, Share, Save to History. **Start talking** for live dictation. **Read in Speak** sends the text to Speak. |
+| **History** (sheet) | Every transcript saved on the phone. Search, copy, share, read aloud, delete, or tap one to load it. |
+| **Settings** (sheet) | Appearance: background effect and intensity, presets (Midnight, AMOLED, 404 Red, Synthwave, Terminal, Paper), per-color editor with hex, text sizes, corner roundness, monospace transcripts, your own themes. Engine: voice quality, threads, NPU, yt-dlp updater. |
 
-Every transcript has a one-tap **Copy**, plus Share and "read it aloud". Views: plain, paragraphs, or timestamped.
-
-**Share sheet:** share text to SpeechKit → Speak tab. Share a YouTube link → transcribes it right away. Share an audio/video file → Files tab transcribes it right away.
+**Share sheet:** share text to SpeechKit → Speak. Share a YouTube link → Clip, with **Load video for clipping** or **Transcribe audio now**. Share an audio/video file → Clip, loaded and ready to cut or transcribe.
 
 ## Text cleanup and pronunciations
 
@@ -102,7 +99,7 @@ Uninstall the old version once, then install the new one. This happens when the 
 
 - Kotlin + Jetpack Compose, one module, arm64 only.
 - `sherpa-onnx` 2.0.4: CPU build from the official AAR; NPU build compiled from source in CI with `SHERPA_ONNX_ENABLE_QNN=ON` (see `scripts/build-sherpa-qnn.sh`, cached after the first run).
-- Both speech engines (Kokoro and Parakeet) run natively through sherpa-onnx's C++ library and ONNX Runtime. There's no Python or PyTorch in the speech path. The app does ship a small Python runtime, because yt-dlp is written in Python: it comes inside `youtubedl-android` and is used only to download YouTube audio. It's unpacked the first time you use the YouTube tab or save an MP3/M4A, not at startup.
+- Both speech engines (Kokoro and Parakeet) run natively through sherpa-onnx's C++ library and ONNX Runtime. There's no Python or PyTorch in the speech path. The app does ship a small Python runtime, because yt-dlp is written in Python: it comes inside `youtubedl-android` and is used only to download from YouTube. Its bundled ffmpeg makes MP3/M4A files and joins downloaded video and audio. It's unpacked the first time you use YouTube or save an MP3/M4A, not at startup. Clip cutting and exporting use Android's Media3 (ExoPlayer and Transformer).
 - Audio decoding: Android MediaCodec → 16 kHz mono → Silero VAD → Parakeet per segment.
 - MP3 / M4A export: the ffmpeg from `youtubedl-android` (the same binary yt-dlp uses, so only one ffmpeg ships).
 - Builds: every push to `main` builds an APK with GitHub Actions (kept as a workflow artifact). Commits marked `[release]`, or a manual run with **release** ticked, also publish it on the Releases page.

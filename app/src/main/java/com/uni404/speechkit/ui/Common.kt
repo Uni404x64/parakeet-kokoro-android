@@ -99,7 +99,7 @@ fun ProgressLine(st: TranscriptState) {
 fun ViewModeChips(vm: AppViewModel) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf("Plain", "Paragraphs", "Timestamps").forEachIndexed { i, l ->
-            FilterChip(selected = vm.transcriptView == i, onClick = { vm.transcriptView = i }, label = { Text(l) })
+            FilterChip(selected = vm.transcriptView == i, onClick = { vm.setView(i) }, label = { Text(l) })
         }
     }
 }

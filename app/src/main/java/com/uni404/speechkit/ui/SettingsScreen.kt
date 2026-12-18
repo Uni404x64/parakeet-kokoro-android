@@ -46,6 +46,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import kotlin.math.roundToInt
@@ -82,24 +87,48 @@ private fun parseHex(s: String): Long? {
 
 private enum class Section(val label: String) { LOOK("Appearance"), ENGINE("Engine") }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(vm: AppViewModel, scroll: androidx.compose.foundation.ScrollState) {
+fun SettingsSheet(vm: AppViewModel, onDismiss: () -> Unit) {
     var section by rememberSaveable { mutableStateOf(Section.LOOK) }
-    DockedTab(scroll, dock = {
-        // Section switch at the bottom, in thumb reach.
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Section.entries.forEach { s ->
-                FilterChip(selected = section == s, onClick = { section = s }, label = { Text(s.label) }, modifier = Modifier.weight(1f))
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).padding(horizontal = 12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Section.entries.forEach { s ->
+                    FilterChip(selected = section == s, onClick = { section = s }, label = { Text(s.label) }, modifier = Modifier.weight(1f))
+                }
+            }
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                when (section) {
+                    Section.LOOK -> AppearanceSection(vm)
+                    Section.ENGINE -> EngineSection(vm)
+                }
+                Muted("Word pronunciations live in Speak: tap an underlined word, or open ⋮ > Pronunciations.")
+                Muted("You're on " + com.uni404.speechkit.buildLabel() + ". Release tags on GitHub use the same number (build-N).")
+                Muted("Credits: Kokoro-82M by hexgrad (Apache-2.0). Parakeet TDT 0.6B v2 by NVIDIA (CC-BY-4.0). Silero VAD (MIT). sherpa-onnx by k2-fsa (Apache-2.0). yt-dlp and youtubedl-android. Full list in the README on GitHub.")
             }
         }
-    }) {
-        when (section) {
-            Section.LOOK -> AppearanceSection(vm)
-            Section.ENGINE -> EngineSection(vm)
+    }
+}
+
+/** The animated layer behind the HUD: off, a drifting net, or falling glyphs. */
+@Composable
+private fun BackgroundPanel(vm: AppViewModel) {
+    Panel {
+        SectionTitle("Background")
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("Off", "Neural net", "Matrix rain").forEachIndexed { i, l ->
+                FilterChip(selected = vm.bgEffect == i, onClick = { vm.setBackground(i) }, label = { Text(l) }, modifier = Modifier.weight(1f))
+            }
         }
-        Muted("Word pronunciations moved to the Speak tab: tap an underlined word, or open ⋮ > Pronunciations.")
-        Muted("You're on " + com.uni404.speechkit.buildLabel() + ". Release tags on GitHub use the same number (build-N).")
-        Muted("Credits: Kokoro-82M by hexgrad (Apache-2.0). Parakeet TDT 0.6B v2 by NVIDIA (CC-BY-4.0). Silero VAD (MIT). sherpa-onnx by k2-fsa (Apache-2.0). yt-dlp and youtubedl-android. Full list in the README on GitHub.")
+        if (vm.bgEffect != 0) LabeledSlider(
+            "Intensity", "%d%%".format((vm.bgIntensity * 100).roundToInt()), vm.bgIntensity, 0.1f..1f,
+            { vm.setBackgroundIntensity(vm.bgIntensity, true) },
+        ) { vm.setBackgroundIntensity(it, false) }
+        Muted("It pauses while the app is in the background and dims while the engine works, so it never slows a job down.")
     }
 }
 
@@ -112,6 +141,7 @@ private fun AppearanceSection(vm: AppViewModel) {
     fun preview(n: ThemeSpec) = vm.previewTheme(n.copy(name = "Custom"))
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        BackgroundPanel(vm)
         Panel {
             SectionTitle("Presets")
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

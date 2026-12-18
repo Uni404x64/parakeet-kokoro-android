@@ -1,0 +1,474 @@
+@file:OptIn(UnstableApi::class)
+
+package com.uni404.speechkit.ui
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AudioFile
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCut
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material.icons.filled.SystemUpdateAlt
+import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material.icons.filled.ZoomOut
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.compose.ContentFrame
+import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
+import com.uni404.speechkit.AppViewModel
+import com.uni404.speechkit.clip.ClipOut
+import com.uni404.speechkit.clip.ClipTools
+import com.uni404.speechkit.engine.YouTube
+import kotlinx.coroutines.delay
+import kotlin.math.abs
+
+/**
+ * Clip mode, the pre-editor: load a YouTube video or a file once, then cut as many
+ * parts out of it as you like. The source stays loaded after every save.
+ */
+@Composable
+fun ClipScreen(vm: AppViewModel) {
+    if (vm.clipSource == null) SourcePicker(vm) else ClipEditor(vm)
+}
+
+@Composable
+private fun SourcePicker(vm: AppViewModel) {
+    val ctx = LocalContext.current
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { vm.pickClipFile(it) }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        vm.sharedLink?.let { link ->
+            Panel {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Shared link", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { vm.sharedLink = null }) { Icon(Icons.Filled.Close, "Dismiss") }
+                }
+                Text(link, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                QualityChips(vm)
+                Button(onClick = { vm.loadSharedLinkForClip() }, enabled = !vm.clipBusy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Icon(Icons.Filled.ContentCut, null); Spacer(Modifier.width(8.dp)); Text("Load video for clipping")
+                }
+                OutlinedButton(onClick = { vm.transcribeSharedLink() }, enabled = !vm.yt.running, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Icon(Icons.Filled.Subtitles, null); Spacer(Modifier.width(8.dp)); Text("Transcribe audio now")
+                }
+            }
+        }
+
+        if (vm.clipLoading) Panel {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (vm.clipLoadProgress < 0f) "Fetching video…" else "Downloading ${(vm.clipLoadProgress * 100).toInt()}%",
+                    style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = { vm.cancelClipLoad() }) { Icon(Icons.Filled.Close, "Cancel") }
+            }
+            if (vm.clipLoadProgress < 0f) LinearProgressIndicator(Modifier.fillMaxWidth())
+            else LinearProgressIndicator(progress = { vm.clipLoadProgress }, modifier = Modifier.fillMaxWidth())
+        }
+        ErrorBanner(vm)
+
+        Panel {
+            SectionTitle("YouTube")
+            OutlinedTextField(
+                value = vm.ytUrl,
+                onValueChange = { vm.ytUrl = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                placeholder = { Text("https://youtu.be/…") },
+                trailingIcon = {
+                    IconButton(onClick = { pasteText(ctx)?.let { vm.ytUrl = it.trim() } ?: run { vm.toast = "Clipboard is empty" } }) {
+                        Icon(Icons.Filled.ContentPaste, "Paste")
+                    }
+                },
+            )
+            QualityChips(vm)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { vm.loadYouTubeClip() }, enabled = vm.ytUrl.isNotBlank() && !vm.clipBusy,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) { Icon(Icons.Filled.ContentCut, null); Spacer(Modifier.width(8.dp)); Text("Load") }
+                OutlinedButton(
+                    onClick = { vm.transcribeYouTube() }, enabled = vm.ytUrl.isNotBlank() && !vm.yt.running,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Icon(Icons.Filled.Subtitles, null); Spacer(Modifier.width(6.dp)); Text("Transcribe") }
+            }
+        }
+
+        Panel {
+            SectionTitle("Your files")
+            Muted("Any video or audio on the phone. You can also share a file to SpeechKit from any app.")
+            OutlinedButton(onClick = { pick.launch(arrayOf("video/*", "audio/*")) }, enabled = !vm.clipBusy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Icon(Icons.Filled.AudioFile, null); Spacer(Modifier.width(8.dp)); Text("Pick a file")
+            }
+        }
+    }
+}
+
+@Composable
+private fun QualityChips(vm: AppViewModel) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        YouTube.Quality.entries.forEach { q ->
+            FilterChip(selected = vm.clipQuality == q, onClick = { vm.clipQuality = q }, label = { Text(q.label) })
+        }
+    }
+}
+
+@Composable
+private fun ErrorBanner(vm: AppViewModel) {
+    val err = vm.clipError ?: return
+    Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium) {
+        Column(Modifier.fillMaxWidth().padding(10.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Text(err, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                IconButton(onClick = { vm.clipError = null }, modifier = Modifier.size(28.dp)) { Icon(Icons.Filled.Close, "Dismiss") }
+            }
+            // yt-dlp updates itself before downloads; this button only shows after a download fails.
+            if (err.contains("ERROR") || err.contains("yt-dlp")) TextButton(onClick = { vm.updateYtDlp() }, enabled = !vm.ytUpdating) {
+                Icon(Icons.Filled.SystemUpdateAlt, null); Spacer(Modifier.width(6.dp))
+                Text(if (vm.ytUpdating) "Updating…" else "Update yt-dlp")
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ClipEditor(vm: AppViewModel) {
+    val player = vm.clipPlayer
+    var pos by remember { mutableLongStateOf(0L) }
+    var playing by remember { mutableStateOf(false) }
+    var zoomed by remember { mutableStateOf(false) }
+    var askExport by remember { mutableStateOf(false) }
+    val inMs by rememberUpdatedState(vm.clipIn)
+    val outMs by rememberUpdatedState(vm.clipOut)
+    val loop by rememberUpdatedState(vm.clipLoop)
+
+    // Playhead, plus stopping (or looping) at the Out point.
+    LaunchedEffect(player) {
+        val p = player ?: return@LaunchedEffect
+        while (true) {
+            pos = p.currentPosition
+            playing = p.isPlaying
+            if (p.isPlaying && pos >= outMs) {
+                if (loop) p.seekTo(inMs) else { p.pause(); p.seekTo(outMs) }
+            }
+            delay(40)
+        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { player?.pause() }
+    DisposableEffect(player) { onDispose { player?.pause() } }
+
+    fun playPause() {
+        val p = player ?: return
+        if (p.isPlaying) { p.pause(); return }
+        if (p.currentPosition < vm.clipIn || p.currentPosition >= vm.clipOut - 50 || p.playbackState == Player.STATE_ENDED) p.seekTo(vm.clipIn)
+        p.play()
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(vm.clipTitle, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Muted(ClipTools.clock(vm.clipDurationMs, false) + if (vm.clipHasVideo) " · video" else " · audio")
+            }
+            TextButton(onClick = { vm.unloadClip() }, enabled = !vm.clipBusy) { Text("New source") }
+        }
+
+        // Preview: the video, capped at 16:9, or a plain strip for audio.
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(if (vm.clipHasVideo) 16f / 9f else 4f)
+                .background(Color.Black, MaterialTheme.shapes.medium)
+                .pointerInput(Unit) { detectTapGestures { playPause() } },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (vm.clipHasVideo) ContentFrame(player, Modifier.fillMaxSize(), surfaceType = SURFACE_TYPE_TEXTURE_VIEW, contentScale = ContentScale.Fit)
+            else Icon(Icons.Filled.MusicNote, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(36.dp))
+            if (!playing) Icon(Icons.Filled.PlayArrow, "Play", tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(48.dp))
+        }
+
+        Timeline(vm, pos, zoomed) { ms -> player?.seekTo(ms); pos = ms }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(ClipTools.clock(vm.clipIn), style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace)
+            Spacer(Modifier.weight(1f))
+            Text("Selection: " + ClipTools.clock(vm.clipOut - vm.clipIn), style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.weight(1f))
+            Text(ClipTools.clock(vm.clipOut), style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace)
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            IconButton(onClick = { playPause() }) { Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (playing) "Pause" else "Play") }
+            IconButton(onClick = { vm.clipLoop = !vm.clipLoop }) {
+                Icon(
+                    Icons.Filled.Repeat, if (vm.clipLoop) "Looping the selection" else "Loop the selection",
+                    tint = if (vm.clipLoop) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            OutlinedButton(onClick = { vm.moveClipIn(pos) }, modifier = Modifier.weight(1f)) { Text("Set In", maxLines = 1) }
+            OutlinedButton(onClick = { vm.moveClipOut(pos) }, modifier = Modifier.weight(1f)) { Text("Set Out", maxLines = 1) }
+            IconButton(onClick = { zoomed = !zoomed }) { Icon(if (zoomed) Icons.Filled.ZoomOut else Icons.Filled.ZoomIn, if (zoomed) "Fit" else "Zoom") }
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            FilterChip(selected = vm.clipNudgeIn, onClick = { vm.clipNudgeIn = true }, label = { Text("In") })
+            FilterChip(selected = !vm.clipNudgeIn, onClick = { vm.clipNudgeIn = false }, label = { Text("Out") })
+            Spacer(Modifier.weight(1f))
+            listOf(-500L to "−0.5", -100L to "−0.1", 100L to "+0.1", 500L to "+0.5").forEach { (d, l) ->
+                TextButton(onClick = { vm.nudgeClip(d) }, modifier = Modifier.width(54.dp)) { Text(l, maxLines = 1) }
+            }
+        }
+
+        if (vm.clipMarks.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            vm.clipMarks.toList().forEachIndexed { i, m ->
+                InputChip(
+                    selected = m.inMs == vm.clipIn && m.outMs == vm.clipOut,
+                    onClick = { vm.jumpToMark(m) },
+                    label = { Text("#${i + 1} ${ClipTools.clock(m.inMs, false)}–${ClipTools.clock(m.outMs, false)}") },
+                    trailingIcon = {
+                        IconButton(onClick = { vm.removeClipMark(m) }, modifier = Modifier.size(20.dp)) {
+                            Icon(Icons.Filled.Close, "Remove mark ${i + 1}", Modifier.size(16.dp))
+                        }
+                    },
+                )
+            }
+        }
+
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ClipOut.entries.filter { vm.clipHasVideo || !it.video }.forEach { f ->
+                FilterChip(selected = vm.clipOutFormat == f, onClick = { vm.clipOutFormat = f }, label = { Text(f.label) })
+            }
+        }
+
+        vm.clipExportLabel?.let { label ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Muted("$label… ${(vm.clipExportProgress * 100).toInt()}%")
+                    LinearProgressIndicator(progress = { vm.clipExportProgress }, modifier = Modifier.fillMaxWidth())
+                }
+                IconButton(onClick = { vm.cancelClipExport() }) { Icon(Icons.Filled.Close, "Cancel export") }
+            }
+        }
+        ErrorBanner(vm)
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Button(onClick = { vm.saveClip() }, enabled = !vm.clipBusy, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                Icon(Icons.Filled.ContentCut, null); Spacer(Modifier.width(8.dp)); Text("Save clip", maxLines = 1)
+            }
+            OutlinedButton(onClick = { vm.addClipMark() }, modifier = Modifier.heightIn(min = 52.dp)) {
+                Icon(Icons.Filled.Add, null); Spacer(Modifier.width(4.dp)); Text("Mark")
+            }
+            // Tap: transcribe the selection. Long-press: the whole source.
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                color = Color.Transparent,
+                modifier = Modifier.combinedClickable(
+                    enabled = !vm.files.running,
+                    onClickLabel = "Transcribe the selection",
+                    onLongClickLabel = "Transcribe the whole source",
+                    onLongClick = { vm.transcribeClip(full = true) },
+                    onClick = { vm.transcribeClip(full = false) },
+                ),
+            ) {
+                Box(Modifier.height(52.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Subtitles, "Transcribe")
+                }
+            }
+        }
+        if (vm.clipMarks.isNotEmpty()) OutlinedButton(
+            onClick = { askExport = true }, enabled = !vm.clipBusy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) { Text("Export all (${vm.clipMarks.size})") }
+        Muted(
+            "The subtitles button transcribes the selection; hold it for the whole thing. Clips go to " +
+                (if (vm.clipOutFormat.video) "Movies" else "Music") + "/SpeechKit404."
+        )
+    }
+
+    if (askExport) AlertDialog(
+        onDismissRequest = { askExport = false },
+        title = { Text("Export ${vm.clipMarks.size} marked parts") },
+        text = { Text("Save each part as its own file, or join them in order into one file.") },
+        confirmButton = { TextButton(onClick = { askExport = false; vm.exportMarks(joined = false) }) { Text("Separate files") } },
+        dismissButton = { TextButton(onClick = { askExport = false; vm.exportMarks(joined = true) }) { Text("One joined file") } },
+    )
+}
+
+/**
+ * The trim strip: frames (video) or loudness bars (audio), the selection between two
+ * handles, dimmed outside, and the playhead. Drag a handle to move it; drag or tap
+ * anywhere else to move the playhead.
+ */
+@Composable
+private fun Timeline(vm: AppViewModel, pos: Long, zoomed: Boolean, onSeek: (Long) -> Unit) {
+    val dur = vm.clipDurationMs.coerceAtLeast(1L)
+    // The visible window: everything, or the selection with some room either side.
+    val window = remember(zoomed, dur) {
+        if (!zoomed) 0L to dur else {
+            val pad = maxOf(1000L, (vm.clipOut - vm.clipIn) / 4)
+            (vm.clipIn - pad).coerceAtLeast(0L) to (vm.clipOut + pad).coerceAtMost(dur)
+        }
+    }
+    val viewStart = window.first
+    val span = (window.second - window.first).coerceAtLeast(1L)
+    val accent = MaterialTheme.colorScheme.primary
+    val strip = MaterialTheme.colorScheme.surfaceVariant
+    val handleGrab = with(LocalDensity.current) { 28.dp.toPx() }
+    val frames = vm.clipFrames
+    val wave = vm.clipWave
+    val seek by rememberUpdatedState(onSeek)
+
+    BoxWithConstraints(Modifier.fillMaxWidth().height(64.dp)) {
+        val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+        fun xOf(ms: Long) = ((ms - viewStart).toFloat() / span) * widthPx
+        fun msOf(x: Float) = (viewStart + (x / widthPx * span).toLong()).coerceIn(0L, dur)
+        val xIn by rememberUpdatedState(xOf(vm.clipIn))
+        val xOut by rememberUpdatedState(xOf(vm.clipOut))
+        // 0 = playhead, 1 = In, 2 = Out
+        var dragging by remember { mutableIntStateOf(0) }
+
+        Canvas(
+            Modifier.fillMaxSize()
+                .pointerInput(viewStart, span, widthPx) {
+                    detectTapGestures { o -> seek(msOf(o.x)) }
+                }
+                .pointerInput(viewStart, span, widthPx) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { o ->
+                            val dIn = abs(o.x - xIn)
+                            val dOut = abs(o.x - xOut)
+                            dragging = when {
+                                dIn <= handleGrab && dIn <= dOut -> 1
+                                dOut <= handleGrab -> 2
+                                else -> 0
+                            }
+                            if (dragging == 0) seek(msOf(o.x))
+                        },
+                        onDragEnd = { dragging = 0 },
+                        onDragCancel = { dragging = 0 },
+                    ) { change, _ ->
+                        val ms = msOf(change.position.x)
+                        when (dragging) {
+                            1 -> { vm.moveClipIn(ms); seek(vm.clipIn) }
+                            2 -> { vm.moveClipOut(ms); seek(vm.clipOut) }
+                            else -> seek(ms)
+                        }
+                        change.consume()
+                    }
+                }
+        ) {
+            val h = size.height
+            drawRect(strip, size = size)
+            clipRect {
+                if (frames.isNotEmpty()) {
+                    val n = frames.size
+                    for (i in 0 until n) {
+                        val x0 = xOf(dur * i / n)
+                        val x1 = xOf(dur * (i + 1) / n)
+                        if (x1 < 0f || x0 > size.width) continue
+                        drawImage(
+                            frames[i],
+                            dstOffset = IntOffset(x0.toInt(), 0),
+                            dstSize = IntSize((x1 - x0).toInt().coerceAtLeast(1), h.toInt()),
+                        )
+                    }
+                } else if (wave != null) {
+                    val n = wave.size
+                    for (i in 0 until n) {
+                        val x0 = xOf(dur * i / n)
+                        val x1 = xOf(dur * (i + 1) / n)
+                        if (x1 < 0f || x0 > size.width) continue
+                        val bh = (wave[i] * 0.9f + 0.05f) * h
+                        drawRect(accent.copy(alpha = 0.55f), Offset(x0, (h - bh) / 2f), Size((x1 - x0) * 0.75f, bh))
+                    }
+                }
+            }
+            // Dim what's outside the selection.
+            val dim = Color.Black.copy(alpha = 0.55f)
+            val a = xOf(vm.clipIn).coerceIn(0f, size.width)
+            val b = xOf(vm.clipOut).coerceIn(0f, size.width)
+            drawRect(dim, Offset.Zero, Size(a, h))
+            drawRect(dim, Offset(b, 0f), Size(size.width - b, h))
+            // Selection edges and the two handles.
+            drawRect(accent, Offset(a, 0f), Size(b - a, 3f))
+            drawRect(accent, Offset(a, h - 3f), Size(b - a, 3f))
+            val hw = 10f
+            drawRect(accent, Offset(a - hw / 2, 0f), Size(hw, h))
+            drawRect(accent, Offset(b - hw / 2, 0f), Size(hw, h))
+            // Playhead.
+            val px = xOf(pos)
+            if (px in 0f..size.width) drawRect(Color.White, Offset(px - 1.5f, 0f), Size(3f, h))
+        }
+    }
+}

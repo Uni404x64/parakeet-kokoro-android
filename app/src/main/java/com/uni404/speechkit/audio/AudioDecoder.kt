@@ -18,17 +18,20 @@ object AudioDecoder {
 
     class Info(val durationUs: Long)
 
+    /** [startUs]..[endUs] limits decoding to part of the file (endUs < 0 means to the end). */
     fun decode(
         ctx: Context,
         uri: Uri,
         onInfo: (Info) -> Unit = {},
         isCancelled: () -> Boolean = { false },
         onProgress: (Float) -> Unit = {},
+        startUs: Long = 0L,
+        endUs: Long = -1L,
         onChunk: (FloatArray) -> Unit,
     ) {
         val ex = MediaExtractor()
         ex.setDataSource(ctx, uri, null)
-        decodeExtractor(ex, onInfo, isCancelled, onProgress, onChunk)
+        decodeExtractor(ex, onInfo, isCancelled, onProgress, onChunk, startUs, endUs)
     }
 
     fun decodePath(
@@ -49,6 +52,8 @@ object AudioDecoder {
         isCancelled: () -> Boolean,
         onProgress: (Float) -> Unit,
         onChunk: (FloatArray) -> Unit,
+        startUs: Long = 0L,
+        endUs: Long = -1L,
     ) {
         try {
             val track = (0 until ex.trackCount).firstOrNull {
@@ -58,7 +63,9 @@ object AudioDecoder {
             val fmt = ex.getTrackFormat(track)
             val mime = fmt.getString(MediaFormat.KEY_MIME)!!
             val durationUs = if (fmt.containsKey(MediaFormat.KEY_DURATION)) fmt.getLong(MediaFormat.KEY_DURATION) else -1L
-            onInfo(Info(durationUs))
+            onInfo(Info(if (endUs > 0) endUs - startUs else if (durationUs > 0) durationUs - startUs else durationUs))
+            if (startUs > 0) ex.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            val spanUs = if (endUs > 0) endUs - startUs else if (durationUs > 0) durationUs - startUs else -1L
 
             val codec = MediaCodec.createDecoderByType(mime)
             codec.configure(fmt, null, null, 0)
@@ -80,12 +87,12 @@ object AudioDecoder {
                         if (inIdx >= 0) {
                             val buf = codec.getInputBuffer(inIdx)!!
                             val n = ex.readSampleData(buf, 0)
-                            if (n < 0) {
+                            if (n < 0 || (endUs > 0 && ex.sampleTime > endUs)) {
                                 codec.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                                 inputDone = true
                             } else {
                                 codec.queueInputBuffer(inIdx, 0, n, ex.sampleTime, 0)
-                                if (durationUs > 0) onProgress((ex.sampleTime.toFloat() / durationUs).coerceIn(0f, 1f))
+                                if (spanUs > 0) onProgress(((ex.sampleTime - startUs).toFloat() / spanUs).coerceIn(0f, 1f))
                                 ex.advance()
                             }
                         }
@@ -136,7 +143,12 @@ object AudioDecoder {
                                         mono[i] = s / channels / 32768f
                                     }
                                 }
-                                val out = resampler.process(mono)
+                                // Keep only the frames inside the chosen part.
+                                val pts = info.presentationTimeUs
+                                val from = if (pts < startUs) ((startUs - pts) * inRate / 1_000_000L).toInt().coerceIn(0, mono.size) else 0
+                                val to = if (endUs > 0) ((endUs - pts) * inRate / 1_000_000L).toInt().coerceIn(0, mono.size) else mono.size
+                                val part = if (from == 0 && to == mono.size) mono else if (to > from) mono.copyOfRange(from, to) else FloatArray(0)
+                                val out = if (part.isEmpty()) part else resampler.process(part)
                                 if (out.isNotEmpty()) onChunk(out)
                             }
                             codec.releaseOutputBuffer(outIdx, false)
