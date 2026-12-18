@@ -1,0 +1,257 @@
+package com.uni404.speechkit
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * What is running right now that has to survive a locked screen or a switch to another app.
+ * The view model owns the work (Transcriber, Player, downloads) and publishes this; the
+ * service only keeps the process in the foreground, holds a wake lock and shows the
+ * notification. Nothing here keeps running after the app is swiped out of Recents.
+ */
+object SessionWork {
+    data class Work(
+        val mic: Boolean = false,
+        val play: Boolean = false,
+        val download: Boolean = false,
+        /** A call or another app has taken the mic; recording resumes when it's handed back. */
+        val micSilenced: Boolean = false,
+        /** 0..100 for the download notification, or -1 while unknown. */
+        val downloadPct: Int = -1,
+    ) {
+        val any get() = mic || play || download
+        val canStop get() = mic || play
+    }
+
+    private val _state = MutableStateFlow(Work())
+    val state: StateFlow<Work> = _state
+
+    /** The notification's Stop button. Set by the view model. */
+    @Volatile var onStop: (() -> Unit)? = null
+    /** The app was swiped out of Recents: save what's in progress, then stop. */
+    @Volatile var onTaskRemoved: (() -> Unit)? = null
+
+    fun update(ctx: Context, w: Work) {
+        _state.value = w
+        if (w.any && !SpeechForegroundService.running) {
+            runCatching {
+                ContextCompat.startForegroundService(ctx, Intent(ctx, SpeechForegroundService::class.java))
+            }.onFailure { Log.w("SpeechKit", "foreground service didn't start", it) }
+        }
+    }
+}
+
+/**
+ * Foreground service for dictation (microphone), Kokoro playback (mediaPlayback) and model
+ * downloads (dataSync). It passes only the types of what is actually running, so dataSync's
+ * time limit never applies to recording or playback, and stops itself the moment nothing is.
+ */
+class SpeechForegroundService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var types = -1
+    private var startedAt = 0L
+    private var startedFor = SessionWork.Work()
+    /** onStartCommand has run, so startForeground() may be called and the service may stop. */
+    private var started = false
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        running = true
+        channel()
+        scope.launch { SessionWork.state.collect { if (started) render(it) } }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            SessionWork.onStop?.invoke()
+            return START_NOT_STICKY
+        }
+        started = true
+        val w = SessionWork.state.value
+        if (w.any) render(w, force = true)
+        else {
+            // Everything ended between the start request and now. Android still requires one
+            // startForeground() after startForegroundService(), so post briefly and leave.
+            goForeground(notification(SessionWork.Work(download = true)), dataSyncType())
+            shutdown()
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun render(w: SessionWork.Work, force: Boolean = false) {
+        if (!w.any) { shutdown(); return }
+        val kind = (if (w.mic) 1 else 0) or (if (w.play) 2 else 0) or (if (w.download) 4 else 0)
+        val oldKind = (if (startedFor.mic) 1 else 0) or (if (startedFor.play) 2 else 0) or (if (startedFor.download) 4 else 0)
+        if (startedAt == 0L || kind != oldKind) startedAt = System.currentTimeMillis()
+        val n = notification(w)
+        val t = typesFor(w)
+        if (force || t != types) {
+            // A new set of jobs: tell Android exactly which kinds of work are running.
+            if (!goForeground(n, t)) notify(n)
+        } else notify(n)
+        startedFor = w
+        holdWakeLock()
+    }
+
+    /** Only the types that are active; dataSync is never mixed in with recording or playback. */
+    private fun typesFor(w: SessionWork.Work): Int {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return 0
+        var t = 0
+        if (w.mic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) t = t or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        if (w.play) t = t or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        if (t == 0 && w.download) t = ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        return t
+    }
+
+    private fun dataSyncType(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
+
+    private fun goForeground(n: Notification, t: Int): Boolean = try {
+        ServiceCompat.startForeground(this, NOTIF_ID, n, t)
+        types = t
+        true
+    } catch (e: Exception) {
+        // e.g. Android refusing a type change while the app is in the background; the
+        // service keeps its current types, so the work carries on.
+        Log.w("SpeechKit", "startForeground($t) refused", e)
+        false
+    }
+
+    private fun notify(n: Notification) {
+        runCatching { getSystemService(NotificationManager::class.java).notify(NOTIF_ID, n) }
+    }
+
+    private fun holdWakeLock() {
+        if (wakeLock?.isHeld == true) return
+        val pm = getSystemService(PowerManager::class.java) ?: return
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SpeechKit404:session").apply {
+            setReferenceCounted(false)
+            // Upper bound in case something goes badly wrong; normal stops release it at once.
+            acquire(12 * 60 * 60 * 1000L)
+        }
+    }
+
+    private fun releaseWakeLock() {
+        runCatching { wakeLock?.let { if (it.isHeld) it.release() } }
+        wakeLock = null
+    }
+
+    private fun shutdown() {
+        releaseWakeLock()
+        runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
+        stopSelf()
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Swiped out of Recents: save the transcript so far, stop everything, leave nothing running.
+        runCatching { SessionWork.onTaskRemoved?.invoke() }
+        shutdown()
+        super.onTaskRemoved(rootIntent)
+    }
+
+    /** Android 15 time limit (dataSync only, since that's the only time-limited type here). */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        Log.w("SpeechKit", "foreground service timed out for type $fgsType")
+        shutdown()
+    }
+
+    override fun onDestroy() {
+        running = false
+        releaseWakeLock()
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    private fun channel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val nm = getSystemService(NotificationManager::class.java)
+        if (nm.getNotificationChannel(CHANNEL) != null) return
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL, "Running sessions", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Shows while dictation, read-aloud or a model download is running."
+                setShowBadge(false)
+                setSound(null, null)
+                enableVibration(false)
+            }
+        )
+    }
+
+    private fun notification(w: SessionWork.Work): Notification {
+        val mode = if (w.mic) Mode.TEXT else Mode.SPEAK
+        val open = PendingIntent.getActivity(
+            this, 1,
+            Intent(this, MainActivity::class.java)
+                .setAction(ACTION_OPEN).putExtra(EXTRA_MODE, mode.name)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val title = when {
+            w.mic && w.micSilenced -> "Mic paused by a call or another app"
+            w.mic && w.play -> "Listening… and reading aloud"
+            w.mic -> "Listening…"
+            w.play -> "Reading aloud…"
+            else -> "Downloading models…"
+        }
+        val text = when {
+            w.mic && w.micSilenced -> "Dictation carries on when the mic is free again."
+            w.download && w.downloadPct >= 0 -> "Model download ${w.downloadPct}%"
+            w.download && !w.canStop -> "Keeps going with the screen off."
+            else -> null
+        }
+        val b = NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_session)
+            .setContentTitle(title)
+            .setContentIntent(open)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setCategory(if (w.canStop) NotificationCompat.CATEGORY_SERVICE else NotificationCompat.CATEGORY_PROGRESS)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .setWhen(startedAt.takeIf { it > 0 } ?: System.currentTimeMillis())
+            .setShowWhen(true)
+            .setUsesChronometer(true)
+        if (text != null) b.setContentText(text)
+        if (w.download && !w.canStop) b.setProgress(100, w.downloadPct.coerceAtLeast(0), w.downloadPct < 0)
+        if (w.canStop) {
+            val stop = PendingIntent.getService(
+                this, 2, Intent(this, SpeechForegroundService::class.java).setAction(ACTION_STOP),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            b.addAction(0, "Stop", stop)
+        }
+        return b.build()
+    }
+
+    companion object {
+        @Volatile var running = false; private set
+        const val CHANNEL = "sessions"
+        const val NOTIF_ID = 404
+        const val ACTION_STOP = "com.uni404.speechkit.STOP_SESSION"
+        const val ACTION_OPEN = "com.uni404.speechkit.OPEN_SESSION"
+        const val EXTRA_MODE = "mode"
+    }
+}

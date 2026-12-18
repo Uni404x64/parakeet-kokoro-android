@@ -4,6 +4,18 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+- Dictation, read-aloud and model downloads keep running when the screen locks or you switch apps. A silent notification shows what's running with a timer, opens the app at the right mode when tapped, and has a Stop button for dictation and read-aloud. It goes away as soon as nothing is running.
+- Android 13 and newer asks once for notifications when the first session starts. Saying no only hides the notification; everything still runs.
+- A running dictation is saved to History every 45 seconds (one entry, updated in place), and again if you swipe the app out of Recents, so a dead battery or a closed app doesn't lose it.
+- When a phone call or another app takes the mic, the status strip and notification say "Mic paused by a call or another app", and dictation carries on when the mic is free.
+- Settings → Engine → Battery use shows whether Android may slow the app down with the screen off, with a button to the app's system page to set it to Unrestricted.
+
+### Changed
+- Swiping the app out of Recents saves the dictation and stops everything; nothing keeps running in the background after that.
+- Dictation's memory use stays flat over long sessions: audio already transcribed is let go right away.
+- The status strip's meter pauses while the app is off screen. Recording and transcription don't.
+
 ## [build-52] - 2026-12-18
 
 ### Added

@@ -1,6 +1,14 @@
 package com.uni404.speechkit
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -65,6 +73,10 @@ import com.uni404.speechkit.ui.c
 
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
+    private var askedNotifications = false
+    // Android 13+: the running-session notification needs this. A "no" changes nothing else:
+    // dictation, read-aloud and downloads still run, just without the notification.
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -84,7 +96,24 @@ class MainActivity : ComponentActivity() {
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
         }
+        // Ask for notifications the first time a session starts, not at launch.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                SessionWork.state.collect { w ->
+                    if (w.any && !askedNotifications && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        askedNotifications = true
+                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+            }
+        }
     }
+
+    // The HUD meter only runs while the app is on screen; audio work doesn't depend on it.
+    override fun onStart() { super.onStart(); vm.telemetry.visible = true }
+    override fun onStop() { vm.telemetry.visible = false; super.onStop() }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

@@ -333,6 +333,7 @@ private fun EngineSection(vm: AppViewModel) {
 
         KokoroQuality(vm, locked)
         MicNoiseFilter(vm)
+        BatteryRow()
         if (vm.downloading) DownloadRows(vm)
         vm.downloadError?.let { Text("Download stopped: $it", color = MaterialTheme.colorScheme.error) }
 
@@ -435,6 +436,42 @@ private fun MicNoiseFilter(vm: AppViewModel) {
                 else -> "The usual setting."
             } + if (vm.liveRunning) " Applies the next time you tap Start talking." else ""
         )
+    }
+}
+
+/**
+ * Android (and Samsung on top) can slow an app down with the screen off. Shows whether that's
+ * on, and opens the app's system page, where Battery can be set to Unrestricted.
+ */
+@Composable
+private fun BatteryRow() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val pm = remember { ctx.getSystemService(android.os.PowerManager::class.java) }
+    fun check() = pm?.isIgnoringBatteryOptimizations(ctx.packageName) == true
+    var unrestricted by remember { mutableStateOf(check()) }
+    // Re-check when coming back from the system page.
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        unrestricted = check()
+        onPauseOrDispose { }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Battery use: " + if (unrestricted) "Unrestricted" else "Optimized")
+            Muted(
+                if (unrestricted) "Long dictation or read-aloud with the screen off won't be slowed down."
+                else "Android may slow long screen-off sessions. Tap Open, then Battery, and pick Unrestricted."
+            )
+        }
+        androidx.compose.material3.TextButton(onClick = {
+            runCatching {
+                ctx.startActivity(
+                    android.content.Intent(
+                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.fromParts("package", ctx.packageName, null),
+                    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+        }) { Text("Open") }
     }
 }
 

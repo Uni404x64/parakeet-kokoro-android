@@ -8,6 +8,7 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
+import androidx.core.content.ContextCompat
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
@@ -89,6 +90,8 @@ enum class SpeakState { IDLE, LOADING, PLAYING, PAUSED, GENERATING }
 private const val VAD_MIN_SILENCE_MS = 350f
 /** How often dictation decodes the words still being spoken, for the live draft. */
 private const val DRAFT_EVERY_MS = 1300L
+/** How often a running dictation is saved to History. */
+private const val CHECKPOINT_MS = 45_000L
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val ctx get() = getApplication<Application>()
@@ -198,7 +201,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 files.running -> job(files)
                 clipLoading -> if (clipLoadProgress < 0f) "Fetching video" else "Downloading ${(clipLoadProgress * 100).toInt()}%"
                 clipExportLabel != null -> "${clipExportLabel}… ${(clipExportProgress * 100).toInt()}%"
-                liveRunning -> if (liveStarting) "Loading Parakeet" else if (liveSpeech) "Hearing speech" else "Listening…"
+                liveRunning -> if (liveStarting) "Loading Parakeet" else if (liveSilenced) "Mic paused by a call or another app" else if (liveSpeech) "Hearing speech" else "Listening…"
                 saving -> "Saving audio"
                 else -> pillFlash
             }
@@ -278,6 +281,37 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val items = history.all()
             withContext(Dispatchers.Main) { historyItems = items }
         }
+        // Keep dictation, read-aloud and downloads alive with the screen off: publish what's
+        // running; the foreground service follows it and stops as soon as nothing is.
+        SessionWork.onStop = { ui { stopEverythingAudible() } }
+        SessionWork.onTaskRemoved = { onSwipedAway() }
+        viewModelScope.launch {
+            androidx.compose.runtime.snapshotFlow { sessionWork() }.collect { SessionWork.update(ctx, it) }
+        }
+    }
+
+    private fun sessionWork(): SessionWork.Work {
+        val playing = speakState == SpeakState.LOADING || speakState == SpeakState.PLAYING
+        val pct = if (downloading && downloadProgress.isNotEmpty())
+            (downloadProgress.sumOf { it.fraction.coerceIn(0f, 1f).toDouble() } / downloadProgress.size * 100).toInt()
+        else -1
+        return SessionWork.Work(
+            mic = liveRunning, play = playing || wavPlaying, download = downloading,
+            micSilenced = liveSilenced, downloadPct = pct,
+        )
+    }
+
+    /** The notification's Stop: end dictation and any reading aloud. Downloads keep going. */
+    private fun stopEverythingAudible() {
+        if (liveRunning) stopLive()
+        if (speakState != SpeakState.IDLE && speakState != SpeakState.GENERATING) stopSpeak()
+        pauseWav()
+    }
+
+    /** Swiped out of Recents: save the dictation so far right now, then stop everything. */
+    private fun onSwipedAway() {
+        checkpointLive(blocking = true)
+        stopEverythingAudible()
     }
 
     // ------------------------------------------------------------ models
@@ -945,6 +979,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val liveSegments = mutableStateListOf<Segment>()
     var liveError by mutableStateOf<String?>(null)
     private var liveRecJob: Job? = null
+    private var micCallback: android.media.AudioManager.AudioRecordingCallback? = null
+    /** A phone call or another app has taken the mic; audio resumes when it's handed back. */
+    var liveSilenced by mutableStateOf(false)
+        private set
+    // Checkpoints: the dictation so far is saved to one History entry, updated in place.
+    private var liveFirstNew = 0
+    @Volatile private var liveHistoryId: Long? = null
+    private var liveSavedCount = 0
+
+    /**
+     * Save the running dictation to History (one entry per session, updated in place) so a
+     * dead battery or a killed app never loses it. Main thread; [blocking] writes right away.
+     */
+    private fun checkpointLive(blocking: Boolean = false) {
+        if (!saveHistoryOn) return
+        val said = liveSegments.drop(liveFirstNew)
+        if (said.isEmpty() || said.size == liveSavedCount) return
+        liveSavedCount = said.size
+        val text = TextFormat.paragraphs(said)
+        val write = {
+            val item = history.put(liveHistoryId, "live", "Dictation", text)
+            if (item != null) liveHistoryId = item.id
+            val items = history.all()
+            ui { historyItems = items }
+        }
+        if (blocking) runCatching { write() } else viewModelScope.launch(Dispatchers.IO) { runCatching { write() } }
+    }
+
     /** Words of the speech part still being spoken, decoded early; replaced when it's committed. */
     var liveDraftText by mutableStateOf("")
         private set
@@ -968,7 +1030,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         liveStarting = true
         val offset = liveSegments.lastOrNull()?.endSec?.plus(1f) ?: 0f
         val firstNew = liveSegments.size
+        liveFirstNew = firstNew
+        liveHistoryId = null
+        liveSavedCount = 0
+        liveSilenced = false
         val audio = Channel<FloatArray>(Channel.UNLIMITED)
+        // Checkpoint every 45 s while dictating, only when something new was committed.
+        val checkpoints = viewModelScope.launch {
+            while (true) { kotlinx.coroutines.delay(CHECKPOINT_MS); checkpointLive() }
+        }
 
         // Parakeet side
         viewModelScope.launch(Dispatchers.Default) {
@@ -1017,9 +1087,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 withContext(Dispatchers.Main + NonCancellable) {
                     liveRunning = false; liveStarting = false; liveSpeech = false; liveLevel = 0f; liveDraftText = ""
-                    // Each talking session lands in History on its own, like a finished file.
-                    val said = liveSegments.drop(firstNew)
-                    if (saveHistoryOn && said.isNotEmpty()) addHistory("live", "Dictation", TextFormat.paragraphs(said))
+                    liveSilenced = false
+                    checkpoints.cancel()
+                    // Each talking session lands in History on its own, like a finished file:
+                    // the final save updates the entry the checkpoints made.
+                    checkpointLive()
                 }
             }
         }
@@ -1034,6 +1106,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT, maxOf(min, 16000 * 4 * 2)
                 )
                 rec.startRecording()
+                // A phone call or another app taking the mic silences us (Android 10+): show it,
+                // keep the session open, and carry on when the mic comes back.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val r = rec
+                    val cb = object : android.media.AudioManager.AudioRecordingCallback() {
+                        override fun onRecordingConfigChanged(configs: MutableList<android.media.AudioRecordingConfiguration>) {
+                            val mine = configs.firstOrNull { it.clientAudioSessionId == r.audioSessionId } ?: return
+                            val silenced = mine.isClientSilenced
+                            ui { if (liveRunning) liveSilenced = silenced }
+                        }
+                    }
+                    r.registerAudioRecordingCallback(ContextCompat.getMainExecutor(ctx), cb)
+                    micCallback = cb
+                }
                 telemetry.micName = runCatching {
                     rec.routedDevice?.let { d -> "${d.productName}".ifBlank { "Mic" } + micKind(d.type) }
                 }.getOrNull()
@@ -1078,6 +1164,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } catch (t: Throwable) {
                 if (t !is CancellationException) ui { liveError = "Mic error: ${t.message}" }
             } finally {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    micCallback?.let { cb -> runCatching { rec?.unregisterAudioRecordingCallback(cb) } }
+                }
+                micCallback = null
                 runCatching { rec?.stop() }
                 rec?.release()
                 telemetry.vadSpeech = false
@@ -1186,6 +1276,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun handleIntent(intent: Intent?) {
         intent ?: return
         when (intent.action) {
+            SpeechForegroundService.ACTION_OPEN -> {
+                // From the running-session notification: show the mode that's running, touch nothing else.
+                intent.getStringExtra(SpeechForegroundService.EXTRA_MODE)
+                    ?.let { m -> Mode.entries.firstOrNull { it.name == m } }?.let { mode = it }
+            }
             Intent.ACTION_SEND -> {
                 val type = intent.type ?: ""
                 if (type.startsWith("text/")) {
@@ -1498,6 +1593,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }.getOrNull() ?: uri.lastPathSegment ?: "Audio file"
 
     override fun onCleared() {
+        checkpointLive(blocking = true)
+        SessionWork.onStop = null
+        SessionWork.onTaskRemoved = null
+        SessionWork.update(ctx, SessionWork.Work())
         stopSpeaking = true
         player?.stop()
         liveRecJob?.cancel()

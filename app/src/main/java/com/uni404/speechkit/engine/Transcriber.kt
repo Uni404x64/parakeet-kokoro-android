@@ -72,6 +72,9 @@ class Transcriber(
     init {
         engine.ensureAsr() // pick CPU or NPU first, so the pass length matches
         limit = (engine.passSeconds() * RATE).toInt()
+        // Live dictation never re-reads the whole recording, so old audio can always be let go:
+        // memory stays flat over hours instead of holding up to 10 minutes before the first word.
+        if (live) audio.droppable = true
         val maxSec = if (live) minOf(BACKSTOP_SEC, engine.vadMaxSeconds()) else engine.vadMaxSeconds()
         vad = engine.newVad(maxSec, vadThreshold)
     }
@@ -104,7 +107,7 @@ class Transcriber(
         vad.release()
         waiting?.let { read(it) }
         waiting = null
-        if (speechParts == 0 && audio.keptFromStart && samplesIn > RATE && peak > 0.001f) {
+        if (!live && speechParts == 0 && audio.keptFromStart && samplesIn > RATE && peak > 0.001f) {
             // The VAD heard nothing (speech under loud music, say): read the whole clip anyway.
             usedFallback = true
             read(0L until samplesIn)
