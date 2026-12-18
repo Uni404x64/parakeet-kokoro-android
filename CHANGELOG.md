@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-46] - 2026-12-18
+
 ### Added
 - A thin status strip under the top bar. Idle, it shows "SpeechKit 404 · build N". While something runs it shows what, with a short build tag, plus a live meter:
   - Dictation: mic level, a pitch-tinted color, a red flash when the mic clips, and the speech detector's countdown before it sends a sentence. The card's edge glows with your voice.
