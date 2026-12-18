@@ -62,8 +62,14 @@ class Telemetry(private val scope: CoroutineScope) {
     fun poke(s: Source, holdMs: Long = 400) {
         src = s
         liveUntil = SystemClock.elapsedRealtime() + holdMs
-        if (running.compareAndSet(false, true)) scope.launch(Dispatchers.Main) { pump() }
+        if (visible && running.compareAndSet(false, true)) scope.launch(Dispatchers.Main) { pump() }
     }
+
+    /**
+     * False while the app is off screen: the HUD isn't drawn, so the 30 fps pump stops too.
+     * Audio capture, the speech detector and Parakeet keep running; only the display pauses.
+     */
+    @Volatile var visible = true
 
     /** Drops [s] at once (if it's the current one). */
     fun end(s: Source) {
@@ -89,6 +95,7 @@ class Telemetry(private val scope: CoroutineScope) {
                 if (quiet.value != (live && rawQuiet)) quiet.value = live && rawQuiet
                 db.floatValue = rawDb
                 pitchHz.floatValue = hz
+                if (!visible) break
                 if (!live && level.floatValue < 0.01f && abs(shift) < 0.01f && clip.floatValue == 0f && commit.floatValue == 0f) break
                 delay(33)
             }
@@ -96,7 +103,7 @@ class Telemetry(private val scope: CoroutineScope) {
             level.floatValue = 0f
             running.set(false)
             // A poke that landed while stopping would otherwise be lost.
-            if (SystemClock.elapsedRealtime() < liveUntil && running.compareAndSet(false, true)) scope.launch(Dispatchers.Main) { pump() }
+            if (visible && SystemClock.elapsedRealtime() < liveUntil && running.compareAndSet(false, true)) scope.launch(Dispatchers.Main) { pump() }
         }
     }
 

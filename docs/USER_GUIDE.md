@@ -105,6 +105,9 @@ Clip is for grabbing parts of a YouTube video or a video/audio file on your phon
   - While you talk, the words so far appear in grey italics at the end of the text, updated about every 1.3 seconds. When you pause, the final sentence replaces them in normal text. Copy and Share only take the final text.
   - If you talk without stopping, or a noisy room keeps the mic open, the app still commits text: after 10 seconds it cuts at the next breath or gap between words, and by 15 seconds at the quietest moment of the last half second. It never waits for a long silence.
   - **Mic noise filter** (Settings → Engine) sets how easily the mic opens: **Quiet room** catches soft speech, **Normal** is the usual setting, **Noisy room** ignores fans, machinery and chatter. It applies from the next Start talking.
+  - It keeps going with the screen locked or in another app. A notification shows **Listening…** with a timer and a **Stop** button; tap it to come back to Text. Read-aloud in Speak and model downloads work the same way. Swiping the app out of Recents saves the dictation to History and stops everything.
+  - Long dictations are saved to History every 45 seconds as one entry that keeps growing, so nothing is lost if the phone dies.
+  - If a call or another app takes the mic, the strip says "Mic paused by a call or another app" and dictation picks up again afterwards.
 - **Clear** empties the text. **Read in Speak** (speaker-person icon) switches to Speak with the text ready to read.
 - Asks for microphone permission the first time. Nothing leaves the phone.
 - Parakeet only understands English. YouTube downloads pick the English audio track: an original English track first, then an English dub, then the video's default track. If no English track exists, a blank result says so, for example `track: ru (no English track offered)`.
@@ -211,6 +214,9 @@ On Snapdragon 8 Elite phones, turn on the NPU (Settings → Engine). Otherwise t
 
 **The app closes when using the NPU.**
 The next launch switches back to the CPU by itself and says so in Settings → Engine.
+
+**Dictation or read-aloud stops after a while with the screen off.**
+Some phones (Samsung especially) slow apps down in the background. Open Settings → Engine → **Battery use**, tap **Open**, then Battery, and choose **Unrestricted**.
 
 **Dictation keeps going and nothing appears, or noise sets it off.**
 Set Settings → Engine → **Mic noise filter** to **Noisy room**, then tap Start talking again. Long talk is still cut every 10 to 15 seconds, so text keeps coming.

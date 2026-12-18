@@ -41,6 +41,21 @@ class History(ctx: Context) {
         return item
     }
 
+    /**
+     * Add an entry, or replace the text of the one with [id] in place (same time and position),
+     * for a dictation that is saved again as it grows. Falls back to adding if [id] is gone.
+     */
+    @Synchronized
+    fun put(id: Long?, kind: String, title: String, text: String): HistoryItem? {
+        if (text.isBlank()) return null
+        val items = all()
+        val i = if (id == null) -1 else items.indexOfFirst { it.id == id }
+        if (i < 0) return add(kind, title, text)
+        val item = items[i].copy(kind = kind, title = title.take(200), text = text)
+        save(items.toMutableList().also { it[i] = item })
+        return item
+    }
+
     @Synchronized
     fun delete(id: Long) = save(all().filterNot { it.id == id })
 
