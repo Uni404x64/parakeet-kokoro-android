@@ -101,7 +101,10 @@ Clip is for grabbing parts of a YouTube video or a video/audio file on your phon
 - The card shows the current text: a transcript from Clip, a dictation, or whatever is in Speak.
 - **Top row**: **Plain**, **Paragraphs** and **Timestamps** views, **Save to History** (only when automatic saving is off), **Copy** and **Share**.
 - While a transcript runs: what it's doing, a progress bar and an **×** to cancel.
-- **Start talking**: live dictation. Talk normally; each time you pause, the text appears. The button glows while it listens. **Stop** ends it, and the dictation is saved to History (when saving is on).
+- **Start talking**: live dictation. The button glows while it listens. **Stop** ends it, and the dictation is saved to History (when saving is on).
+  - While you talk, the words so far appear in grey italics at the end of the text, updated about every 1.3 seconds. When you pause, the final sentence replaces them in normal text. Copy and Share only take the final text.
+  - If you talk without stopping, or a noisy room keeps the mic open, the app still commits text: after 10 seconds it cuts at the next breath or gap between words, and by 15 seconds at the quietest moment of the last half second. It never waits for a long silence.
+  - **Mic noise filter** (Settings → Engine) sets how easily the mic opens: **Quiet room** catches soft speech, **Normal** is the usual setting, **Noisy room** ignores fans, machinery and chatter. It applies from the next Start talking.
 - **Clear** empties the text. **Read in Speak** (speaker-person icon) switches to Speak with the text ready to read.
 - Asks for microphone permission the first time. Nothing leaves the phone.
 - Parakeet only understands English. YouTube downloads pick the English audio track: an original English track first, then an English dub, then the video's default track. If no English track exists, a blank result says so, for example `track: ru (no English track offered)`.
@@ -208,6 +211,9 @@ On Snapdragon 8 Elite phones, turn on the NPU (Settings → Engine). Otherwise t
 
 **The app closes when using the NPU.**
 The next launch switches back to the CPU by itself and says so in Settings → Engine.
+
+**Dictation keeps going and nothing appears, or noise sets it off.**
+Set Settings → Engine → **Mic noise filter** to **Noisy room**, then tap Start talking again. Long talk is still cut every 10 to 15 seconds, so text keeps coming.
 
 **Dictation (Start talking) hears nothing.**
 Allow the microphone in Android settings → Apps → SpeechKit 404 → Permissions.

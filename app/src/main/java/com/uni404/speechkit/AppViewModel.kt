@@ -87,6 +87,8 @@ enum class SpeakState { IDLE, LOADING, PLAYING, PAUSED, GENERATING }
 
 /** Silence the speech detector waits for before it cuts a chunk (Engine.newVad uses 0.35 s). */
 private const val VAD_MIN_SILENCE_MS = 350f
+/** How often dictation decodes the words still being spoken, for the live draft. */
+private const val DRAFT_EVERY_MS = 1300L
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val ctx get() = getApplication<Application>()
@@ -122,6 +124,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             appendLine("Mode: ${mode.label}; source: ${t.source.value}")
             appendLine("Input: %.1f dBFS, pitch %s".format(t.db.floatValue, if (t.pitchHz.floatValue > 0f) "%.0f Hz".format(t.pitchHz.floatValue) else "none"))
             appendLine("Mic: ${t.micName ?: "not recording"}")
+            appendLine("Mic noise filter: ${listOf("quiet room", "normal", "noisy room")[micNoise]} (speech threshold ${Engine.vadThreshold(micNoise)})")
             appendLine("Parakeet: ${engine.asrBackend.label}; NPU wanted ${prefs.useNpu}, eligible ${engine.npuEligible()}${(npuError ?: engine.npuError)?.let { "; NPU error: $it" } ?: ""}")
             appendLine("Kokoro: CPU, ${prefs.threads} threads; buffered %.1f s".format(t.buffered.floatValue))
             appendLine("Last speed: ${lastRtf ?: "none yet"}")
@@ -942,6 +945,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val liveSegments = mutableStateListOf<Segment>()
     var liveError by mutableStateOf<String?>(null)
     private var liveRecJob: Job? = null
+    /** Words of the speech part still being spoken, decoded early; replaced when it's committed. */
+    var liveDraftText by mutableStateOf("")
+        private set
+    /** Settings → Engine → Mic noise filter: 0 quiet room, 1 normal, 2 noisy room. Used from the next Start talking. */
+    var micNoise by mutableStateOf(prefs.micNoise)
+        private set
+    fun setMicNoise(level: Int) { micNoise = level.coerceIn(0, 2); prefs.micNoise = micNoise }
+    /** Single flight: a draft decode never stacks on another one. */
+    private val draftRunning = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /**
      * The mic and Parakeet run separately: the mic never waits on the
@@ -962,14 +974,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.Default) {
             var tr: Transcriber? = null
             try {
-                tr = Transcriber(engine, offset, live = true) { seg -> ui { liveSegments.add(seg); if (textSource == TextSource.LIVE) syncStage() } }
+                tr = Transcriber(engine, offset, live = true, vadThreshold = Engine.vadThreshold(micNoise)) { seg ->
+                    ui { liveDraftText = ""; liveSegments.add(seg); if (textSource == TextSource.LIVE) syncStage() }
+                }
+                val trLive: Transcriber = tr
                 ui { liveStarting = false; npuError = engine.npuError }
                 var lastSpeech = false
+                var cuts = 0
+                var lastDraft = 0L
                 for (chunk in audio) {
                     tr.accept(chunk)
                     val s = tr.speechNow
                     telemetry.vadSpeech = s
-                    if (s != lastSpeech) { lastSpeech = s; ui { liveSpeech = s } }
+                    if (s != lastSpeech) { lastSpeech = s; ui { liveSpeech = s; if (!s) liveDraftText = "" } }
+                    // a cut at a quiet spot inside long speech: flash the meter like a normal commit
+                    if (tr.forcedCuts != cuts) { cuts = tr.forcedCuts; telemetry.rawCommitAt = SystemClock.elapsedRealtime() }
+                    // live draft: every ~1.3 s while speech is open, never stacked, skipped while Parakeet is busy
+                    val now = SystemClock.elapsedRealtime()
+                    if (s && now - lastDraft >= DRAFT_EVERY_MS && !engine.decoding && draftRunning.compareAndSet(false, true)) {
+                        val pcm = tr.draftAudio()
+                        if (pcm == null) draftRunning.set(false)
+                        else {
+                            lastDraft = now
+                            val gen = tr.commits
+                            viewModelScope.launch(Dispatchers.Default) {
+                                try {
+                                    val t = runCatching { engine.recognize(pcm) }.getOrNull()?.trim().orEmpty()
+                                    // drop it if text was committed meanwhile: the final words are already in
+                                    if (t.isNotEmpty() && gen == trLive.commits) ui { if (liveRunning) liveDraftText = t }
+                                } finally { draftRunning.set(false) }
+                            }
+                        }
+                    }
                 }
                 tr.finish()
                 tr = null
@@ -980,7 +1016,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (t !is CancellationException) ui { liveError = "Transcription error: ${t.message}" }
             } finally {
                 withContext(Dispatchers.Main + NonCancellable) {
-                    liveRunning = false; liveStarting = false; liveSpeech = false; liveLevel = 0f
+                    liveRunning = false; liveStarting = false; liveSpeech = false; liveLevel = 0f; liveDraftText = ""
                     // Each talking session lands in History on its own, like a finished file.
                     val said = liveSegments.drop(firstNew)
                     if (saveHistoryOn && said.isNotEmpty()) addHistory("live", "Dictation", TextFormat.paragraphs(said))

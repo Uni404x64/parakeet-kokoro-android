@@ -183,6 +183,7 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
     fun recognizeTokens(samples: FloatArray): Recognized = synchronized(asrLock) {
         val r = ensureAsrLocked()
         val s = r.createStream()
+        decoding = true
         try {
             s.acceptWaveform(samples, 16000)
             r.decode(s)
@@ -193,6 +194,7 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
             val res = r.getResult(s)
             Recognized(res.text.trim(), res.tokens, res.timestamps)
         } finally {
+            decoding = false
             s.release()
         }
     }
@@ -201,6 +203,7 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
     fun recognize(samples: FloatArray): String = synchronized(asrLock) {
         val r = ensureAsrLocked()
         val s = r.createStream()
+        decoding = true
         try {
             s.acceptWaveform(samples, 16000)
             r.decode(s)
@@ -210,15 +213,20 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
             }
             r.getResult(s).text.trim()
         } finally {
+            decoding = false
             s.release()
         }
     }
 
-    fun newVad(maxSpeechSeconds: Float): Vad = Vad(
+    /** True while Parakeet is decoding; live drafts skip a tick rather than wait. */
+    @Volatile var decoding = false
+        private set
+
+    fun newVad(maxSpeechSeconds: Float, threshold: Float = VAD_THRESHOLD_NORMAL): Vad = Vad(
         config = VadModelConfig(
             sileroVadModelConfig = SileroVadModelConfig(
                 model = Models.path(ctx, Models.VAD, "silero_vad.onnx"),
-                threshold = 0.45f,
+                threshold = threshold,
                 minSilenceDuration = 0.35f,
                 minSpeechDuration = 0.2f,
                 windowSize = 512,
@@ -239,5 +247,17 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
             if (npuFirstDecodePending) { npuFirstDecodePending = false; prefs.npuStarting = false }
         }
         synchronized(ttsLock) { tts?.release(); tts = null; ttsKey = "" }
+    }
+
+    companion object {
+        /** Silero thresholds for Settings → Mic noise filter. Normal is what the app always used. */
+        const val VAD_THRESHOLD_QUIET = 0.35f
+        const val VAD_THRESHOLD_NORMAL = 0.45f
+        const val VAD_THRESHOLD_NOISY = 0.70f
+        fun vadThreshold(level: Int): Float = when (level) {
+            0 -> VAD_THRESHOLD_QUIET
+            2 -> VAD_THRESHOLD_NOISY
+            else -> VAD_THRESHOLD_NORMAL
+        }
     }
 }

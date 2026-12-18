@@ -4,6 +4,13 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+- Live draft text while dictating: the words you're saying appear in grey italics about every 1.3 seconds, then the final sentence replaces them when you pause. Drafts never stack up and never hold up the mic.
+- Settings → Engine → Mic noise filter: Quiet room, Normal (the old behavior) or Noisy room, for how easily the mic's speech detector opens. Applies from the next Start talking, and shows in Copy diagnostics.
+
+### Fixed
+- Dictation could go a minute or more with no text when you talked non-stop or room noise kept the mic open. It now cuts long speech at a breath or word gap after 10 seconds, and at the quietest moment of the last half second by 15 seconds, so words aren't chopped in half. The status strip's meter blinks at each cut, like at a pause.
+
 ## [build-49] - 2026-12-18
 
 ### Fixed

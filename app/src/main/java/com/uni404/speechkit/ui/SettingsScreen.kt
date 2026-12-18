@@ -332,6 +332,7 @@ private fun EngineSection(vm: AppViewModel) {
         ) { threadsUi = it.roundToInt().coerceIn(1, 8) }
 
         KokoroQuality(vm, locked)
+        MicNoiseFilter(vm)
         if (vm.downloading) DownloadRows(vm)
         vm.downloadError?.let { Text("Download stopped: $it", color = MaterialTheme.colorScheme.error) }
 
@@ -413,3 +414,27 @@ private fun KokoroQuality(vm: AppViewModel, locked: Boolean) {
         }
     }
 }
+
+/** How easily dictation's speech detector opens. Takes effect at the next Start talking. */
+@Composable
+private fun MicNoiseFilter(vm: AppViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Mic noise filter")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Quiet room", "Normal", "Noisy room").forEachIndexed { i, label ->
+                FilterChip(
+                    selected = vm.micNoise == i, onClick = { vm.setMicNoise(i) },
+                    label = { Text(label, maxLines = 1) }, modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        Muted(
+            when (vm.micNoise) {
+                0 -> "Picks up soft or distant speech. Noise may keep the mic open, but long talk still gets cut at a pause."
+                2 -> "Ignores fans, machinery and background chatter. Speak up a little."
+                else -> "The usual setting."
+            } + if (vm.liveRunning) " Applies the next time you tap Start talking." else ""
+        )
+    }
+}
+
