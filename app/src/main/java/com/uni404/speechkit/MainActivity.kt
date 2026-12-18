@@ -36,6 +36,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.saveable.rememberSaveable
 import android.graphics.Color as AColor
 import com.uni404.speechkit.ui.FilesScreen
@@ -96,6 +99,7 @@ private fun Root(vm: AppViewModel) {
     val ready = vm.modelsReady
     Scaffold(
         snackbarHost = { SnackbarHost(snack) },
+        topBar = { BuildMark() },
         bottomBar = {
             if (ready) NavigationBar {
                 Tab.entries.forEach { t ->
@@ -140,6 +144,24 @@ private fun Root(vm: AppViewModel) {
         }
     }
 }
+
+/** Small muted build label at the top, so testers always know which build they're on. */
+@Composable
+private fun BuildMark() {
+    androidx.compose.foundation.layout.Box(
+        Modifier.fillMaxWidth().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) {
+        Text(
+            buildLabel(),
+            fontSize = 10.sp,
+            color = androidx.compose.material3.MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f),
+            maxLines = 1,
+        )
+    }
+}
+
+fun buildLabel(): String = "SpeechKit 404 · build ${BuildConfig.BUILD_NUMBER} · ${BuildConfig.GIT_SHA}"
 
 private val scrollMapSaver = androidx.compose.runtime.saveable.Saver<HashMap<Tab, ScrollState>, List<Int>>(
     save = { m -> Tab.entries.map { m[it]?.value ?: 0 } },

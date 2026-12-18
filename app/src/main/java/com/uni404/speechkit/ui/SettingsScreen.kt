@@ -98,6 +98,7 @@ fun SettingsScreen(vm: AppViewModel, scroll: androidx.compose.foundation.ScrollS
             Section.ENGINE -> EngineSection(vm)
         }
         Muted("Word pronunciations moved to the Speak tab: tap an underlined word, or open ⋮ > Pronunciations.")
+        Muted("You're on " + com.uni404.speechkit.buildLabel() + ". Release tags on GitHub use the same number (build-N).")
         Muted("Credits: Kokoro-82M by hexgrad (Apache-2.0). Parakeet TDT 0.6B v2 by NVIDIA (CC-BY-4.0). Silero VAD (MIT). sherpa-onnx by k2-fsa (Apache-2.0). yt-dlp and youtubedl-android. Full list in the README on GitHub.")
     }
 }
