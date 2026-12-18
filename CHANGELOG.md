@@ -4,6 +4,20 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+- A thin status strip under the top bar. Idle, it shows "SpeechKit 404 · build N". While something runs it shows what, with a short build tag, plus a live meter:
+  - Dictation: mic level, a pitch-tinted color, a red flash when the mic clips, and the speech detector's countdown before it sends a sentence. The card's edge glows with your voice.
+  - Speak: the voice's level as you hear it, and how many seconds are made ahead.
+  - Clip: how loud the source is at the playhead or trim handle, with "Silence here · clean cut" where it's quiet.
+  - A CPU, NPU or amber FALLBACK badge for where the work runs.
+- Tap the strip for diagnostics: build and code version, input dB and pitch, the mic in use, Parakeet's backend, Kokoro's buffer, the last realtime speed, and a Copy diagnostics button.
+- Settings → Appearance → Audio-reactive background (on by default): Neural net and Matrix rain brighten, speed up and take on your voice's color while sound is live. Backgrounds still pause in the background and dim during exports and transcription.
+- A Credits section in the README.
+
+### Changed
+- The Speak | Clip | Text switcher moved into the top bar, between History and Settings, and fits phones down to 360dp wide.
+- The card now reaches down to just above the navigation bar, so the main buttons sit within thumb reach.
+
 ## [build-41] - 2026-12-18
 
 ### Fixed
