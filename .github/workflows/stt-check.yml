@@ -25,7 +25,7 @@ jobs:
           # the same test speech at 44.1 kHz stereo, like a YouTube m4a decodes to
           f=$(ls a/*.wav | head -1); ffmpeg -loglevel error -i "$f" -ar 44100 -ac 2 a/stereo44k.wav
           if [ -n "$URL" ]; then
-            yt-dlp -q -f 'bestaudio[ext=m4a]/bestaudio/best' -o yt.%(ext)s "$URL" && \
+            yt-dlp -q -f 'bestaudio[ext=m4a]/bestaudio/best' -o 'yt.%(ext)s' "$URL" && \
               ffmpeg -loglevel error -i yt.* -ar 44100 -ac 2 a/youtube44k.wav || echo "YouTube download failed on the runner"
           fi
       - run: python tools/stt_check.py a/*.wav
