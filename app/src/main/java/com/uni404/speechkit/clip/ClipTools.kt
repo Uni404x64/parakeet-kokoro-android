@@ -108,6 +108,39 @@ object ClipTools {
         return out
     }
 
+    /** A source's loudness: [env] holds the peak of each [stepMs] slice (raw, 0..1), [bars] the drawing bars. */
+    class Loudness(val env: FloatArray, val stepMs: Int, val bars: FloatArray)
+
+    /**
+     * One decode pass that gives both the drawing bars and a fine envelope (50 ms slices, or
+     * coarser past an hour) for the HUD's silence meter. Null if the source has no audio.
+     */
+    fun loudness(ctx: Context, uri: Uri, durationMs: Long, bars: Int, isCancelled: () -> Boolean): Loudness? {
+        val stepMs = maxOf(50L, (durationMs + 71_999L) / 72_000L).toInt()
+        val n = ((durationMs + stepMs - 1) / stepMs).toInt().coerceAtLeast(1)
+        val env = FloatArray(n)
+        val out = FloatArray(bars)
+        val total = (durationMs * AudioDecoder.TARGET_RATE / 1000L).coerceAtLeast(1L)
+        val perStep = AudioDecoder.TARGET_RATE.toLong() * stepMs / 1000L
+        var pos = 0L
+        val ok = runCatching {
+            AudioDecoder.decode(ctx, uri, isCancelled = isCancelled) { chunk ->
+                for (v in chunk) {
+                    val a = abs(v)
+                    val e = (pos / perStep).toInt().coerceIn(0, n - 1)
+                    if (a > env[e]) env[e] = a
+                    val b = ((pos * bars) / total).toInt().coerceIn(0, bars - 1)
+                    if (a > out[b]) out[b] = a
+                    pos++
+                }
+            }
+        }.isSuccess
+        if (!ok && pos == 0L) return null
+        val peak = out.maxOrNull()?.takeIf { it > 0f } ?: 1f
+        for (i in out.indices) out[i] = out[i] / peak
+        return Loudness(env, stepMs, out)
+    }
+
     /**
      * Cuts [parts] out of [source] and joins them into [out] (MP4 container).
      * [audioOnly] drops the picture. Runs Transformer on the main thread, as it requires.

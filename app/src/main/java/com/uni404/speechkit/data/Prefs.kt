@@ -62,4 +62,9 @@ class Prefs(ctx: Context) {
     var bgIntensity: Float
         get() = sp.getFloat("bg_intensity", 0.5f)
         set(v) = sp.edit().putFloat("bg_intensity", v).apply()
+
+    /** Background pulses with the mic or Kokoro's voice. */
+    var bgReactive: Boolean
+        get() = sp.getBoolean("bg_reactive", true)
+        set(v) = sp.edit().putBoolean("bg_reactive", v).apply()
 }
