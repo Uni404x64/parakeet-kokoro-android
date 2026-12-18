@@ -1,0 +1,31 @@
+name: Dependency version probe
+# Test only: prints the latest versions on Google's Maven of the libraries the app may
+# upgrade to, and the compileSdk / Kotlin each Media3 artifact needs.
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          G=https://dl.google.com/android/maven2
+          latest() { curl -s "$G/$1/maven-metadata.xml" | grep -o '<version>[^<]*</version>' | sed 's/<[^>]*>//g' | grep -v -- '-\(alpha\|beta\|rc\|dev\)' | tail -${2:-3} | tr '\n' ' '; echo; }
+          echo "AGP: $(latest com/android/tools/build/gradle 6)"
+          echo "Compose BOM: $(latest androidx/compose/compose-bom 6)"
+          echo "activity-compose: $(latest androidx/activity/activity-compose)"
+          echo "lifecycle: $(latest androidx/lifecycle/lifecycle-runtime-ktx)"
+          echo "core-ktx: $(latest androidx/core/core-ktx)"
+          echo "media3: $(latest androidx/media3/media3-exoplayer 4)"
+          for a in media3-exoplayer media3-ui-compose media3-ui-compose-material3 media3-transformer media3-effect media3-inspector media3-inspector-frame media3-common; do
+            code=$(curl -s -o /tmp/m -w '%{http_code}' "$G/androidx/media3/$a/1.11.1/$a-1.11.1.module")
+            echo "== $a 1.11.1: HTTP $code"
+            [ "$code" = 200 ] && python3 - <<'PY'
+          import json
+          m=json.load(open('/tmp/m'))
+          seen=set()
+          for v in m.get('variants',[]):
+              for d in v.get('dependencies',[]):
+                  k=f"{d['group']}:{d['module']}:{d.get('version',{}).get('requires','')}"
+                  if k not in seen and (d['group'].startswith('org.jetbrains') or 'compose' in d['group'] or 'core' in d['module']): seen.add(k); print('   dep', k)
+          PY
+            curl -s -o /tmp/a.aar "$G/androidx/media3/$a/1.11.1/$a-1.11.1.aar" && unzip -p /tmp/a.aar META-INF/com/android/build/gradle/aar-metadata.properties 2>/dev/null | sed 's/^/   /'
+          done
