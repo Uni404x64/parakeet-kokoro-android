@@ -92,6 +92,11 @@ private const val VAD_MIN_SILENCE_MS = 350f
 private const val DRAFT_EVERY_MS = 1300L
 /** How often a running dictation is saved to History. */
 private const val CHECKPOINT_MS = 45_000L
+/**
+ * Seconds of mic audio that may wait for Parakeet. Parakeet reads up to 15 s of speech in one
+ * go, so a slow phone can briefly fall that far behind; 30 s is about 2 MB.
+ */
+private const val LIVE_QUEUE_SEC = 30
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val ctx get() = getApplication<Application>()
@@ -127,6 +132,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             appendLine("Mode: ${mode.label}; source: ${t.source.value}")
             appendLine("Input: %.1f dBFS, pitch %s".format(t.db.floatValue, if (t.pitchHz.floatValue > 0f) "%.0f Hz".format(t.pitchHz.floatValue) else "none"))
             appendLine("Mic: ${t.micName ?: "not recording"}")
+            if (liveDroppedSec > 0f) appendLine("Live audio dropped (phone fell behind): %.1f s".format(liveDroppedSec))
             appendLine("Mic noise filter: ${listOf("quiet room", "normal", "noisy room")[micNoise]} (speech threshold ${Engine.vadThreshold(micNoise)})")
             appendLine("Parakeet: ${engine.asrBackend.label}; NPU wanted ${prefs.useNpu}, eligible ${engine.npuEligible()}${(npuError ?: engine.npuError)?.let { "; NPU error: $it" } ?: ""}")
             appendLine("Kokoro: CPU, ${prefs.threads} threads; buffered %.1f s".format(t.buffered.floatValue))
@@ -980,6 +986,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var liveError by mutableStateOf<String?>(null)
     private var liveRecJob: Job? = null
     private var micCallback: android.media.AudioManager.AudioRecordingCallback? = null
+    /** Audio the live queue had to drop because Parakeet fell behind (see startLive). */
+    private val liveDroppedSamples = java.util.concurrent.atomic.AtomicLong(0)
+    var liveDroppedSec by mutableStateOf(0f)
+        private set
     /** A phone call or another app has taken the mic; audio resumes when it's handed back. */
     var liveSilenced by mutableStateOf(false)
         private set
@@ -1034,7 +1044,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         liveHistoryId = null
         liveSavedCount = 0
         liveSilenced = false
-        val audio = Channel<FloatArray>(Channel.UNLIMITED)
+        // Bounded: if Parakeet ever falls far behind (a slow phone, hours in), the oldest
+        // audio goes instead of memory growing until the app dies. Dropped audio is counted
+        // and shown, never lost silently. 32 ms per chunk, so this holds LIVE_QUEUE_SEC.
+        liveDroppedSamples.set(0)
+        liveDroppedSec = 0f
+        val audio = Channel<FloatArray>(
+            capacity = (LIVE_QUEUE_SEC * 16000 / 512),
+            onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST,
+            onUndeliveredElement = { chunk -> if (liveRunning) liveDroppedSamples.addAndGet(chunk.size.toLong()) },
+        )
         // Checkpoint every 45 s while dictating, only when something new was committed.
         val checkpoints = viewModelScope.launch {
             while (true) { kotlinx.coroutines.delay(CHECKPOINT_MS); checkpointLive() }
@@ -1158,7 +1177,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     if (now - lastUi > 80) {
                         lastUi = now
                         val peak = meter.peak
-                        ui { liveLevel = peak }
+                        val dropped = liveDroppedSamples.get() / 16000f
+                        ui { liveLevel = peak; if (dropped != liveDroppedSec) liveDroppedSec = dropped }
                     }
                 }
             } catch (t: Throwable) {

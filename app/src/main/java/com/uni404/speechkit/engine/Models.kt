@@ -26,6 +26,11 @@ data class ModelPack(
     val approxMb: Int,
     /** Raw file download (not a tarball). */
     val rawFileName: String? = null,
+    /**
+     * SHA-256 of the file at [url], computed from the real upstream file by the Checksums
+     * workflow (.github/workflows/hashes.yml). A download that doesn't match is thrown away.
+     */
+    val sha256: String,
 )
 
 object Models {
@@ -44,6 +49,7 @@ object Models {
         // espeak-ng-data and dict are not used by sherpa-onnx 2.x Kokoro; skip ~40 MB
         keep = { !it.contains("/espeak-ng-data/") && !it.contains("/dict/") },
         approxMb = 130,
+        sha256 = "72c347230107ef8a31098ec4d468a605244beef5f1ed00db97efa13518800653",
     )
 
     /**
@@ -60,6 +66,7 @@ object Models {
         required = listOf("model.onnx", "voices.bin", "tokens.txt", "lexicon-us-en.txt"),
         keep = { !it.contains("/espeak-ng-data/") && !it.contains("/dict/") },
         approxMb = 350,
+        sha256 = "60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4",
     )
 
     /** The Kokoro pack to use: high quality when chosen and installed, otherwise whichever is there. */
@@ -80,6 +87,7 @@ object Models {
         required = listOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"),
         keep = { !it.contains("/test_wavs/") },
         approxMb = 460,
+        sha256 = "6fc4426b54aa549a0019b8a75b8dea59164e71790a37ac56a045ad57f915f714",
     )
 
     val VAD = ModelPack(
@@ -89,6 +97,7 @@ object Models {
         dir = "silero-vad",
         required = listOf("silero_vad.onnx"),
         approxMb = 2,
+        sha256 = "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6",
         rawFileName = "silero_vad.onnx",
     )
 
@@ -102,6 +111,7 @@ object Models {
         required = listOf("encoder.bin", "decoder.bin", "joiner.bin", "tokens.txt"),
         keep = { !it.contains("/test_wavs/") },
         approxMb = 420,
+        sha256 = "0e6e0f834bec0b86e6231937a714e5bc7f7d927b2ccd77f4270255714761782c",
     )
 
     val CORE = listOf(KOKORO, PARAKEET, VAD)
@@ -113,10 +123,19 @@ object Models {
     fun isInstalled(ctx: Context, p: ModelPack) =
         p.required.all { File(dir(ctx, p), it).let { f -> f.exists() && f.length() > 0 } }
 
-    /** Clears leftovers from an install that died halfway (app killed, phone rebooted). */
+    val ALL = listOf(KOKORO, KOKORO_HQ, PARAKEET, VAD, PARAKEET_NPU_SM8750)
+
+    /** Where a pack's download collects; the name carries the checksum, so a changed pack never resumes an old file. */
+    fun partFile(ctx: Context, p: ModelPack) = File(ctx.cacheDir, partName(p))
+    fun partName(p: ModelPack) = "${p.id}-${p.sha256.take(12)}.part"
+
+    /**
+     * Clears leftovers from an install that died halfway (app killed, phone rebooted):
+     * unpack folders go, but a download that can still be resumed is kept.
+     */
     fun cleanLeftovers(ctx: Context) {
-        root(ctx).listFiles()?.filter { it.name.startsWith(".staging-") }?.forEach { it.deleteRecursively() }
-        ctx.cacheDir.listFiles()?.filter { it.name.endsWith(".part") }?.forEach { it.delete() }
+        val resumable = ALL.filterNot { isInstalled(ctx, it) }.map { partName(it) }.toSet()
+        Download.cleanLeftovers(root(ctx), ctx.cacheDir, resumable)
     }
 
     /** Core packs still to download. Either Kokoro pack counts as having voices. */
@@ -145,10 +164,13 @@ object Models {
      */
     fun install(ctx: Context, p: ModelPack, progress: (InstallStage, Float) -> Unit) {
         val root = root(ctx)
-        val tmp = File(ctx.cacheDir, "${p.id}.part")
+        val tmp = partFile(ctx, p)
         val staging = File(root, ".staging-${p.id}")
         try {
-            download(p.url, tmp) { done, total -> progress(InstallStage.DOWNLOADING, if (total > 0) done.toFloat() / total else -1f) }
+            // Resumes a .part from an earlier try; throws ChecksumMismatch (and deletes it) if damaged.
+            Download.fetch(p.url, tmp, p.sha256, Download.Opener { u, from -> openHttp(u, from) }) { done, total ->
+                progress(InstallStage.DOWNLOADING, if (total > 0) done.toFloat() / total else -1f)
+            }
             progress(InstallStage.UNPACKING, 0f)
             staging.deleteRecursively()
             staging.mkdirs()
@@ -167,8 +189,9 @@ object Models {
             val target = dir(ctx, p)
             target.deleteRecursively()
             check(stagedDir.renameTo(target)) { "${p.title}: couldn't move the model into place" }
-        } finally {
+            // Installed: the download isn't needed any more. On a failure it stays for the next try.
             tmp.delete()
+        } finally {
             staging.deleteRecursively()
         }
     }
@@ -183,15 +206,16 @@ object Models {
         dir(ctx, p).deleteRecursively()
     }
 
-    private fun download(url: String, out: File, progress: (Long, Long) -> Unit) {
+    /** HTTP for [Download]: follows redirects by hand, sending the Range header on every hop. */
+    private fun openHttp(url: String, from: Long): Download.Response {
         var u = URL(url)
-        var conn: HttpURLConnection
         var redirects = 0
         while (true) {
-            conn = u.openConnection() as HttpURLConnection
+            val conn = u.openConnection() as HttpURLConnection
             conn.instanceFollowRedirects = false
             conn.connectTimeout = 20_000
             conn.readTimeout = 60_000
+            if (from > 0) conn.setRequestProperty("Range", "bytes=$from-")
             val code = conn.responseCode
             if (code in 300..399 && redirects < 8) {
                 u = URL(u, conn.getHeaderField("Location"))
@@ -199,28 +223,11 @@ object Models {
                 redirects++
                 continue
             }
-            if (code != 200) throw IllegalStateException("HTTP $code for $url")
-            break
+            val start = conn.getHeaderField("Content-Range")
+                ?.let { Regex("""bytes (\d+)-""").find(it)?.groupValues?.get(1)?.toLongOrNull() }
+            val body = if (code == 200 || code == 206) conn.inputStream else null
+            return Download.Response(code, conn.contentLengthLong, body, start) { conn.disconnect() }
         }
-        val total = conn.contentLengthLong
-        var done = 0L
-        var last = 0L
-        conn.inputStream.use { input ->
-            FileOutputStream(out).use { o ->
-                val buf = ByteArray(1 shl 16)
-                while (true) {
-                    val n = input.read(buf)
-                    if (n < 0) break
-                    o.write(buf, 0, n)
-                    done += n
-                    if (done - last > 512 * 1024) {
-                        last = done
-                        progress(done, total)
-                    }
-                }
-            }
-        }
-        progress(done, total)
     }
 
     /** Counts compressed bytes read, so unpacking can show real progress. */

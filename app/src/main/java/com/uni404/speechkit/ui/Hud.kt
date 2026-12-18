@@ -221,6 +221,7 @@ private fun TelemetryPopover(vm: AppViewModel, onDismiss: () -> Unit) {
                 val hz = tel.pitchHz.floatValue
                 Row2("Input", if (live) "%.0f dBFS".format(db) + (if (hz > 0f) " · %.0f Hz".format(hz) else "") else "nothing playing or recording")
                 Row2("Mic", tel.micName ?: "not recording")
+                if (vm.liveDroppedSec > 0f) Row2("Dropped", "%.1f s of mic audio (phone fell behind)".format(vm.liveDroppedSec))
                 val badge = vm.backendBadge
                 Row2("Parakeet", vm.engine.asrBackend.label + if (badge?.second == true) " (fell back from NPU)" else "")
                 Row2("Kokoro", "CPU" + if (tel.source.value == Telemetry.Source.KOKORO) " · %.1f s ready".format(tel.buffered.floatValue) else "")
