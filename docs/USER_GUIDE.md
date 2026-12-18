@@ -1,6 +1,6 @@
 # SpeechKit 404 user guide
 
-This is the full walkthrough of the app: every tab, button, menu and setting, where to find it, and what to do when something goes wrong. It's written so that a person, or an AI assistant helping someone, can answer "where is X?" or "why does Y happen?" from this page alone. It matches build 8 and later.
+This is the full walkthrough of the app: every tab, button, menu and setting, where to find it, and what to do when something goes wrong. It's written so that a person, or an AI assistant helping someone, can answer "where is X?" or "why does Y happen?" from this page alone. It matches the current release.
 
 SpeechKit 404 is a free Android app that does two things fully on the phone, with no account and no internet once set up:
 
@@ -19,7 +19,11 @@ SpeechKit 404 is a free Android app that does two things fully on the phone, wit
 
 The first time you open the app it shows **One-time download**.
 
-- It lists the models it needs: Parakeet (transcription, about 460 MB), Kokoro voices, standard (about 130 MB) and the speech detector (2 MB). About 600 MB in total. Wi-Fi recommended.
+- **Voice quality** comes first. Pick one; the app preselects it from your phone's memory:
+  - **High quality** (about 350 MB): clean, natural sound. Preselected on phones with about 8 GB of memory or more.
+  - **Lighter** (about 130 MB): smaller and easier on older or low-memory phones, but can sound slightly hissy.
+  - You can switch later in Settings → Engine → Voice quality.
+- It then lists what it will download: Parakeet (transcription, about 460 MB), the Kokoro voice model you picked, and the speech detector (2 MB). About 600 to 800 MB in total. Wi-Fi recommended.
 - On a phone with a **Snapdragon 8 Elite** (Galaxy S25 Ultra and similar), setup shows two buttons:
   - **Download with the NPU pack**: adds about 420 MB and turns on the NPU (faster transcription).
   - **Skip the NPU pack**: just the normal models. You can add the NPU pack later in Settings → Engine.
@@ -78,6 +82,7 @@ Kokoro skips or misreads words that aren't in its dictionary, like names, slang 
 
 - The dock has the **YouTube link** box with a **Paste** icon, and **Get transcript**.
 - It downloads only the audio with yt-dlp, then transcribes it on the phone. The download needs internet; the transcription doesn't.
+- The very first time, it says "Setting up the YouTube downloader (first time only)" for a few seconds while it unpacks yt-dlp. That only happens once.
 - Shortcut: in the YouTube app, tap **Share → SpeechKit 404**.
 - When done: **Copy**, **Share**, **Read aloud**, same as Files.
 - If links stop working, YouTube changed something: Settings → Engine → **YouTube downloader → Update**. The YouTube tab also shows the yt-dlp version.
@@ -111,9 +116,9 @@ The two section buttons, **Appearance** and **Engine**, are at the bottom of the
 ### Engine
 
 - **Voice quality** (Kokoro model):
-  - **Standard** (default, about 130 MB): small, works on any phone, but can sound a little hissy, like static.
-  - **High quality** (about 350 MB): clean sound, needs about 350 MB more space and memory.
-  - Picking High quality downloads it, then switches. Once both are downloaded, a **Delete** button removes the one you don't use.
+  - **High quality** (about 350 MB): clean, natural sound. Best on phones with 8 GB of memory or more.
+  - **Lighter** (about 130 MB): smaller, easier on older or low-memory phones, but can sound slightly hissy, like static.
+  - Picking the one you don't have downloads it, then switches. Once both are downloaded, a **Delete** button removes the one you don't use.
 - **CPU threads**: 1 to 8. 4 is a good default. More isn't always faster.
 - **NPU** (Snapdragon 8 Elite only): **NPU model pack** with **Download** / **Remove**, and **Use the NPU for transcription**. Shows the phone's chip. If the NPU fails, it says "NPU didn't start this session" and uses the CPU.
 - **YouTube downloader**: the yt-dlp version and an **Update** button.
@@ -141,8 +146,11 @@ The two section buttons, **Appearance** and **Engine**, are at the bottom of the
 
 ## Troubleshooting
 
+**Will it run on my phone?**
+It needs Android 8.0 or newer on a 64-bit ARM (arm64) device, which is nearly every Android phone since about 2017. It won't install on x86 Chromebooks, emulators or old 32-bit-only phones. 4 GB of memory is enough for the Lighter voices; 8 GB or more is best for High quality. Install the `.apk` from the [Releases page](https://github.com/Uni404x64/parakeet-kokoro-android/releases/latest); no GitHub account is needed.
+
 **Voices sound staticky, hissy, crackly, fuzzy, or "like a broken speaker".**
-This comes from the default Standard voice model (int8, compressed), not from the phone, the speaker or the player. Saved files sound the same. Fix: Settings → Engine → Voice quality → **High quality**. If it still sounds bad: lower the volume, try another voice, keep speed near 1.0x.
+This comes from the Lighter voice model (int8, compressed), not from the phone, the speaker or the player. Saved files sound the same. Fix: Settings → Engine → Voice quality → **High quality**. If it still sounds bad: lower the volume, try another voice, keep speed near 1.0x.
 
 **Setup looks stuck between downloads.**
 It's unpacking. Watch the "Unpacking" percentage or the moving bar. Give it a minute or two per model.
@@ -152,6 +160,9 @@ Check Wi-Fi and free space (about 1 GB to be safe, more for High quality and NPU
 
 **Some words are skipped or said wrong.**
 Tap the underlined word on the Speak tab and give it a "sounds like". See "Fixing how words sound".
+
+**The first MP3 or M4A save takes a few extra seconds.**
+The app unpacks its audio converter (ffmpeg) the first time it's needed. Later saves are quick. WAV never needs it.
 
 **Save file does nothing / I can't find my file.**
 After you pick a format, Android's save screen opens. Choose a folder and tap Save there. The file is where you chose (often Downloads). If you backed out of that screen, nothing was saved.
@@ -169,7 +180,7 @@ The next launch switches back to the CPU by itself and says so in Settings → E
 Allow the microphone in Android settings → Apps → SpeechKit 404 → Permissions.
 
 **Update won't install over the old app.**
-Builds 1 to 6 used different signing keys. Uninstall once, then install the new one. From build 7 on, updates install over the top and keep your history and themes.
+Uninstall the old version once, then install the new one. (The first test builds, 1 to 6, used temporary signing keys.) Normally updates install over the top and keep your history and themes.
 
 **The text box is hidden by the keyboard.**
 The bottom dock rises with the keyboard. If it doesn't on your phone, scroll or close the keyboard; please report it on GitHub.

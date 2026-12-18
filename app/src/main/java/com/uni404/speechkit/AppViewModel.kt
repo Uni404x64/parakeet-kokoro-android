@@ -119,9 +119,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var downloadError by mutableStateOf<String?>(null)
     var npuPackInstalled by mutableStateOf(Models.isInstalled(app, Models.PARAKEET_NPU_SM8750))
 
-    fun downloadCore(withNpu: Boolean = false) = downloadPacks(
-        Models.missingCore(ctx) + if (withNpu && npuOffered) listOf(Models.PARAKEET_NPU_SM8750) else emptyList()
-    ) { ok -> if (ok && withNpu) { prefs.useNpu = true; useNpu = true } }
+    /** First-run download. [hq] picks the High quality voice model instead of Standard. */
+    fun downloadCore(withNpu: Boolean = false, hq: Boolean = false) = downloadPacks(
+        Models.missingCore(ctx).map { if (hq && it == Models.KOKORO) Models.KOKORO_HQ else it } +
+            if (withNpu && npuOffered) listOf(Models.PARAKEET_NPU_SM8750) else emptyList()
+    ) { ok ->
+        if (ok && withNpu) { prefs.useNpu = true; useNpu = true }
+        if (ok && hq) { prefs.kokoroHq = true; kokoroHq = true }
+    }
+
+    /** Phone memory in GB, used to suggest a voice model at setup. */
+    val phoneRamGb: Float by lazy {
+        val mi = android.app.ActivityManager.MemoryInfo()
+        (getApplication<Application>().getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(mi)
+        mi.totalMem / 1_073_741_824f
+    }
 
     /** This phone and build can use the NPU pack and it isn't installed yet. */
     val npuOffered: Boolean
@@ -602,7 +614,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (url.isEmpty() || yt.running) return
         yt.reset()
         yt.running = true
-        yt.phase = "Fetching video info…"
+        yt.phase = if (YouTube.isReady) "Fetching video info…" else "Setting up the YouTube downloader (first time only, a few seconds)…"
         ytCancelled = false
         ytJob = viewModelScope.launch(Dispatchers.Default) {
             var file: File? = null

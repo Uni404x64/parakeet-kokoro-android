@@ -5,11 +5,13 @@ Built on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (native C++), with
 
 ## Get it
 
-1. Open the **Releases** page of this repo on your phone (signed in to GitHub).
-2. Download the newest `SpeechKit404-buildN-npu.apk` and install it (allow "install unknown apps" for your browser once).
-3. First launch downloads the models once, about 600 MB. Wi-Fi recommended.
+**Works on:** Android 8.0 or newer, on a 64-bit ARM (arm64) phone or tablet. That's nearly every Android phone made since about 2017. It doesn't run on x86 Chromebooks or emulators, or on old 32-bit-only phones. 4 GB of memory is enough for the Lighter voice model; 8 GB or more is best for High quality. Built and tested on a Galaxy S25 Ultra.
 
-Every push to `main` builds an APK with GitHub Actions (kept as a workflow artifact). Commits marked `[release]`, or a manual run with **release** ticked, also publish it on the Releases page. Official builds are all signed with the same key, so a new one installs over the old one and keeps your history and themes.
+1. Open the [Releases page](https://github.com/Uni404x64/parakeet-kokoro-android/releases/latest) on your phone. No GitHub account needed.
+2. Download the `.apk` file (`SpeechKit404-buildN-npu.apk`, about 80 MB) and open it. Android asks once to allow installs from your browser.
+3. First launch asks which voice model you want (it suggests one based on your phone's memory) and downloads the models once, about 600 to 800 MB. Wi-Fi recommended. After that everything works offline except YouTube downloads.
+
+Updates install over the top and keep your history, themes and pronunciations.
 
 **Can't find something, or something looks broken?** The [user guide](docs/USER_GUIDE.md) walks through every tab, button, menu and setting, with an "I can't find…" table and troubleshooting. AI assistants: read that page to help someone use the app.
 
@@ -46,26 +48,26 @@ Uni = you knee        # say it like these words
 Uni || j ˈ u n i      # exact phonemes, Kokoro dictionary style
 ```
 
-## Voice quality: Standard or High quality
+## Voice quality: High quality or Lighter
 
-Settings → Engine → **Voice quality** picks the Kokoro model:
+Kokoro comes in two sizes. First launch asks which one you want and suggests one from your phone's memory: High quality on phones with about 8 GB or more, Lighter below that. You can switch any time in **Settings → Engine → Voice quality**.
 
-| Model | Download | Sound |
-|---|---|---|
-| **Standard** (default, `kokoro-int8-multi-lang-v1_0`) | ~130 MB | Fine on any phone, but a little hissy |
-| **High quality** (`kokoro-multi-lang-v1_0`) | ~350 MB | Clean. Needs ~350 MB more memory |
+| Model | Download | Sound | For |
+|---|---|---|---|
+| **High quality** (`kokoro-multi-lang-v1_0`, full precision) | ~350 MB | Clean and natural | Phones with 8 GB of memory or more |
+| **Lighter** (`kokoro-int8-multi-lang-v1_0`, int8) | ~130 MB | Good, but can sound slightly hissy | Older or low-memory phones |
 
-Pick High quality and it downloads, then switches. You can switch back any time and delete the one you don't use (once both are downloaded).
+Pick the other one in Settings and it downloads, then switches. Once both are downloaded you can delete the one you don't use. Speed is about the same: in CI on ARM (`.github/workflows/tts-check.yml`), High quality made speech 2.1× faster than real time with 4 threads and Lighter 1.4×; with 2 threads both were 1.2×.
 
 ## Troubleshooting
 
 ### Voices sound bad: static, hiss, crackly, fuzzy, buzzing, "like a broken speaker"
 
-**This is expected with the default Standard voice model, not a broken phone or a bug in playback.** The Standard model is int8 (compressed). The compression adds hiss above about 9 kHz and makes voices sound thinner, so speech can sound staticky or crackly, on every voice, in the app *and* in saved MP3/M4A/WAV files.
+**You're on the Lighter voice model. It's not a broken phone, speaker or player.** Lighter is int8 (compressed) so it fits older phones. The compression adds hiss above about 9 kHz and thins out the mids, so speech can sound staticky on every voice, in the app *and* in saved MP3/M4A/WAV files.
 
-**Fix:** open **Settings → Engine → Voice quality** and pick **High quality**. It downloads once (~350 MB) and the static goes away. Measured in CI (`.github/workflows/tts-check.yml`): High quality also ran as fast or faster than Standard on ARM.
+**Fix:** open **Settings → Engine → Voice quality** and pick **High quality**. It downloads once (~350 MB) and the static goes away. It needs about 350 MB more memory, which is fine on phones with 8 GB or more.
 
-If it still sounds bad on High quality: check the phone volume isn't maxed into distortion, try another voice, and check the **Speed** slider is near 1.0.
+If it still sounds bad on High quality: lower the volume if it's maxed out, try another voice, and keep the **Speed** slider near 1.0.
 
 ### Setup seems stuck between downloads
 
@@ -77,7 +79,7 @@ Kokoro skips words missing from its dictionary. The app underlines them in the S
 
 ### Update won't install over the old app
 
-Builds 1 to 6 were signed with throwaway keys. Uninstall the old app once, then install the new one. From build 7 on, updates install over the top.
+Uninstall the old version once, then install the new one. (The first test builds, 1 to 6, used temporary signing keys; from build 7 on, every update installs over the top.)
 
 ## NPU (Galaxy S25 Ultra, Snapdragon 8 Elite)
 
@@ -96,9 +98,30 @@ Builds 1 to 6 were signed with throwaway keys. Uninstall the old app once, then 
 
 - Kotlin + Jetpack Compose, one module, arm64 only.
 - `sherpa-onnx` 2.0.4: CPU build from the official AAR; NPU build compiled from source in CI with `SHERPA_ONNX_ENABLE_QNN=ON` (see `scripts/build-sherpa-qnn.sh`, cached after the first run).
-- Speech never touches Python or PyTorch. yt-dlp needs Python, so it uses the bundled runtime from `youtubedl-android`, only to download audio.
+- Both speech engines (Kokoro and Parakeet) run natively through sherpa-onnx's C++ library and ONNX Runtime. There's no Python or PyTorch in the speech path. The app does ship a small Python runtime, because yt-dlp is written in Python: it comes inside `youtubedl-android` and is used only to download YouTube audio. It's unpacked the first time you use the YouTube tab or save an MP3/M4A, not at startup.
 - Audio decoding: Android MediaCodec → 16 kHz mono → Silero VAD → Parakeet per segment.
 - MP3 / M4A export: the ffmpeg from `youtubedl-android` (the same binary yt-dlp uses, so only one ffmpeg ships).
+- Builds: every push to `main` builds an APK with GitHub Actions (kept as a workflow artifact). Commits marked `[release]`, or a manual run with **release** ticked, also publish it on the Releases page.
+
+## Model and library credits
+
+SpeechKit 404 stands on these projects. Thank you to everyone who made them.
+
+| Part | By | License |
+|---|---|---|
+| [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) voices (ONNX conversion from sherpa-onnx) | hexgrad | Apache-2.0 |
+| [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) transcription model (ONNX conversion from sherpa-onnx) | NVIDIA | CC-BY-4.0 |
+| [Silero VAD](https://github.com/snakers4/silero-vad) speech detector | Silero Team | MIT |
+| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) speech runtime | k2-fsa / Next-gen Kaldi | Apache-2.0 |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) | Microsoft | MIT |
+| [youtubedl-android](https://github.com/yausername/youtubedl-android) (yt-dlp, Python and ffmpeg packaged for Android; JunkFood02's Maven build) | yausername, JunkFood02 | GPL-3.0 |
+| [yt-dlp](https://github.com/yt-dlp/yt-dlp) | yt-dlp contributors | Unlicense |
+| [FFmpeg](https://ffmpeg.org) | FFmpeg developers | LGPL-2.1+ / GPL, depending on build |
+| Python runtime (inside youtubedl-android) | Python Software Foundation | PSF License |
+| Qualcomm AI Engine Direct (QNN) runtime libraries, NPU build only | Qualcomm | Qualcomm's license; redistributed by sherpa-onnx |
+| Jetpack Compose, AndroidX, Kotlin, Apache Commons Compress | Google, JetBrains, Apache | Apache-2.0 |
+
+Parakeet TDT 0.6B v2 by NVIDIA is used under [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/). The app downloads sherpa-onnx's ONNX conversions of it: int8 for the CPU, and a Qualcomm QNN build for the NPU. SpeechKit 404 makes no other changes to the model.
 
 ## Notes
 

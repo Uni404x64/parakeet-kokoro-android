@@ -37,7 +37,7 @@ object Models {
      */
     val KOKORO = ModelPack(
         id = "kokoro",
-        title = "Kokoro voices, standard",
+        title = "Kokoro voices, lighter",
         url = "$GH/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2",
         dir = "kokoro-int8-multi-lang-v1_0",
         required = listOf("model.int8.onnx", "voices.bin", "tokens.txt", "lexicon-us-en.txt"),

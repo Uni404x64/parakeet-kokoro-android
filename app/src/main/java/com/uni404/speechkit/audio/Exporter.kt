@@ -22,6 +22,8 @@ object Exporter {
     @Synchronized
     fun init(ctx: Context) {
         if (ready) return
+        // ffmpeg loads libraries from yt-dlp's unpacked runtime, so unpack that first.
+        com.uni404.speechkit.engine.YouTube.init(ctx)
         FFmpeg.getInstance().init(ctx.applicationContext)
         ready = true
     }

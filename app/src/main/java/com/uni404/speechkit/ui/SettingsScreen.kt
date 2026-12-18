@@ -98,6 +98,7 @@ fun SettingsScreen(vm: AppViewModel, scroll: androidx.compose.foundation.ScrollS
             Section.ENGINE -> EngineSection(vm)
         }
         Muted("Word pronunciations moved to the Speak tab: tap an underlined word, or open ⋮ > Pronunciations.")
+        Muted("Credits: Kokoro-82M by hexgrad (Apache-2.0). Parakeet TDT 0.6B v2 by NVIDIA (CC-BY-4.0). Silero VAD (MIT). sherpa-onnx by k2-fsa (Apache-2.0). yt-dlp and youtubedl-android. Full list in the README on GitHub.")
     }
 }
 
@@ -332,16 +333,16 @@ private fun EngineSection(vm: AppViewModel) {
 }
 
 /**
- * Standard (small, default) or high-quality Kokoro voices. The standard
+ * Lighter (int8, small) or high-quality (full precision) Kokoro voices. The lighter
  * model can sound a bit hissy or like static; high quality fixes that.
  */
 @Composable
 private fun KokoroQuality(vm: AppViewModel, locked: Boolean) {
     Text("Voice quality")
-    Muted("Standard is small and runs on any phone, but can sound a little hissy, like static. High quality sounds clean and needs about 350 MB more space and memory.")
+    Muted("High quality sounds clean and natural, and suits phones with 8 GB of memory or more. Lighter is smaller and easier on older or low-memory phones, but can sound slightly hissy.")
     val options = listOf(
-        Triple(false, "Standard", "${Models.KOKORO.approxMb} MB, " + if (vm.kokoroStdInstalled) "downloaded" else "not downloaded"),
         Triple(true, "High quality", "${Models.KOKORO_HQ.approxMb} MB, " + if (vm.kokoroHqInstalled) "downloaded" else "downloads when you pick it"),
+        Triple(false, "Lighter", "${Models.KOKORO.approxMb} MB, " + if (vm.kokoroStdInstalled) "downloaded" else "downloads when you pick it"),
     )
     options.forEach { (hq, name, info) ->
         val installed = if (hq) vm.kokoroHqInstalled else vm.kokoroStdInstalled
