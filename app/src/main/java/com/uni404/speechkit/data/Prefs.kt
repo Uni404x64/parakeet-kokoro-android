@@ -53,4 +53,13 @@ class Prefs(ctx: Context) {
     var kokoroHq: Boolean
         get() = sp.getBoolean("kokoro_hq", false)
         set(v) = sp.edit().putBoolean("kokoro_hq", v).apply()
+
+    /** Background canvas: 0 off, 1 neural net, 2 matrix rain. */
+    var bgEffect: Int
+        get() = sp.getInt("bg_effect", 1)
+        set(v) = sp.edit().putInt("bg_effect", v).apply()
+
+    var bgIntensity: Float
+        get() = sp.getFloat("bg_intensity", 0.5f)
+        set(v) = sp.edit().putFloat("bg_intensity", v).apply()
 }

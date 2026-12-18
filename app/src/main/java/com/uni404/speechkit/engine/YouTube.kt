@@ -158,6 +158,48 @@ object YouTube {
         return Result(file, title, track)
     }
 
+    /** What Clip asks yt-dlp for. Video picks prefer H.264 MP4 so the phone can trim and export it. */
+    enum class Quality(val label: String, val format: String) {
+        P1080("1080p", video("[height<=1080]")),
+        P720("720p", video("[height<=720]")),
+        BEST("Best", video("")),
+        AUDIO("Audio only", AUDIO_FORMAT),
+    }
+
+    /** H.264 MP4 video plus the English audio track when there is one (YouTube dubs included). */
+    private fun video(h: String) =
+        "bv*$h[ext=mp4][vcodec^=avc1]+ba[language^=en][ext=m4a]/bv*$h[ext=mp4][vcodec^=avc1]+ba[ext=m4a]/" +
+            "b[ext=mp4]$h/bv*$h+ba[language^=en]/bv*$h+ba/b$h/best"
+
+    /**
+     * Downloads a video (or just its audio) into [dir] for the Clip editor. ffmpeg, bundled
+     * with youtubedl-android, merges separate video and audio streams into one MP4.
+     */
+    fun downloadMedia(ctx: Context, url: String, q: Quality, dir: File, progress: (Float, String) -> Unit): Result {
+        init(ctx)
+        com.uni404.speechkit.audio.Exporter.init(ctx)
+        dir.mkdirs()
+        val req = YoutubeDLRequest(url.trim())
+            .addOption("-f", q.format)
+            .addOption("--no-playlist")
+            .addOption("--no-mtime")
+            .addOption("--no-part")
+            .addOption("--no-simulate")
+            .addOption("-o", File(dir, "%(id)s_${q.name.lowercase()}.%(ext)s").absolutePath)
+            .addOption("--print", "before_dl:TITLE=%(title)s")
+            .addOption("--print", "after_move:FILE=%(filepath)s")
+        if (q != Quality.AUDIO) req.addOption("--merge-output-format", "mp4")
+        val resp = YoutubeDL.getInstance().execute(req, PROC, false) { p, _, line ->
+            progress((p / 100f).coerceIn(0f, 1f), line)
+        }
+        val lines = resp.out.lines()
+        val title = lines.firstOrNull { it.startsWith("TITLE=") }?.removePrefix("TITLE=") ?: url
+        val path = lines.lastOrNull { it.startsWith("FILE=") }?.removePrefix("FILE=")
+        val file = path?.let { File(it) }?.takeIf { it.exists() }
+            ?: dir.listFiles()?.filter { it.isFile }?.maxByOrNull { it.lastModified() }
+            ?: throw IllegalStateException("yt-dlp finished but no file showed up.\n${resp.err.takeLast(600)}")
+        return Result(file, title)
+    }
     /** Lists the audio languages a video offers, without downloading anything. */
     private fun probeLanguages(url: String, clients: String): List<String> {
         val req = YoutubeDLRequest(url.trim())

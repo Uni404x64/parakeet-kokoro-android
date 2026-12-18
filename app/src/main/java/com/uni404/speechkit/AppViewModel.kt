@@ -34,6 +34,11 @@ import com.uni404.speechkit.engine.ModelPack
 import com.uni404.speechkit.engine.Models
 import com.uni404.speechkit.engine.Segment
 import com.uni404.speechkit.engine.TextFormat
+import com.uni404.speechkit.clip.ClipOut
+import com.uni404.speechkit.clip.ClipPart
+import com.uni404.speechkit.clip.ClipTools
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
 import com.uni404.speechkit.engine.Transcriber
 import com.uni404.speechkit.engine.Voice
 import com.uni404.speechkit.engine.Voices
@@ -52,7 +57,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class Tab(val label: String) { SPEAK("Speak"), FILES("Files"), YOUTUBE("YouTube"), LIVE("Live"), HISTORY("History"), SETTINGS("Settings") }
+/** The three workspaces on the bottom switcher. History and Settings are corner sheets. */
+enum class Mode(val label: String) { SPEAK("Speak"), CLIP("Clip"), TEXT("Text") }
+
+/** Where the text in the shared stage buffer came from, so new transcript parts land there. */
+enum class TextSource { NONE, FILE, YOUTUBE, LIVE }
 
 /** One transcription run (file or YouTube). Only written on the main thread. */
 class TranscriptState {
@@ -87,15 +96,125 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun ui(block: () -> Unit) { viewModelScope.launch(Dispatchers.Main) { block() } }
 
     // ------------------------------------------------------------ general
-    var tab by mutableStateOf(Tab.SPEAK)
+    var mode by mutableStateOf(Mode.SPEAK)
+    var showHistory by mutableStateOf(false)
+    /** History's "Save new" switch. Off means nothing lands there by itself. */
+    var saveHistoryOn by mutableStateOf(prefs.saveHistory)
+        private set
+    fun setSaveHistory(on: Boolean) { saveHistoryOn = on; prefs.saveHistory = on }
+    var showSettings by mutableStateOf(false)
     var theme by mutableStateOf(themeStore.load())
         private set
     var savedThemes by mutableStateOf(themeStore.saved())
         private set
     var toast by mutableStateOf<String?>(null)
     var transcriptView by mutableStateOf(0) // 0 plain, 1 paragraphs, 2 timestamps
+        private set
+    fun setView(i: Int) { transcriptView = i; syncStage() }
 
-    val busy: Boolean get() = speakState != SpeakState.IDLE || files.running || yt.running || liveRunning
+    // ------------------------------------------------------------ HUD
+    /** Background canvas: 0 off, 1 neural net, 2 matrix rain. */
+    var bgEffect by mutableStateOf(prefs.bgEffect)
+        private set
+    var bgIntensity by mutableStateOf(prefs.bgIntensity)
+        private set
+    fun setBackground(effect: Int) { bgEffect = effect; prefs.bgEffect = effect }
+    fun setBackgroundIntensity(v: Float, commit: Boolean) { bgIntensity = v; if (commit) prefs.bgIntensity = v }
+
+    /** A short "done" note shown in the status pill for a few seconds. */
+    var pillFlash by mutableStateOf<String?>(null)
+        private set
+    private var flashJob: Job? = null
+    fun flash(msg: String) {
+        pillFlash = msg
+        flashJob?.cancel()
+        flashJob = viewModelScope.launch { kotlinx.coroutines.delay(5000); pillFlash = null }
+    }
+
+    /** Text for the top status pill while something runs, or null when idle. */
+    val pillText: String?
+        get() {
+            fun job(st: TranscriptState): String {
+                val pct = (st.progress * 100).toInt()
+                return when (val b = st.backend) {
+                    null -> if (st.progress > 0f) "Downloading $pct%" else "Fetching video"
+                    else -> "${if (b == AsrBackend.NPU) "NPU" else "CPU"} · $pct%"
+                }
+            }
+            return when {
+                downloading -> "Downloading models"
+                speakState == SpeakState.GENERATING -> "Making audio ${(speakProgress * 100).toInt()}%"
+                speakState == SpeakState.LOADING -> "Warming up Kokoro"
+                speakState == SpeakState.PLAYING -> "Speaking"
+                speakState == SpeakState.PAUSED -> "Paused"
+                yt.running -> job(yt)
+                files.running -> job(files)
+                clipLoading -> if (clipLoadProgress < 0f) "Fetching video" else "Downloading ${(clipLoadProgress * 100).toInt()}%"
+                clipExportLabel != null -> "${clipExportLabel}… ${(clipExportProgress * 100).toInt()}%"
+                liveRunning -> if (liveStarting) "Loading Parakeet" else if (liveSpeech) "Hearing speech" else "Listening…"
+                saving -> "Saving audio"
+                else -> pillFlash
+            }
+        }
+
+    // ------------------------------------------------------------ stage text
+    /** What the Text view is showing, and where new transcript parts go. */
+    var textSource by mutableStateOf(TextSource.NONE)
+        private set
+
+    fun activeSegments(): List<Segment> = when (textSource) {
+        TextSource.FILE -> files.segments
+        TextSource.YOUTUBE -> yt.segments
+        TextSource.LIVE -> liveSegments
+        TextSource.NONE -> emptyList()
+    }
+
+    /** Running transcription that feeds the stage text, if any. */
+    val textJobRunning: Boolean
+        get() = when (textSource) {
+            TextSource.FILE -> files.running
+            TextSource.YOUTUBE -> yt.running
+            TextSource.LIVE -> liveRunning
+            TextSource.NONE -> false
+        }
+
+    /** Rewrites the shared text from the transcript, in the chosen view. */
+    fun syncStage() { if (textSource != TextSource.NONE) updateSpeakText(textOf(activeSegments())) }
+
+    /** Typing in the text box: the text is the user's now, so transcripts stop rewriting it. */
+    fun editStage(t: String) {
+        if (!textJobRunning) textSource = TextSource.NONE
+        updateSpeakText(t)
+    }
+
+    /** Text view's Clear. */
+    fun clearStage() {
+        if (textJobRunning) return
+        if (textSource == TextSource.LIVE) liveSegments.clear()
+        textSource = TextSource.NONE
+        updateSpeakText("")
+    }
+
+    private fun startSource(src: TextSource) {
+        textSource = src
+        updateSpeakText("")
+        mode = Mode.TEXT
+    }
+
+    fun saveStageToHistory() {
+        if (speakText.isBlank()) return
+        val title = when (textSource) {
+            TextSource.FILE -> files.title.ifBlank { "File" }
+            TextSource.YOUTUBE -> yt.title.ifBlank { "YouTube" }
+            TextSource.LIVE -> "Dictation"
+            TextSource.NONE -> "Text"
+        }
+        val kind = when (textSource) { TextSource.FILE -> "file"; TextSource.YOUTUBE -> "youtube"; TextSource.LIVE -> "live"; TextSource.NONE -> "speak" }
+        addHistory(kind, title, speakText)
+        toast = "Saved to History"
+    }
+
+    val busy: Boolean get() = speakState != SpeakState.IDLE || files.running || yt.running || liveRunning || clipBusy
     var settingsBusy by mutableStateOf(false)
         private set
 
@@ -107,6 +226,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch(Dispatchers.IO) {
             Models.cleanLeftovers(ctx)
+            // A Clip download from a past run can't be reopened, so free the space.
+            ClipTools.cacheDir(ctx).deleteRecursively()
             val items = history.all()
             withContext(Dispatchers.Main) { historyItems = items }
         }
@@ -270,7 +391,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun previewSaying(soundsLike: String) {
         if (soundsLike.isBlank()) return
         if (speakState != SpeakState.IDLE) stopSpeak()
-        runSpeech(soundsLike, Voices.byId(voiceId), Mode.SAMPLE)
+        runSpeech(soundsLike, Voices.byId(voiceId), RunKind.SAMPLE)
     }
 
     // ---- one Save button: makes the file (without playing) if needed, then asks where
@@ -291,7 +412,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val text = speakText.trim()
         if (text.isEmpty() || speakState != SpeakState.IDLE) return
         pendingSave = true
-        runSpeech(text, Voices.byId(voiceId), Mode.FILE)
+        runSpeech(text, Voices.byId(voiceId), RunKind.FILE)
     }
 
     // ---- playback of the finished audio with a seek bar
@@ -355,7 +476,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun speak(fileOnly: Boolean = false) {
         val text = speakText.trim()
         if (text.isEmpty() || speakState != SpeakState.IDLE) return
-        runSpeech(text, Voices.byId(voiceId), if (fileOnly) Mode.FILE else Mode.READ)
+        runSpeech(text, Voices.byId(voiceId), if (fileOnly) RunKind.FILE else RunKind.READ)
     }
 
     /** Plays a short line in [v]'s voice. Doesn't touch the text box or the saved audio. */
@@ -366,37 +487,37 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             v.language.endsWith("English") -> "Hi, I'm ${v.name}. This is how I sound reading your text."
             else -> "Hi, I'm ${v.name}. This voice works best with English text in this app."
         }
-        runSpeech(line, v, Mode.SAMPLE)
+        runSpeech(line, v, RunKind.SAMPLE)
     }
 
-    private enum class Mode { READ, FILE, SAMPLE }
+    private enum class RunKind { READ, FILE, SAMPLE }
 
     @Volatile private var runId = 0
 
-    private fun runSpeech(text: String, voice: Voice, mode: Mode) {
+    private fun runSpeech(text: String, voice: Voice, kind: RunKind) {
         val myId = ++runId
         fun stopped() = stopSpeaking || myId != runId
         fun mine(block: () -> Unit) = ui { if (myId == runId) block() }
         stopSpeaking = false
-        speakState = if (mode == Mode.FILE) SpeakState.GENERATING else SpeakState.LOADING
-        speakStatus = if (mode == Mode.SAMPLE) "Playing a sample of ${voice.name}…" else "Warming up Kokoro…"
+        speakState = if (kind == RunKind.FILE) SpeakState.GENERATING else SpeakState.LOADING
+        speakStatus = if (kind == RunKind.SAMPLE) "Playing a sample of ${voice.name}…" else "Warming up Kokoro…"
         speakProgress = 0f
         val speedNow = speed
         val wavKey = audioKey(text, voice.sid, speedNow)
-        if (mode != Mode.SAMPLE) releaseWavPlayer() else pauseWav()
+        if (kind != RunKind.SAMPLE) releaseWavPlayer() else pauseWav()
         speakJob = viewModelScope.launch(Dispatchers.Default) {
             var wav: WavWriter? = null
             var p: Player? = null
             var generationDone = false
             try {
                 val prepared = engine.textPrep.prepare(text, voice.british)
-                if (mode != Mode.SAMPLE) mine {
+                if (kind != RunKind.SAMPLE) mine {
                     unknownWords.clear(); unknownWords.addAll(prepared.unknown)
                     guessedWords.clear(); guessedWords.addAll(prepared.guessed)
                 }
                 val chunks = chunkText(prepared.text)
                 val sampleRate = engine.withTts(voice) { it.sampleRate() }
-                if (mode != Mode.FILE) {
+                if (kind != RunKind.FILE) {
                     p = Player(ctx, sampleRate).also { pl ->
                         withContext(Dispatchers.Main) { if (myId == runId) player = pl }
                         pl.onFocusPause = { mine { if (player === pl) speakState = SpeakState.PAUSED } }
@@ -411,7 +532,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         pl.start()
                     }
                 }
-                if (mode != Mode.SAMPLE) {
+                if (kind != RunKind.SAMPLE) {
                     val dir = File(ctx.cacheDir, "audio").apply { mkdirs() }
                     dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(4)?.forEach { it.delete() }
                     wav = WavWriter(File(dir, "speechkit-${stamp()}.wav"), sampleRate)
@@ -434,13 +555,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                     val now = SystemClock.elapsedRealtime()
-                    if (mode != Mode.SAMPLE && (now - lastUi > 250 || i == chunks.lastIndex)) {
+                    if (kind != RunKind.SAMPLE && (now - lastUi > 250 || i == chunks.lastIndex)) {
                         lastUi = now
                         val frac = (i + 1f) / chunks.size
                         val secs = wav?.seconds ?: 0f
                         mine {
                             speakProgress = frac
-                            if (!stopSpeaking) speakStatus = if (mode == Mode.FILE) "Making the file… %.0f%% (%s so far)".format(frac * 100, TextFormat.clock(secs))
+                            if (!stopSpeaking) speakStatus = if (kind == RunKind.FILE) "Making the file… %.0f%% (%s so far)".format(frac * 100, TextFormat.clock(secs))
                             else "Speaking with ${voice.name}"
                         }
                     }
@@ -458,14 +579,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     if (keep && w != null) {
                         lastWav = w.file
                         lastWavKey = wavKey
-                        if (pendingSave && mode == Mode.FILE) { pendingSave = false; saveRequest++ }
+                        if (pendingSave && kind == RunKind.FILE) { pendingSave = false; saveRequest++ }
                         speakStatus = "Made %s of audio in %.1fs (%.1fx realtime)".format(
                             TextFormat.clock(w.seconds), genSec, w.seconds / genSec.coerceAtLeast(0.01f)
                         )
+                        flash("Made %s (%.1fx)".format(TextFormat.clock(w.seconds), w.seconds / genSec.coerceAtLeast(0.01f)))
                     }
-                    if (player == null || mode == Mode.FILE) speakState = SpeakState.IDLE
-                    if (mode == Mode.SAMPLE && !stopSpeaking) speakStatus = ""
-                    if (!keep && mode == Mode.FILE) pendingSave = false
+                    if (player == null || kind == RunKind.FILE) speakState = SpeakState.IDLE
+                    if (kind == RunKind.SAMPLE && !stopSpeaking) speakStatus = ""
+                    if (!keep && kind == RunKind.FILE) pendingSave = false
                 }
             } catch (t: Throwable) {
                 runCatching { wav?.close() }
@@ -588,6 +710,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         files.reset()
         files.running = true
         files.title = displayName(uri)
+        startSource(TextSource.FILE)
         files.phase = "Loading Parakeet…"
         filesJob = viewModelScope.launch(Dispatchers.Default) {
             runTranscription(files, "file") { tr, isCancelled, progress ->
@@ -616,6 +739,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (url.isEmpty() || yt.running) return
         yt.reset()
         yt.running = true
+        startSource(TextSource.YOUTUBE)
         yt.phase = if (YouTube.isReady) "Fetching video info…" else "Setting up the YouTube downloader (first time only, a few seconds)…"
         ytCancelled = false
         ytJob = viewModelScope.launch(Dispatchers.Default) {
@@ -694,6 +818,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         st: TranscriptState,
         kind: String,
         progressBase: Float = 0f,
+        offsetSec: Float = 0f,
         feed: (Transcriber, () -> Boolean, (Float) -> Unit) -> Unit,
     ) {
         val t0 = SystemClock.elapsedRealtime()
@@ -701,7 +826,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         try {
             val job = currentCoroutineContext()[Job]
             withContext(Dispatchers.Main) { st.phase = "Loading Parakeet…" }
-            tr = Transcriber(engine) { seg -> ui { st.segments.add(seg) } }
+            tr = Transcriber(engine, offsetSec) { seg -> ui { st.segments.add(seg); if (st === sourceState()) syncStage() } }
             withContext(Dispatchers.Main) {
                 st.backend = engine.asrBackend
                 st.phase = "Transcribing on ${engine.asrBackend.label}…"
@@ -729,6 +854,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 st.running = false
                 val speedup = if (st.audioSeconds > 0) " (%.1fx realtime)".format(st.audioSeconds / elapsed.coerceAtLeast(0.01f)) else ""
                 st.phase = "Done in %.1fs on %s%s".format(elapsed, engine.asrBackend.label, speedup)
+                flash(if (gotText) "Transcribed in %.1fs".format(elapsed) else "No speech found")
                 // Segments are queued to the main thread in order, so they are all in by now.
                 android.util.Log.i("SpeechKit", "$kind: engine $stats; box has ${st.segments.size} parts, ${TextFormat.plain(st.segments).length} chars")
                 if (!gotText) st.error =
@@ -738,7 +864,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         ", and Parakeet only understands English. ($stats)"
                     else "No speech found. Parakeet only understands English, and very quiet or music-heavy audio can come back empty. ($stats)"
             }
-            if (prefs.saveHistory) {
+            if (saveHistoryOn) {
                 val text = withContext(Dispatchers.Main) { TextFormat.paragraphs(st.segments.toList()) to st.title }
                 addHistory(kind, text.second, text.first)
             }
@@ -750,6 +876,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (t is CancellationException && st.segments.isNotEmpty()) st.phase = "Stopped early, kept what was done"
             }
         }
+    }
+
+    private fun sourceState(): TranscriptState? = when (textSource) {
+        TextSource.FILE -> files; TextSource.YOUTUBE -> yt; else -> null
     }
 
     fun textOf(segments: List<Segment>): String = when (transcriptView) {
@@ -774,17 +904,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     @SuppressLint("MissingPermission")
     fun startLive() {
         if (liveRunning) return
+        if (textSource != TextSource.LIVE) { liveSegments.clear(); startSource(TextSource.LIVE) }
         liveError = null
         liveRunning = true
         liveStarting = true
         val offset = liveSegments.lastOrNull()?.endSec?.plus(1f) ?: 0f
+        val firstNew = liveSegments.size
         val audio = Channel<FloatArray>(Channel.UNLIMITED)
 
         // Parakeet side
         viewModelScope.launch(Dispatchers.Default) {
             var tr: Transcriber? = null
             try {
-                tr = Transcriber(engine, offset) { seg -> ui { liveSegments.add(seg) } }
+                tr = Transcriber(engine, offset) { seg -> ui { liveSegments.add(seg); if (textSource == TextSource.LIVE) syncStage() } }
                 ui { liveStarting = false; npuError = engine.npuError }
                 var lastSpeech = false
                 for (chunk in audio) {
@@ -802,6 +934,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 withContext(Dispatchers.Main + NonCancellable) {
                     liveRunning = false; liveStarting = false; liveSpeech = false; liveLevel = 0f
+                    // Each talking session lands in History on its own, like a finished file.
+                    val said = liveSegments.drop(firstNew)
+                    if (saveHistoryOn && said.isNotEmpty()) addHistory("live", "Dictation", TextFormat.paragraphs(said))
                 }
             }
         }
@@ -845,10 +980,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearLive() { if (!liveRunning) liveSegments.clear() }
 
-    fun saveLiveToHistory() {
-        addHistory("live", "Dictation", TextFormat.paragraphs(liveSegments.toList()))
-        toast = "Saved to History"
-    }
 
     // ------------------------------------------------------------ history
     var historyItems by mutableStateOf<List<HistoryItem>>(emptyList())
@@ -876,8 +1007,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun speakFromHistory(item: HistoryItem) = speakFromHistoryText(item.text)
 
     fun speakFromHistoryText(text: String) {
+        if (textJobRunning) { toast = "Wait for the running transcript to finish"; return }
+        textSource = TextSource.NONE
         updateSpeakText(text)
-        tab = Tab.SPEAK
+        mode = Mode.SPEAK
+        showHistory = false
+    }
+
+    /** History entry into the shared text, shown in the Text view. */
+    fun loadHistoryText(text: String) {
+        if (textJobRunning) { toast = "Wait for the running transcript to finish"; return }
+        textSource = TextSource.NONE
+        updateSpeakText(text)
+        mode = Mode.TEXT
+        showHistory = false
     }
 
     // ------------------------------------------------------------ theme
@@ -929,21 +1072,277 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (type.startsWith("text/")) {
                     val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
                     if (looksLikeYouTube(text)) {
+                        // Clip asks what to do with it: load it for clipping or transcribe now.
                         ytUrl = extractUrl(text)
-                        tab = Tab.YOUTUBE
-                        if (modelsReady && !yt.running) transcribeYouTube()
+                        sharedLink = ytUrl
+                        mode = Mode.CLIP
                     } else {
-                        updateSpeakText(text)
-                        tab = Tab.SPEAK
+                        editStage(text)
+                        mode = Mode.SPEAK
                     }
                 } else {
                     @Suppress("DEPRECATION")
                     val uri = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
                     else intent.getParcelableExtra(Intent.EXTRA_STREAM)
-                    uri?.let { tab = Tab.FILES; if (modelsReady) transcribeUri(it) }
+                    uri?.let { openSharedFile(it) }
                 }
             }
-            Intent.ACTION_VIEW -> intent.data?.let { tab = Tab.FILES; if (modelsReady) transcribeUri(it) }
+            Intent.ACTION_VIEW -> intent.data?.let { openSharedFile(it) }
+        }
+    }
+
+    // ------------------------------------------------------------ clip editor
+    /** A YouTube link shared in, waiting for "clip it" or "transcribe it". */
+    var sharedLink by mutableStateOf<String?>(null)
+
+    /** The loaded source. It stays loaded through any number of saves until Unload. */
+    var clipSource by mutableStateOf<Uri?>(null)
+        private set
+    var clipTitle by mutableStateOf("")
+        private set
+    var clipHasVideo by mutableStateOf(false)
+        private set
+    var clipDurationMs by mutableStateOf(0L)
+        private set
+    var clipIn by mutableStateOf(0L)
+        private set
+    var clipOut by mutableStateOf(0L)
+        private set
+    /** Which handle the nudge buttons move: true = In. */
+    var clipNudgeIn by mutableStateOf(true)
+    var clipLoop by mutableStateOf(false)
+    var clipOutFormat by mutableStateOf(ClipOut.MP4)
+    var clipQuality by mutableStateOf(YouTube.Quality.P1080)
+    val clipMarks = mutableStateListOf<ClipPart>()
+    var clipFrames by mutableStateOf<List<androidx.compose.ui.graphics.ImageBitmap>>(emptyList())
+        private set
+    var clipWave by mutableStateOf<FloatArray?>(null)
+        private set
+
+    /** Downloading a video for Clip: progress 0..1, or -1 while yt-dlp starts. */
+    var clipLoading by mutableStateOf(false)
+        private set
+    var clipLoadProgress by mutableStateOf(-1f)
+        private set
+    var clipError by mutableStateOf<String?>(null)
+    /** Export progress: label like "Exporting clip 2/3" and 0..1. */
+    var clipExportLabel by mutableStateOf<String?>(null)
+        private set
+    var clipExportProgress by mutableStateOf(0f)
+        private set
+    private var clipCounter = 1
+    private var clipJob: Job? = null
+    private var clipPreviewJob: Job? = null
+
+    /** The preview player, made when a source loads and released on Unload. */
+    var clipPlayer by mutableStateOf<ExoPlayer?>(null)
+        private set
+
+    val clipBusy: Boolean get() = clipLoading || clipExportLabel != null
+
+    private fun openSharedFile(uri: Uri) {
+        mode = Mode.CLIP
+        loadClip(uri, displayName(uri).substringBeforeLast('.'), downloaded = false)
+    }
+
+    fun pickClipFile(uri: Uri) {
+        // Keep read access while the file sits in Clip, even across a restart.
+        runCatching { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        openSharedFile(uri)
+    }
+
+    /** Clip's quick "Transcribe" for a shared YouTube link. */
+    fun transcribeSharedLink() {
+        ytUrl = sharedLink ?: ytUrl
+        sharedLink = null
+        transcribeYouTube()
+    }
+
+    fun loadSharedLinkForClip() {
+        ytUrl = sharedLink ?: ytUrl
+        sharedLink = null
+        loadYouTubeClip()
+    }
+
+    /** Downloads the YouTube link in [ytUrl] at [clipQuality] and loads it for clipping. */
+    fun loadYouTubeClip() {
+        val url = ytUrl.trim()
+        if (url.isEmpty() || clipBusy) return
+        clipError = null
+        clipLoading = true
+        clipLoadProgress = -1f
+        val q = clipQuality
+        clipJob = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                YouTube.updateIfStale(ctx)
+                val dir = ClipTools.cacheDir(ctx)
+                // A new source replaces the old download.
+                withContext(Dispatchers.Main) { unloadClip(deleteCache = false) }
+                dir.deleteRecursively()
+                var lastPct = -2
+                val res = YouTube.downloadMedia(ctx, url, q, File(dir, "src")) { p, _ ->
+                    val pct = if (p <= 0f) -1 else (p * 100).toInt()
+                    if (pct != lastPct) { lastPct = pct; ui { clipLoadProgress = if (pct < 0) -1f else pct / 100f } }
+                }
+                withContext(Dispatchers.Main) {
+                    clipLoading = false
+                    loadClip(Uri.fromFile(res.file), res.title, downloaded = true)
+                }
+            } catch (t: Throwable) {
+                withContext(Dispatchers.Main + NonCancellable) {
+                    clipLoading = false
+                    if (t !is CancellationException) clipError = YouTube.explain(t)
+                }
+            }
+        }
+    }
+
+    fun cancelClipLoad() { YouTube.cancel(); clipJob?.cancel() }
+
+    private fun loadClip(uri: Uri, title: String, downloaded: Boolean) {
+        if (!downloaded) {
+            // A local file replaces a downloaded one, so clear the download cache.
+            unloadClip()
+            viewModelScope.launch(Dispatchers.IO) { ClipTools.cacheDir(ctx).deleteRecursively() }
+        }
+        clipError = null
+        clipSource = uri
+        clipTitle = title.ifBlank { "Clip" }
+        clipCounter = 1
+        clipMarks.clear()
+        clipFrames = emptyList()
+        clipWave = null
+        viewModelScope.launch(Dispatchers.IO) {
+            val info = runCatching { ClipTools.probe(ctx, uri) }.getOrNull()
+            withContext(Dispatchers.Main) {
+                if (clipSource != uri) return@withContext
+                if (info == null || info.durationMs <= 0) {
+                    clipError = "Couldn't open that file. Try another one."
+                    unloadClip(); return@withContext
+                }
+                clipDurationMs = info.durationMs
+                clipHasVideo = info.hasVideo
+                clipIn = 0L
+                clipOut = info.durationMs
+                if (!info.hasVideo && clipOutFormat == ClipOut.MP4) clipOutFormat = ClipOut.MP3
+                if (info.hasVideo && clipOutFormat != ClipOut.MP4 && downloaded) clipOutFormat = ClipOut.MP4
+                clipPlayer = ExoPlayer.Builder(ctx).build().apply {
+                    setMediaItem(MediaItem.fromUri(uri))
+                    prepare()
+                }
+            }
+            clipPreviewJob = viewModelScope.launch(Dispatchers.IO) {
+                val job = currentCoroutineContext()[Job]
+                if (info != null && info.hasVideo) {
+                    val frames = ClipTools.filmstrip(ctx, uri, info.durationMs, 10, 96) { job?.isActive == false }
+                    withContext(Dispatchers.Main) { if (clipSource == uri) clipFrames = frames }
+                } else if (info != null) {
+                    val w = ClipTools.waveform(ctx, uri, info.durationMs, 160) { job?.isActive == false }
+                    withContext(Dispatchers.Main) { if (clipSource == uri) clipWave = w }
+                }
+            }
+        }
+    }
+
+    /** Unload / New source: drops the player and the downloaded file. */
+    fun unloadClip(deleteCache: Boolean = true) {
+        clipPreviewJob?.cancel()
+        clipPlayer?.release()
+        clipPlayer = null
+        val was = clipSource
+        clipSource = null
+        clipTitle = ""
+        clipDurationMs = 0L
+        clipIn = 0L; clipOut = 0L
+        clipMarks.clear()
+        clipFrames = emptyList()
+        clipWave = null
+        if (deleteCache && was?.scheme == "file") viewModelScope.launch(Dispatchers.IO) { ClipTools.cacheDir(ctx).deleteRecursively() }
+    }
+
+    private val minClipMs = 100L
+    fun moveClipIn(ms: Long) { clipIn = ms.coerceIn(0L, (clipOut - minClipMs).coerceAtLeast(0L)); clipNudgeIn = true }
+    fun moveClipOut(ms: Long) { clipOut = ms.coerceIn(clipIn + minClipMs, clipDurationMs); clipNudgeIn = false }
+    fun nudgeClip(deltaMs: Long) {
+        if (clipNudgeIn) { moveClipIn(clipIn + deltaMs); clipPlayer?.seekTo(clipIn) }
+        else { moveClipOut(clipOut + deltaMs); clipPlayer?.seekTo((clipOut - 1500).coerceAtLeast(clipIn)) }
+    }
+
+    fun addClipMark() {
+        val p = ClipPart(clipIn, clipOut)
+        if (clipMarks.none { it == p }) clipMarks.add(p)
+        flash("Marked #${clipMarks.size}")
+    }
+    fun removeClipMark(p: ClipPart) { clipMarks.remove(p) }
+    fun jumpToMark(p: ClipPart) { clipIn = p.inMs; clipOut = p.outMs; clipPlayer?.seekTo(p.inMs) }
+
+    private fun nextClipName(fmt: ClipOut): String =
+        "${ClipTools.safeName(clipTitle)}_clip%02d.${fmt.ext}".format(clipCounter++)
+
+    /** Save Clip: the current selection, in the chosen format. The source stays loaded. */
+    fun saveClip() = exportClips(listOf(ClipPart(clipIn, clipOut)), joined = true)
+
+    /** Export All: every mark, as separate files or one joined file. */
+    fun exportMarks(joined: Boolean) { if (clipMarks.isNotEmpty()) exportClips(clipMarks.toList(), joined) }
+
+    private fun exportClips(parts: List<ClipPart>, joined: Boolean) {
+        val src = clipSource ?: return
+        if (clipBusy) return
+        val fmt = if (!clipHasVideo && clipOutFormat.video) ClipOut.MP3 else clipOutFormat
+        clipPlayer?.pause()
+        val groups = if (joined) listOf(parts) else parts.map { listOf(it) }
+        val names = groups.map { nextClipName(fmt) }
+        clipExportLabel = "Exporting"
+        clipExportProgress = 0f
+        clipJob = viewModelScope.launch {
+            val saved = ArrayList<String>()
+            try {
+                groups.forEachIndexed { i, g ->
+                    clipExportLabel = if (groups.size > 1) "Exporting clip ${i + 1}/${groups.size}" else "Exporting clip"
+                    val file = ClipTools.render(ctx, src, g, fmt) { f -> clipExportProgress = (i + f) / groups.size }
+                    val where = withContext(Dispatchers.IO) { ClipTools.publish(ctx, file, names[i], fmt).also { file.delete() } }
+                    saved.add(where)
+                }
+                val last = saved.last()
+                flash(if (saved.size == 1) "Saved ${names[0]}" else "Saved ${saved.size} clips")
+                toast = if (saved.size == 1) "Saved to $last" else "Saved ${saved.size} clips to ${last.substringBeforeLast('/')}"
+            } catch (t: Throwable) {
+                if (t !is CancellationException) {
+                    clipError = t.message ?: "Export failed"
+                    if (saved.isNotEmpty()) toast = "Saved ${saved.size} before it stopped"
+                }
+            } finally {
+                clipExportLabel = null
+                clipExportProgress = 0f
+            }
+        }
+    }
+
+    fun cancelClipExport() { clipJob?.cancel() }
+
+    /** Transcribe Selection (or the whole source with [full]) into the Text view. */
+    fun transcribeClip(full: Boolean) {
+        val src = clipSource ?: return
+        if (files.running) return
+        clipPlayer?.pause()
+        val from = if (full) 0L else clipIn
+        val to = if (full) -1L else clipOut
+        files.reset()
+        files.running = true
+        files.title = if (full) clipTitle else "$clipTitle · ${ClipTools.clock(from, false)}–${ClipTools.clock(clipOut, false)}"
+        startSource(TextSource.FILE)
+        files.phase = "Loading Parakeet…"
+        filesJob = viewModelScope.launch(Dispatchers.Default) {
+            runTranscription(files, "file", offsetSec = from / 1000f) { tr, isCancelled, progress ->
+                AudioDecoder.decode(
+                    ctx, src,
+                    onInfo = { info -> if (info.durationUs > 0) ui { files.audioSeconds = info.durationUs / 1e6f } },
+                    isCancelled = isCancelled,
+                    onProgress = progress,
+                    startUs = from * 1000L,
+                    endUs = if (to > 0) to * 1000L else -1L,
+                ) { tr.accept(it) }
+            }
         }
     }
 
@@ -961,6 +1360,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         player?.stop()
         liveRecJob?.cancel()
         releaseWavPlayer()
+        clipPlayer?.release()
         super.onCleared()
     }
 }

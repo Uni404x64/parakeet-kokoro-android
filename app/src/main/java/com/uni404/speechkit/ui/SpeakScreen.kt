@@ -6,6 +6,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -110,65 +113,90 @@ fun SpeakScreen(vm: AppViewModel) {
         else wordAt(field.text, field.selection.start)?.takeIf { it.lowercase() in flagged }
     }
 
-    // Top: voice and speed (set once, rarely touched). Bottom: text, Paste, and the big buttons.
-    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Panel {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val v = Voices.byId(vm.voiceId)
-                OutlinedButton(onClick = { pickVoice = true }, modifier = Modifier.weight(1f)) {
-                    Text("${v.label} · ${shortLang(v)}", maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Icon(Icons.Filled.ArrowDropDown, null)
-                }
-                IconButton(onClick = { vm.sampleVoice(v) }) { Icon(Icons.Filled.VolumeUp, "Hear a sample") }
-                Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Pronunciations") }, onClick = { menu = false; showWords = true })
+    var speedOpen by remember { mutableStateOf(false) }
+    // Top: voice, speed, extras. Middle: the shared text. Bottom: the two big buttons.
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val v = Voices.byId(vm.voiceId)
+            AssistChip(
+                onClick = { pickVoice = true },
+                label = { Text("${v.label} · ${shortLang(v)}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                trailingIcon = { Icon(Icons.Filled.ArrowDropDown, null) },
+                modifier = Modifier.weight(1f),
+            )
+            Box {
+                AssistChip(onClick = { speedOpen = true }, label = { Text("%.2fx".format(vm.speed)) })
+                DropdownMenu(expanded = speedOpen, onDismissRequest = { speedOpen = false; vm.commitSpeed() }) {
+                    Column(Modifier.width(260.dp).padding(horizontal = 14.dp, vertical = 6.dp)) {
+                        Text("Speed %.2fx".format(vm.speed), style = MaterialTheme.typography.labelLarge)
+                        Slider(
+                            value = vm.speed,
+                            onValueChange = { vm.setSpeedValue((it * 20).roundToInt() / 20f) },
+                            onValueChangeFinished = { vm.commitSpeed() },
+                            valueRange = 0.5f..2.0f,
+                        )
+                        Row { listOf(0.8f, 1f, 1.2f, 1.5f).forEach { x ->
+                            TextButton(onClick = { vm.setSpeedValue(x); vm.commitSpeed() }) { Text("${x}x") }
+                        } }
                     }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Speed %.2fx".format(vm.speed), style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(84.dp))
-                Slider(
-                    value = vm.speed,
-                    onValueChange = { vm.setSpeedValue((it * 20).roundToInt() / 20f) },
-                    onValueChangeFinished = { vm.commitSpeed() },
-                    valueRange = 0.5f..2.0f,
-                    modifier = Modifier.weight(1f),
-                )
+            Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text("Hear a sample") }, leadingIcon = { Icon(Icons.Filled.VolumeUp, null) },
+                        onClick = { menu = false; vm.sampleVoice(v) })
+                    DropdownMenuItem(text = { Text("Pronunciations") }, onClick = { menu = false; showWords = true })
+                }
             }
         }
 
         if (vm.speakState == SpeakState.GENERATING) LinearProgressIndicator(progress = { vm.speakProgress }, modifier = Modifier.fillMaxWidth())
-        if (vm.speakStatus.isNotEmpty()) Muted(vm.speakStatus)
-        if (vm.lastWav != null && idle) AudioSeekBar(vm)
 
         OutlinedTextField(
             value = field,
-            onValueChange = { field = it; if (it.text != vm.speakText) vm.updateSpeakText(it.text) },
+            onValueChange = { field = it; if (it.text != vm.speakText) vm.editStage(it.text) },
             modifier = Modifier.fillMaxWidth().weight(1f),
             visualTransformation = transform,
             placeholder = { Text("Paste or type anything. Long text is fine, it starts talking after the first sentence.") },
         )
 
-        // Paste and Clear sit under the text, where a thumb reaches.
+        // Paste, Clear and Copy sit under the text, where a thumb reaches.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { pasteText(ctx)?.let { vm.updateSpeakText(it) } ?: run { vm.toast = "Clipboard is empty" } }) {
-                Icon(Icons.Filled.ContentPaste, null); Spacer(Modifier.width(6.dp)); Text("Paste")
+            IconButton(onClick = { pasteText(ctx)?.let { vm.editStage(it) } ?: run { vm.toast = "Clipboard is empty" } }) {
+                Icon(Icons.Filled.ContentPaste, "Paste")
             }
-            TextButton(onClick = { vm.updateSpeakText("") }, enabled = vm.speakText.isNotEmpty()) { Text("Clear") }
+            IconButton(onClick = { vm.editStage("") }, enabled = vm.speakText.isNotEmpty()) { Icon(Icons.Filled.Clear, "Clear") }
+            IconButton(onClick = { copyText(ctx, vm.speakText); vm.toast = "Copied" }, enabled = vm.speakText.isNotEmpty()) {
+                Icon(Icons.Filled.ContentCopy, "Copy")
+            }
             Spacer(Modifier.weight(1f))
+            if (flagged.isNotEmpty()) {
+                Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.small) {
+                    Text("${flagged.size} to check", style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                }
+                Spacer(Modifier.width(8.dp))
+            }
             Muted("${vm.speakText.length} chars")
         }
-        when {
-            wordAtCursor != null -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Kokoro may misread \"$wordAtCursor\"", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                TextButton(onClick = { fixWord = wordAtCursor }) { Text("Fix how it sounds") }
+        if (wordAtCursor != null) Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Kokoro may misread \"$wordAtCursor\"", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+            TextButton(onClick = { fixWord = wordAtCursor }) { Text("Fix how it sounds") }
+        }
+        if (vm.speakStatus.isNotEmpty() && vm.speakStatus.contains("error", ignoreCase = true)) {
+            Text(vm.speakStatus, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+
+        // The finished audio, until closed or the next run replaces it.
+        var stripClosed by remember(vm.lastWav) { mutableStateOf(false) }
+        if (vm.lastWav != null && idle && !stripClosed) Surface(
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), shape = MaterialTheme.shapes.medium,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { AudioSeekBar(vm) }
+                IconButton(onClick = { vm.pauseWav(); stripClosed = true }) { Icon(Icons.Filled.Close, "Hide the player") }
             }
-            flagged.isNotEmpty() -> Muted(
-                if (flagged.size == 1) "1 underlined word may be misread. Tap it to fix it."
-                else "${flagged.size} underlined words may be misread. Tap one to fix it."
-            )
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -182,19 +210,20 @@ fun SpeakScreen(vm: AppViewModel) {
                         Spacer(Modifier.width(8.dp)); Text(if (vm.saving) "Saving…" else "Save file", maxLines = 1)
                     }
                 }
-                SpeakState.LOADING, SpeakState.GENERATING -> Button(onClick = {}, enabled = false, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp))
-                    Text(if (vm.speakState == SpeakState.GENERATING) "Making the file" else "Loading")
+                SpeakState.LOADING, SpeakState.GENERATING -> Button(onClick = { vm.stopSpeak() }, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary); Spacer(Modifier.width(8.dp))
+                    Text("Stop")
                 }
                 SpeakState.PLAYING, SpeakState.PAUSED -> {
-                    Button(onClick = { vm.pauseOrResume() }, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                    Button(onClick = { vm.stopSpeak() }, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                        Icon(Icons.Filled.Stop, null); Spacer(Modifier.width(8.dp)); Text("Stop")
+                    }
+                    OutlinedButton(onClick = { vm.pauseOrResume() }, modifier = Modifier.heightIn(min = 52.dp)) {
                         val paused = vm.speakState == SpeakState.PAUSED
-                        Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, null)
-                        Spacer(Modifier.width(8.dp)); Text(if (paused) "Resume" else "Pause")
+                        Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, if (paused) "Resume" else "Pause")
                     }
                 }
             }
-            if (!idle) OutlinedButton(onClick = { vm.stopSpeak() }, modifier = Modifier.heightIn(min = 52.dp)) { Icon(Icons.Filled.Stop, "Stop") }
         }
     }
 

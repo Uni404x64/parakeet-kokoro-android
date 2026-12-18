@@ -1,0 +1,257 @@
+package com.uni404.speechkit.ui
+
+import android.graphics.Paint
+import android.graphics.Typeface
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.uni404.speechkit.AppViewModel
+import com.uni404.speechkit.BuildConfig
+import com.uni404.speechkit.Mode
+import com.uni404.speechkit.SpeakState
+import kotlin.math.sqrt
+import kotlin.random.Random
+
+/** History on the left, the status pill (or the quiet build label) in the middle, Settings on the right. */
+@Composable
+fun HudTopBar(vm: AppViewModel) {
+    Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { vm.showHistory = true }) { Icon(Icons.Filled.History, "History") }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            val pill = vm.pillText
+            if (pill != null) StatusPill(pill, working = vm.busy || vm.downloading || vm.saving) {
+                // Tap the pill to jump to whatever is running.
+                when {
+                    vm.yt.running || vm.files.running || vm.liveRunning -> vm.mode = Mode.TEXT
+                    vm.speakState != SpeakState.IDLE -> vm.mode = Mode.SPEAK
+                }
+            } else Text(
+                "SpeechKit 404 · build ${BuildConfig.BUILD_NUMBER}",
+                fontSize = 11.sp,
+                color = LocalSpec.current.textMuted.c().copy(alpha = 0.8f),
+                maxLines = 1,
+            )
+        }
+        IconButton(onClick = { vm.showSettings = true }) { Icon(Icons.Filled.Settings, "Settings") }
+    }
+}
+
+@Composable
+private fun StatusPill(text: String, working: Boolean, onClick: () -> Unit) {
+    val accent = LocalSpec.current.accent.c()
+    Surface(
+        shape = CircleShape,
+        color = accent.copy(alpha = 0.16f),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.6f)),
+        modifier = Modifier.clickable(onClick = onClick),
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (working) {
+                CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp, color = accent)
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Speak | Clip | Text, in thumb reach. */
+@Composable
+fun ModeSwitcher(vm: AppViewModel, modifier: Modifier = Modifier) {
+    val spec = LocalSpec.current
+    val accent = spec.accent.c()
+    Surface(
+        shape = CircleShape,
+        color = spec.surface.c().copy(alpha = 0.92f),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+        modifier = modifier.height(48.dp),
+    ) {
+        Row(Modifier.padding(4.dp).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Mode.entries.forEach { m ->
+                val sel = vm.mode == m
+                Surface(
+                    shape = CircleShape,
+                    color = if (sel) accent else Color.Transparent,
+                    modifier = Modifier.fillMaxHeight().width(96.dp).clickable { vm.mode = m },
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            m.label,
+                            color = if (sel) spec.onAccent.c() else spec.text.c(),
+                            fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Optional moving background: a drifting neural net or matrix rain. About 30 frames a
+ * second, stopped while the app is in the background or busy with speech work (it stays
+ * drawn, just dimmed and still), so it never takes time from Kokoro or Parakeet.
+ */
+@Composable
+fun BackgroundCanvas(vm: AppViewModel) {
+    val effect = vm.bgEffect
+    if (effect == 0) return
+    val owner = LocalLifecycleOwner.current
+    val state by owner.lifecycle.currentStateFlow.collectAsState()
+    val busy = vm.busy || vm.downloading
+    val active = state.isAtLeast(Lifecycle.State.RESUMED) && !busy
+    val dim by animateFloatAsState(if (busy) 0.35f else 1f, label = "bg-dim")
+    val accent = LocalSpec.current.accent.c()
+    val intensity = vm.bgIntensity.coerceIn(0.05f, 1f)
+
+    val net = remember { NeuralNet() }
+    val rain = remember { MatrixRain() }
+    var frame by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(active, effect) {
+        if (!active) return@LaunchedEffect
+        var last = 0L
+        while (true) {
+            withFrameNanos { t ->
+                if (t - last >= 33_000_000L) { last = t; frame = t }
+            }
+        }
+    }
+    Canvas(Modifier.fillMaxSize()) {
+        val f = frame // read here so only drawing repeats, not layout
+        val a = intensity * dim
+        if (effect == 1) net.step(size.width, size.height, f).let { net.draw(this, accent, a) }
+        else rain.step(size.width, size.height, density, f).let { rain.draw(this, accent, a) }
+    }
+}
+
+private class NeuralNet {
+    private val n = 30
+    private val x = FloatArray(n); private val y = FloatArray(n)
+    private val vx = FloatArray(n); private val vy = FloatArray(n)
+    private var w = 0f; private var h = 0f
+    private var lastFrame = -1L
+
+    fun step(width: Float, height: Float, frame: Long) {
+        if (width != w || height != h) {
+            w = width; h = height
+            val r = Random(404)
+            for (i in 0 until n) {
+                x[i] = r.nextFloat() * w; y[i] = r.nextFloat() * h
+                vx[i] = (r.nextFloat() - 0.5f) * 0.9f; vy[i] = (r.nextFloat() - 0.5f) * 0.9f
+            }
+        }
+        if (frame == lastFrame) return
+        lastFrame = frame
+        for (i in 0 until n) {
+            x[i] += vx[i]; y[i] += vy[i]
+            if (x[i] < 0f || x[i] > w) vx[i] = -vx[i]
+            if (y[i] < 0f || y[i] > h) vy[i] = -vy[i]
+        }
+    }
+
+    fun draw(s: androidx.compose.ui.graphics.drawscope.DrawScope, c: Color, a: Float) {
+        val reach = minOf(w, h) * 0.28f
+        for (i in 0 until n) {
+            for (j in i + 1 until n) {
+                val dx = x[i] - x[j]; val dy = y[i] - y[j]
+                val d = sqrt(dx * dx + dy * dy)
+                if (d < reach) s.drawLine(c.copy(alpha = (1f - d / reach) * 0.35f * a), Offset(x[i], y[i]), Offset(x[j], y[j]), strokeWidth = 1.2f)
+            }
+            s.drawCircle(c.copy(alpha = 0.55f * a), radius = 3.2f, center = Offset(x[i], y[i]))
+        }
+    }
+}
+
+private class MatrixRain {
+    private val glyphs = "01アイウエオカキクケコサシスセソタチツテト404ﾊﾋﾌﾍﾎ".toCharArray()
+    private var cols = 0
+    private var cell = 0f
+    private var heads = FloatArray(0)
+    private var speeds = FloatArray(0)
+    private var chars = CharArray(0)
+    private val rows = 64
+    private val r = Random(404)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.MONOSPACE }
+    private var lastFrame = -1L
+    private var h = 0f
+
+    fun step(width: Float, height: Float, density: Float, frame: Long) {
+        val c = 16f * density
+        val nc = (width / c).toInt().coerceAtLeast(1)
+        if (nc != cols || c != cell || height != h) {
+            cols = nc; cell = c; h = height
+            heads = FloatArray(cols) { r.nextFloat() * height / c }
+            speeds = FloatArray(cols) { 0.25f + r.nextFloat() * 0.45f }
+            chars = CharArray(cols * rows) { glyphs[r.nextInt(glyphs.size)] }
+            paint.textSize = c * 0.9f
+        }
+        if (frame == lastFrame) return
+        lastFrame = frame
+        for (i in 0 until cols) {
+            heads[i] += speeds[i]
+            if (heads[i] * cell > h + 14 * cell) heads[i] = -r.nextFloat() * 10f
+            if (r.nextFloat() < 0.08f) chars[i * rows + r.nextInt(rows)] = glyphs[r.nextInt(glyphs.size)]
+        }
+    }
+
+    fun draw(s: androidx.compose.ui.graphics.drawscope.DrawScope, c: Color, a: Float) {
+        s.drawIntoCanvas { cv ->
+            val nc = cv.nativeCanvas
+            for (i in 0 until cols) {
+                val head = heads[i].toInt()
+                for (k in 0 until 14) {
+                    val row = head - k
+                    if (row < 0) break
+                    val yPos = row * cell
+                    if (yPos > h) continue
+                    val alpha = (if (k == 0) 0.9f else (1f - k / 14f) * 0.45f) * a
+                    paint.color = c.copy(alpha = alpha).toArgb()
+                    nc.drawText(chars, i * rows + (row % rows), 1, i * cell, yPos, paint)
+                }
+            }
+        }
+    }
+}
