@@ -276,8 +276,8 @@ private fun ClipEditor(vm: AppViewModel) {
                     tint = if (vm.clipLoop) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            OutlinedButton(onClick = { vm.setClipIn(pos) }, modifier = Modifier.weight(1f)) { Text("Set In", maxLines = 1) }
-            OutlinedButton(onClick = { vm.setClipOut(pos) }, modifier = Modifier.weight(1f)) { Text("Set Out", maxLines = 1) }
+            OutlinedButton(onClick = { vm.moveClipIn(pos) }, modifier = Modifier.weight(1f)) { Text("Set In", maxLines = 1) }
+            OutlinedButton(onClick = { vm.moveClipOut(pos) }, modifier = Modifier.weight(1f)) { Text("Set Out", maxLines = 1) }
             IconButton(onClick = { zoomed = !zoomed }) { Icon(if (zoomed) Icons.Filled.ZoomOut else Icons.Filled.ZoomIn, if (zoomed) "Fit" else "Zoom") }
         }
 
@@ -420,8 +420,8 @@ private fun Timeline(vm: AppViewModel, pos: Long, zoomed: Boolean, onSeek: (Long
                     ) { change, _ ->
                         val ms = msOf(change.position.x)
                         when (dragging) {
-                            1 -> { vm.setClipIn(ms); seek(vm.clipIn) }
-                            2 -> { vm.setClipOut(ms); seek(vm.clipOut) }
+                            1 -> { vm.moveClipIn(ms); seek(vm.clipIn) }
+                            2 -> { vm.moveClipOut(ms); seek(vm.clipOut) }
                             else -> seek(ms)
                         }
                         change.consume()
