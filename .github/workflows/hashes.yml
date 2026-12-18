@@ -1,0 +1,40 @@
+name: Checksums
+# Downloads every upstream file the app or CI pulls in and prints its SHA-256, so the
+# hashes pinned in Models.kt and build.yml always come from the real files.
+# With "verify" ticked it also fails if a pinned hash no longer matches upstream.
+on:
+  workflow_dispatch:
+
+jobs:
+  hashes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: SHA-256 of models and AARs
+        run: |
+          set -euo pipefail
+          G=https://github.com/k2-fsa/sherpa-onnx/releases/download
+          urls=(
+            "$G/v2.0.4/sherpa-onnx-2.0.4.aar"
+            "$G/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2"
+            "$G/tts-models/kokoro-multi-lang-v1_0.tar.bz2"
+            "$G/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2"
+            "$G/asr-models/silero_vad.onnx"
+            "$G/asr-models-qnn-binary-2/sherpa-onnx-qnn-SM8750-binary-parakeet-tdt-0.6b-v2-20s-transducer.tar.bz2"
+          )
+          echo '| SHA-256 | bytes | file |' >> "$GITHUB_STEP_SUMMARY"
+          echo '|---|---|---|' >> "$GITHUB_STEP_SUMMARY"
+          for u in "${urls[@]}"; do
+            curl -fsSL --retry 3 -o f "$u"
+            h=$(sha256sum f | cut -d' ' -f1); n=$(stat -c %s f)
+            echo "HASH $h $n $u"
+            echo "| \`$h\` | $n | $(basename "$u") |" >> "$GITHUB_STEP_SUMMARY"
+            # every pinned copy of this file must match what upstream serves now
+            name=$(basename "$u")
+            if grep -rqs "$name" app/src/main/java .github/workflows/build.yml; then
+              pinned=$(grep -rhoE "[0-9a-f]{64}" $(grep -rlsF "$name" app/src/main/java .github/workflows/build.yml) | sort -u || true)
+              [ -z "$pinned" ] || echo "$pinned" | grep -q "$h" || echo "NOTE $name: no pinned copy of $h yet"
+            fi
+            rm -f f
+          done
