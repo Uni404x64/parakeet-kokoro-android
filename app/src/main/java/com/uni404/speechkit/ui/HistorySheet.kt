@@ -17,6 +17,12 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -44,43 +50,39 @@ import com.uni404.speechkit.data.HistoryItem
 import java.text.DateFormat
 import java.util.Date
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HistoryScreen(vm: AppViewModel) {
+fun HistorySheet(vm: AppViewModel, onDismiss: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var confirmClear by remember { mutableStateOf(false) }
-    var saveOn by remember { mutableStateOf(vm.prefs.saveHistory) }
     val items = remember(vm.historyItems, query) {
         vm.historyItems.filter { query.isBlank() || it.title.contains(query, true) || it.text.contains(query, true) }
     }
-
-    Column(Modifier.fillMaxSize()) {
-        LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (items.isEmpty()) item(key = "empty") {
-                Muted(if (query.isBlank()) "Nothing yet. Transcripts from Files, YouTube and Live land here." else "No matches.")
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).padding(horizontal = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = query, onValueChange = { query = it }, singleLine = true,
+                    modifier = Modifier.weight(1f), placeholder = { Text("Search history") },
+                )
+                TextButton(onClick = { confirmClear = true }, enabled = vm.historyItems.isNotEmpty()) { Text("Clear all") }
             }
-            items(items, key = { it.id }) { HistoryRow(vm, it) }
-        }
-        // Search and settings at the bottom, in thumb reach.
-        Surface(color = LocalSpec.current.surface.c(), tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Muted("${vm.historyItems.size} saved, only on this phone")
-                    Spacer(Modifier.weight(1f))
-                    Text("Save new", style = MaterialTheme.typography.bodySmall)
-                    Spacer(Modifier.width(6.dp))
-                    Switch(checked = saveOn, onCheckedChange = { saveOn = it; vm.prefs.saveHistory = it })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Muted("${vm.historyItems.size} saved, only on this phone")
+                Spacer(Modifier.weight(1f))
+                Text("Save new", style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.width(6.dp))
+                Switch(checked = vm.saveHistoryOn, onCheckedChange = { vm.setSaveHistory(it) })
+            }
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (items.isEmpty()) item(key = "empty") {
+                    Muted(if (query.isBlank()) "Nothing yet. Transcripts and dictation land here." else "No matches.")
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = query, onValueChange = { query = it }, singleLine = true,
-                        modifier = Modifier.weight(1f), placeholder = { Text("Search transcripts") },
-                    )
-                    TextButton(onClick = { confirmClear = true }, enabled = vm.historyItems.isNotEmpty()) { Text("Clear all") }
-                }
+                items(items, key = { it.id }) { HistoryRow(vm, it) }
             }
         }
     }
@@ -99,7 +101,8 @@ private fun HistoryRow(vm: AppViewModel, item: HistoryItem) {
     val ctx = LocalContext.current
     val spec = LocalSpec.current
     var open by remember(item.id) { mutableStateOf(false) }
-    Panel(Modifier.clickable { open = !open }) {
+    // Tap loads the entry into the shared text; the arrow shows it in full here.
+    Panel(Modifier.clickable { vm.loadHistoryText(item.text) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -122,6 +125,7 @@ private fun HistoryRow(vm: AppViewModel, item: HistoryItem) {
             IconButton(onClick = { copyText(ctx, item.text); vm.toast = "Copied" }) { Icon(Icons.Filled.ContentCopy, "Copy") }
             IconButton(onClick = { shareText(ctx, item.text) }) { Icon(Icons.Filled.Share, "Share") }
             IconButton(onClick = { vm.speakFromHistory(item) }) { Icon(Icons.Filled.RecordVoiceOver, "Read aloud") }
+            IconButton(onClick = { open = !open }) { Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, if (open) "Show less" else "Show all") }
             Spacer(Modifier.weight(1f))
             IconButton(onClick = { vm.deleteHistory(item) }) { Icon(Icons.Filled.Delete, "Delete") }
         }
