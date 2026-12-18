@@ -221,6 +221,7 @@ private fun ClipEditor(vm: AppViewModel) {
         while (true) {
             pos = p.currentPosition
             playing = p.isPlaying
+            if (playing) vm.clipProbe(pos)
             if (p.isPlaying && pos >= outMs) {
                 if (loop) p.seekTo(inMs) else { p.pause(); p.seekTo(outMs) }
             }
@@ -258,7 +259,7 @@ private fun ClipEditor(vm: AppViewModel) {
             if (!playing) Icon(Icons.Filled.PlayArrow, "Play", tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(48.dp))
         }
 
-        Timeline(vm, pos, zoomed) { ms -> player?.seekTo(ms); pos = ms }
+        Timeline(vm, pos, zoomed) { ms -> player?.seekTo(ms); pos = ms; vm.clipProbe(ms) }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(ClipTools.clock(vm.clipIn), style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace)

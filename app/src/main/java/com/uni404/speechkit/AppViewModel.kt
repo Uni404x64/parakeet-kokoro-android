@@ -85,6 +85,9 @@ class TranscriptState {
 /** GENERATING = making a file with no playback. */
 enum class SpeakState { IDLE, LOADING, PLAYING, PAUSED, GENERATING }
 
+/** Silence the speech detector waits for before it cuts a chunk (Engine.newVad uses 0.35 s). */
+private const val VAD_MIN_SILENCE_MS = 350f
+
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val ctx get() = getApplication<Application>()
     val prefs = Prefs(app)
@@ -99,6 +102,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var mode by mutableStateOf(Mode.SPEAK)
     var showHistory by mutableStateOf(false)
     var showTelemetry by mutableStateOf(false)
+    /** Live audio numbers for the HUD strip, popover and background. */
+    val telemetry = com.uni404.speechkit.audio.Telemetry(viewModelScope)
+    /** Which chip runs the current speech job, for the HUD badge, and whether it fell back from the NPU. */
+    val backendBadge: Pair<String, Boolean>?
+        get() = when {
+            speakState != SpeakState.IDLE -> "CPU" to false // Kokoro has no NPU path
+            (liveRunning && !liveStarting) || yt.running || files.running ->
+                (if (engine.asrBackend == AsrBackend.NPU) "NPU" else "CPU") to (npuError != null || engine.npuError != null)
+            else -> null
+        }
+
+    /** Plain-text diagnostics for bug reports (the popover's Copy button). */
+    fun diagnostics(): String {
+        val t = telemetry
+        return buildString {
+            appendLine("SpeechKit 404 · build ${BuildConfig.BUILD_NUMBER} · ${BuildConfig.GIT_SHA}")
+            appendLine("Phone: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT}), SoC ${if (android.os.Build.VERSION.SDK_INT >= 31) android.os.Build.SOC_MODEL else "?"}")
+            appendLine("Mode: ${mode.label}; source: ${t.source.value}")
+            appendLine("Input: %.1f dBFS, pitch %s".format(t.db.floatValue, if (t.pitchHz.floatValue > 0f) "%.0f Hz".format(t.pitchHz.floatValue) else "none"))
+            appendLine("Mic: ${t.micName ?: "not recording"}")
+            appendLine("Parakeet: ${engine.asrBackend.label}; NPU wanted ${prefs.useNpu}, eligible ${engine.npuEligible()}${(npuError ?: engine.npuError)?.let { "; NPU error: $it" } ?: ""}")
+            appendLine("Kokoro: CPU, ${prefs.threads} threads; buffered %.1f s".format(t.buffered.floatValue))
+            appendLine("Last speed: ${lastRtf ?: "none yet"}")
+            append("Busy: ${pillText ?: "idle"}")
+        }
+    }
+
+    /** The last job's speed, for the diagnostics popover. */
+    var lastRtf by mutableStateOf<String?>(null)
     /** History's "Save new" switch. Off means nothing lands there by itself. */
     var saveHistoryOn by mutableStateOf(prefs.saveHistory)
         private set
@@ -121,6 +153,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     fun setBackground(effect: Int) { bgEffect = effect; prefs.bgEffect = effect }
     fun setBackgroundIntensity(v: Float, commit: Boolean) { bgIntensity = v; if (commit) prefs.bgIntensity = v }
+    var bgReactive by mutableStateOf(prefs.bgReactive)
+        private set
+    fun setBackgroundReactive(on: Boolean) { bgReactive = on; prefs.bgReactive = on }
+
+    /**
+     * Work that isn't real time (exports, downloads, file transcription, making a file): the
+     * background holds still and dims so it never competes. Live mic and reading aloud aren't
+     * heavy, so the background can move with them.
+     */
+    val heavyJob: Boolean
+        get() = files.running || yt.running || clipBusy || downloading || saving || speakState == SpeakState.GENERATING
 
     /** A short "done" note shown in the status pill for a few seconds. */
     var pillFlash by mutableStateOf<String?>(null)
@@ -519,7 +562,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val chunks = chunkText(prepared.text)
                 val sampleRate = engine.withTts(voice) { it.sampleRate() }
                 if (kind != RunKind.FILE) {
-                    p = Player(ctx, sampleRate).also { pl ->
+                    p = Player(ctx, sampleRate, telemetry).also { pl ->
                         withContext(Dispatchers.Main) { if (myId == runId) player = pl }
                         pl.onFocusPause = { mine { if (player === pl) speakState = SpeakState.PAUSED } }
                         pl.onFinished = {
@@ -581,6 +624,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         lastWav = w.file
                         lastWavKey = wavKey
                         if (pendingSave && kind == RunKind.FILE) { pendingSave = false; saveRequest++ }
+                        lastRtf = "Kokoro on CPU, %.1fx realtime".format(w.seconds / genSec.coerceAtLeast(0.01f))
                         speakStatus = "Made %s of audio in %.1fs (%.1fx realtime)".format(
                             TextFormat.clock(w.seconds), genSec, w.seconds / genSec.coerceAtLeast(0.01f)
                         )
@@ -855,6 +899,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 st.running = false
                 val speedup = if (st.audioSeconds > 0) " (%.1fx realtime)".format(st.audioSeconds / elapsed.coerceAtLeast(0.01f)) else ""
                 st.phase = "Done in %.1fs on %s%s".format(elapsed, engine.asrBackend.label, speedup)
+                if (st.audioSeconds > 0) lastRtf = "Parakeet on %s, %.1fx realtime".format(engine.asrBackend.label, st.audioSeconds / elapsed.coerceAtLeast(0.01f))
                 flash(if (gotText) "Transcribed in %.1fs".format(elapsed) else "No speech found")
                 // Segments are queued to the main thread in order, so they are all in by now.
                 android.util.Log.i("SpeechKit", "$kind: engine $stats; box has ${st.segments.size} parts, ${TextFormat.plain(st.segments).length} chars")
@@ -923,6 +968,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 for (chunk in audio) {
                     tr.accept(chunk)
                     val s = tr.speechNow
+                    telemetry.vadSpeech = s
                     if (s != lastSpeech) { lastSpeech = s; ui { liveSpeech = s } }
                 }
                 tr.finish()
@@ -952,18 +998,44 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT, maxOf(min, 16000 * 4 * 2)
                 )
                 rec.startRecording()
-                val buf = FloatArray(1600) // 100 ms
+                telemetry.micName = runCatching {
+                    rec.routedDevice?.let { d -> "${d.productName}".ifBlank { "Mic" } + micKind(d.type) }
+                }.getOrNull()
+                val tel = telemetry
+                val meter = com.uni404.speechkit.audio.LevelMeter(16000)
+                val buf = FloatArray(512) // 32 ms: the meter updates about 30 times a second
                 var lastUi = 0L
+                var quietMs = 0
+                var floor = -60f
+                var wasSpeech = false
                 while (isActive) {
                     val n = rec.read(buf, 0, buf.size, AudioRecord.READ_BLOCKING)
                     if (n <= 0) continue
                     val chunk = buf.copyOf(n)
                     if (audio.trySend(chunk).isFailure) break
+                    // HUD meter: level, clipping, pitch, and the speech detector's countdown
+                    meter.process(buf, 0, n)
                     val now = SystemClock.elapsedRealtime()
+                    tel.rawLevel = meter.level
+                    tel.rawDb = meter.db
+                    tel.rawPitchHz = meter.pitchHz
+                    if (meter.peak >= 0.98f) tel.rawClipAt = now
+                    floor = if (meter.db < floor) meter.db else floor + 0.05f
+                    val quiet = meter.db < maxOf(floor + 8f, -55f)
+                    val speech = tel.vadSpeech
+                    if (speech) {
+                        quietMs = if (quiet) quietMs + n * 1000 / 16000 else 0
+                        tel.rawGate = (1f - quietMs / (VAD_MIN_SILENCE_MS)).coerceIn(0f, 1f)
+                    } else {
+                        if (wasSpeech) tel.rawCommitAt = now
+                        quietMs = 0
+                        tel.rawGate = -1f
+                    }
+                    wasSpeech = speech
+                    tel.poke(com.uni404.speechkit.audio.Telemetry.Source.MIC)
                     if (now - lastUi > 80) {
                         lastUi = now
-                        var peak = 0f
-                        for (v in chunk) { val a = kotlin.math.abs(v); if (a > peak) peak = a }
+                        val peak = meter.peak
                         ui { liveLevel = peak }
                     }
                 }
@@ -972,12 +1044,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 runCatching { rec?.stop() }
                 rec?.release()
+                telemetry.vadSpeech = false
+                telemetry.end(com.uni404.speechkit.audio.Telemetry.Source.MIC)
                 audio.close() // Parakeet finishes what's queued, then stops
             }
         }
     }
 
     fun stopLive() { liveRecJob?.cancel() }
+
+    private fun micKind(type: Int): String = when (type) {
+        android.media.AudioDeviceInfo.TYPE_BUILTIN_MIC -> " (built-in)"
+        android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO, android.media.AudioDeviceInfo.TYPE_BLE_HEADSET -> " (Bluetooth)"
+        android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET, android.media.AudioDeviceInfo.TYPE_USB_HEADSET,
+        android.media.AudioDeviceInfo.TYPE_USB_DEVICE -> " (wired/USB)"
+        else -> ""
+    }
 
     fun clearLive() { if (!liveRunning) liveSegments.clear() }
 
@@ -1119,6 +1201,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var clipWave by mutableStateOf<FloatArray?>(null)
         private set
+    /** Fine loudness of the loaded source, for the HUD's silence meter (not drawn directly). */
+    @Volatile private var clipEnv: ClipTools.Loudness? = null
+
+    /** Clip: show the source's loudness at [ms] (playhead, scrub or trim handle) in the HUD strip. */
+    fun clipProbe(ms: Long) {
+        val l = clipEnv ?: return
+        val i = (ms / l.stepMs).toInt()
+        if (i < 0 || i >= l.env.size) return
+        // the loudest of the slice and its neighbours, so a cut never lands on a word's edge unseen
+        var pk = l.env[i]
+        if (i > 0) pk = maxOf(pk, l.env[i - 1])
+        if (i + 1 < l.env.size) pk = maxOf(pk, l.env[i + 1])
+        telemetry.probeClip(pk)
+    }
 
     /** Downloading a video for Clip: progress 0..1, or -1 while yt-dlp starts. */
     var clipLoading by mutableStateOf(false)
@@ -1237,9 +1333,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (info != null && info.hasVideo) {
                     val frames = ClipTools.filmstrip(ctx, uri, info.durationMs, 10, 96) { job?.isActive == false }
                     withContext(Dispatchers.Main) { if (clipSource == uri) clipFrames = frames }
-                } else if (info != null) {
-                    val w = ClipTools.waveform(ctx, uri, info.durationMs, 160) { job?.isActive == false }
-                    withContext(Dispatchers.Main) { if (clipSource == uri) clipWave = w }
+                }
+                if (info != null) {
+                    // Audio bars for audio-only sources; the fine envelope feeds the HUD's silence meter.
+                    val l = ClipTools.loudness(ctx, uri, info.durationMs, 160) { job?.isActive == false }
+                    withContext(Dispatchers.Main) {
+                        if (clipSource == uri) {
+                            if (!info.hasVideo) clipWave = l?.bars
+                            clipEnv = l?.takeIf { e -> e.env.any { it > 0f } }
+                        }
+                    }
                 }
             }
         }
@@ -1258,6 +1361,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         clipMarks.clear()
         clipFrames = emptyList()
         clipWave = null
+        clipEnv = null
         if (deleteCache && was?.scheme == "file") viewModelScope.launch(Dispatchers.IO) { ClipTools.cacheDir(ctx).deleteRecursively() }
     }
 
@@ -1267,6 +1371,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun nudgeClip(deltaMs: Long) {
         if (clipNudgeIn) { moveClipIn(clipIn + deltaMs); clipPlayer?.seekTo(clipIn) }
         else { moveClipOut(clipOut + deltaMs); clipPlayer?.seekTo((clipOut - 1500).coerceAtLeast(clipIn)) }
+        clipProbe(if (clipNudgeIn) clipIn else clipOut)
     }
 
     fun addClipMark() {
