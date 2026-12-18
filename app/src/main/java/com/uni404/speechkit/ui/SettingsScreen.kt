@@ -80,20 +80,24 @@ private fun parseHex(s: String): Long? {
     return if (t.length == 6) 0xFF000000L or n else n
 }
 
-private enum class Section(val label: String) { LOOK("Appearance"), ENGINE("Engine"), WORDS("Pronunciations") }
+private enum class Section(val label: String) { LOOK("Appearance"), ENGINE("Engine") }
 
 @Composable
-fun SettingsScreen(vm: AppViewModel) {
+fun SettingsScreen(vm: AppViewModel, scroll: androidx.compose.foundation.ScrollState) {
     var section by rememberSaveable { mutableStateOf(Section.LOOK) }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Section.entries.forEach { s -> FilterChip(selected = section == s, onClick = { section = s }, label = { Text(s.label) }) }
+    DockedTab(scroll, dock = {
+        // Section switch at the bottom, in thumb reach.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Section.entries.forEach { s ->
+                FilterChip(selected = section == s, onClick = { section = s }, label = { Text(s.label) }, modifier = Modifier.weight(1f))
+            }
         }
+    }) {
         when (section) {
             Section.LOOK -> AppearanceSection(vm)
             Section.ENGINE -> EngineSection(vm)
-            Section.WORDS -> PronunciationSection(vm)
         }
+        Muted("Word pronunciations moved to the Speak tab: tap an underlined word, or open ⋮ > Pronunciations.")
     }
 }
 
@@ -179,26 +183,6 @@ private fun AppearanceSection(vm: AppViewModel) {
             }
             Muted("Everything here is saved on the phone and comes back next time you open the app.")
         }
-    }
-}
-
-@Composable
-private fun PronunciationSection(vm: AppViewModel) {
-    LaunchedEffect(Unit) { vm.loadCustomLexicon() }
-    var text by remember(vm.customLexicon) { mutableStateOf(vm.customLexicon) }
-    Panel {
-        SectionTitle("Pronunciations")
-        Muted("Teach Kokoro words it doesn't know. One per line:\n  Uni = you knee   (say it like these words)\n  Uni || j ˈ u n i   (exact phonemes)\nLines starting with # are notes.")
-        OutlinedTextField(
-            value = text, onValueChange = { text = it },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp),
-            textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { vm.saveCustomLexicon(text) }, enabled = text != vm.customLexicon) { Text("Save") }
-            OutlinedButton(onClick = { text = vm.customLexicon }, enabled = text != vm.customLexicon) { Text("Undo changes") }
-        }
-        Muted("Numbers, money, dates, times and acronyms like NPU or APK are handled for you. Words Kokoro skips show up under the Speak button after reading.")
     }
 }
 
@@ -366,7 +350,7 @@ private fun KokoroQuality(vm: AppViewModel, locked: Boolean) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RadioButton(
                 selected = inUse,
-                onClick = { vm.setKokoroHq(hq) },
+                onClick = { vm.chooseKokoroHq(hq) },
                 enabled = !locked && !vm.downloading,
             )
             Column(Modifier.weight(1f)) {

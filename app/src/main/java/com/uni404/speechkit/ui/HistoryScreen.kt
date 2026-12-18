@@ -1,5 +1,7 @@
 package com.uni404.speechkit.ui
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -51,33 +53,36 @@ fun HistoryScreen(vm: AppViewModel) {
         vm.historyItems.filter { query.isBlank() || it.title.contains(query, true) || it.text.contains(query, true) }
     }
 
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item(key = "header") {
-            Panel {
-                SectionTitle("History")
+    Column(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (items.isEmpty()) item(key = "empty") {
+                Muted(if (query.isBlank()) "Nothing yet. Transcripts from Files, YouTube and Live land here." else "No matches.")
+            }
+            items(items, key = { it.id }) { HistoryRow(vm, it) }
+        }
+        // Search and settings at the bottom, in thumb reach.
+        Surface(color = LocalSpec.current.surface.c(), tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Save new transcripts", Modifier.weight(1f))
+                    Muted("${vm.historyItems.size} saved, only on this phone")
+                    Spacer(Modifier.weight(1f))
+                    Text("Save new", style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.width(6.dp))
                     Switch(checked = saveOn, onCheckedChange = { saveOn = it; vm.prefs.saveHistory = it })
                 }
-                OutlinedTextField(
-                    value = query, onValueChange = { query = it }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(), placeholder = { Text("Search transcripts") },
-                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Muted("${vm.historyItems.size} saved, stored only on this phone")
-                    Spacer(Modifier.weight(1f))
+                    OutlinedTextField(
+                        value = query, onValueChange = { query = it }, singleLine = true,
+                        modifier = Modifier.weight(1f), placeholder = { Text("Search transcripts") },
+                    )
                     TextButton(onClick = { confirmClear = true }, enabled = vm.historyItems.isNotEmpty()) { Text("Clear all") }
                 }
             }
         }
-        if (items.isEmpty()) item(key = "empty") {
-            Muted(if (query.isBlank()) "Nothing yet. Transcripts from Files, YouTube and Live land here." else "No matches.")
-        }
-        items(items, key = { it.id }) { HistoryRow(vm, it) }
     }
 
     if (confirmClear) AlertDialog(

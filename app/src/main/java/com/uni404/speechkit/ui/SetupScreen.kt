@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,15 +29,21 @@ fun SetupScreen(vm: AppViewModel) {
             if (vm.downloading) {
                 DownloadRows(vm)
                 Muted("Unpacking takes a minute or two after each download finishes. The moving bar means it's still working.")
+            } else if (vm.npuOffered) {
+                // Snapdragon 8 Elite: offer the NPU pack right here, so nobody has to hunt for it.
+                Muted("Your phone has a Snapdragon 8 Elite. The optional NPU pack (about ${Models.PARAKEET_NPU_SM8750.approxMb} MB more) makes transcription faster. You can add or remove it later in Settings > Engine.")
+                Button(onClick = { vm.downloadCore(withNpu = true) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Download with the NPU pack (about ${mb + Models.PARAKEET_NPU_SM8750.approxMb} MB)")
+                }
+                OutlinedButton(onClick = { vm.downloadCore() }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Skip the NPU pack (about $mb MB)")
+                }
             } else {
                 Button(onClick = { vm.downloadCore() }, modifier = Modifier.fillMaxWidth()) {
                     Text(if (vm.downloadError != null) "Try again" else "Download models")
                 }
             }
             vm.downloadError?.let { Text("Download stopped: $it", color = MaterialTheme.colorScheme.error) }
-        }
-        if (Models.isSm8750() && vm.engine.apkHasQnn()) {
-            Muted("Your phone has a Snapdragon 8 Elite. Once this finishes, the Settings tab has an optional NPU pack that speeds up transcription.")
         }
     }
 }

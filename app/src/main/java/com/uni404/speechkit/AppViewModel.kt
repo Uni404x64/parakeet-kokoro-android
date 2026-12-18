@@ -119,7 +119,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var downloadError by mutableStateOf<String?>(null)
     var npuPackInstalled by mutableStateOf(Models.isInstalled(app, Models.PARAKEET_NPU_SM8750))
 
-    fun downloadCore() = downloadPacks(Models.missingCore(ctx))
+    fun downloadCore(withNpu: Boolean = false) = downloadPacks(
+        Models.missingCore(ctx) + if (withNpu && npuOffered) listOf(Models.PARAKEET_NPU_SM8750) else emptyList()
+    ) { ok -> if (ok && withNpu) { prefs.useNpu = true; useNpu = true } }
+
+    /** This phone and build can use the NPU pack and it isn't installed yet. */
+    val npuOffered: Boolean
+        get() = Models.isSm8750() && engine.apkHasQnn() && !Models.isInstalled(ctx, Models.PARAKEET_NPU_SM8750)
 
     // Kokoro quality: standard (int8) or high quality (full precision)
     var kokoroHq by mutableStateOf(prefs.kokoroHq)
@@ -136,7 +142,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Switch voice quality. Downloads the high-quality model first if it isn't here yet. */
-    fun setKokoroHq(on: Boolean) {
+    fun chooseKokoroHq(on: Boolean) {
         val pack = if (on) Models.KOKORO_HQ else Models.KOKORO
         if (!Models.isInstalled(ctx, pack)) {
             downloadPacks(listOf(pack)) { ok -> if (ok) { prefs.kokoroHq = on; kokoroHq = on; engineChange {} } }
@@ -221,10 +227,114 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var speakJob: Job? = null
     @Volatile private var stopSpeaking = false
 
-    fun setVoice(id: Int) { voiceId = id; prefs.voiceId = id }
+    fun setVoice(id: Int) { val accentChanged = Voices.byId(id).british != Voices.byId(voiceId).british; voiceId = id; prefs.voiceId = id; if (accentChanged) scanWords(0) }
     fun setSpeedValue(v: Float) { speed = v }
     fun commitSpeed() { prefs.speed = speed }
-    fun updateSpeakText(t: String) { speakText = t; prefs.lastText = t }
+    fun updateSpeakText(t: String) { speakText = t; prefs.lastText = t; scanWords() }
+
+    // ---- words Kokoro doesn't know, found while typing (underlined in the text box)
+    private var scanJob: Job? = null
+
+    /** Looks for unknown words a moment after typing stops. */
+    fun scanWords(delayMs: Long = 700) {
+        scanJob?.cancel()
+        val text = speakText
+        val british = Voices.byId(voiceId).british
+        scanJob = viewModelScope.launch(Dispatchers.Default) {
+            kotlinx.coroutines.delay(delayMs)
+            if (text.isBlank()) { ui { unknownWords.clear(); guessedWords.clear() }; return@launch }
+            val r = runCatching { engine.textPrep.prepare(text, british) }.getOrNull() ?: return@launch
+            ui {
+                if (speakText != text) return@ui
+                unknownWords.clear(); unknownWords.addAll(r.unknown.distinctBy { it.lowercase() })
+                guessedWords.clear(); guessedWords.addAll(r.guessed.distinctBy { it.lowercase() })
+            }
+        }
+    }
+
+    /** Says [soundsLike] in the current voice, so a fix can be heard before saving. */
+    fun previewSaying(soundsLike: String) {
+        if (soundsLike.isBlank()) return
+        if (speakState != SpeakState.IDLE) stopSpeak()
+        runSpeech(soundsLike, Voices.byId(voiceId), Mode.SAMPLE)
+    }
+
+    // ---- one Save button: makes the file (without playing) if needed, then asks where
+    private var lastWavKey: String? = null
+    private var pendingSave = false
+    /** Goes up by one each time the screen should open the "save as" picker. */
+    var saveRequest by mutableStateOf(0)
+        private set
+
+    private fun audioKey(text: String, sid: Int, sp: Float) = "${text.trim().hashCode()}|${text.length}|$sid|$sp"
+
+    /** True when the last audio matches the text, voice and speed on screen. */
+    val audioIsCurrent: Boolean get() = lastWav?.exists() == true && lastWavKey == audioKey(speakText, voiceId, speed)
+
+    fun saveAs(f: SaveFormat) {
+        setSaveFormatValue(f)
+        if (audioIsCurrent) { saveRequest++; return }
+        val text = speakText.trim()
+        if (text.isEmpty() || speakState != SpeakState.IDLE) return
+        pendingSave = true
+        runSpeech(text, Voices.byId(voiceId), Mode.FILE)
+    }
+
+    // ---- playback of the finished audio with a seek bar
+    private var wavPlayer: android.media.MediaPlayer? = null
+    private var wavTick: Job? = null
+    var wavPlaying by mutableStateOf(false)
+        private set
+    var wavPosMs by mutableStateOf(0)
+        private set
+    var wavDurMs by mutableStateOf(0)
+        private set
+
+    private fun ensureWavPlayer(): android.media.MediaPlayer? {
+        wavPlayer?.let { return it }
+        val f = lastWav ?: return null
+        return runCatching {
+            android.media.MediaPlayer().apply {
+                setAudioAttributes(
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build()
+                )
+                setDataSource(f.absolutePath)
+                prepare()
+                setOnCompletionListener { wavPlaying = false; wavPosMs = wavDurMs; wavTick?.cancel() }
+            }
+        }.getOrNull()?.also { wavPlayer = it; wavDurMs = it.duration }
+    }
+
+    /** Length of the last audio in ms, read without starting playback. */
+    fun loadWavInfo() { if (lastWav != null && wavDurMs == 0) ensureWavPlayer() }
+
+    fun toggleWavPlay() {
+        if (speakState != SpeakState.IDLE) stopSpeak()
+        val mp = ensureWavPlayer() ?: return
+        if (mp.isPlaying) { mp.pause(); wavPlaying = false; wavTick?.cancel(); return }
+        if (wavPosMs >= wavDurMs - 50) { mp.seekTo(0); wavPosMs = 0 }
+        mp.start(); wavPlaying = true
+        wavTick?.cancel()
+        wavTick = viewModelScope.launch {
+            while (true) { wavPlayer?.let { if (it.isPlaying) wavPosMs = it.currentPosition }; kotlinx.coroutines.delay(200) }
+        }
+    }
+
+    fun pauseWav() { wavPlayer?.let { if (it.isPlaying) it.pause() }; wavPlaying = false; wavTick?.cancel() }
+
+    /** Drag on the seek bar: move the position shown. */
+    fun scrubWav(ms: Int) { wavPosMs = ms }
+    /** Let go of the seek bar: jump there. */
+    fun seekWav(ms: Int) { ensureWavPlayer()?.seekTo(ms); wavPosMs = ms }
+
+    fun releaseWavPlayer() {
+        wavTick?.cancel()
+        wavPlayer?.runCatching { stop(); release() }
+        wavPlayer = null
+        wavPlaying = false; wavPosMs = 0; wavDurMs = 0
+    }
     fun setSaveFormatValue(f: SaveFormat) { saveFormat = f; prefs.saveFormat = f.name }
 
     /** Read the text aloud (and keep a copy), or with [fileOnly] just make the audio file. */
@@ -237,6 +347,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Plays a short line in [v]'s voice. Doesn't touch the text box or the saved audio. */
     fun sampleVoice(v: Voice) {
         if (speakState != SpeakState.IDLE) stopSpeak()
+        pauseWav()
         val line = when {
             v.language.endsWith("English") -> "Hi, I'm ${v.name}. This is how I sound reading your text."
             else -> "Hi, I'm ${v.name}. This voice works best with English text in this app."
@@ -257,6 +368,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         speakStatus = if (mode == Mode.SAMPLE) "Playing a sample of ${voice.name}…" else "Warming up Kokoro…"
         speakProgress = 0f
         val speedNow = speed
+        val wavKey = audioKey(text, voice.sid, speedNow)
+        if (mode != Mode.SAMPLE) releaseWavPlayer() else pauseWav()
         speakJob = viewModelScope.launch(Dispatchers.Default) {
             var wav: WavWriter? = null
             var p: Player? = null
@@ -330,12 +443,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     if (myId != runId) return@withContext
                     if (keep && w != null) {
                         lastWav = w.file
+                        lastWavKey = wavKey
+                        if (pendingSave && mode == Mode.FILE) { pendingSave = false; saveRequest++ }
                         speakStatus = "Made %s of audio in %.1fs (%.1fx realtime)".format(
                             TextFormat.clock(w.seconds), genSec, w.seconds / genSec.coerceAtLeast(0.01f)
                         )
                     }
                     if (player == null || mode == Mode.FILE) speakState = SpeakState.IDLE
                     if (mode == Mode.SAMPLE && !stopSpeaking) speakStatus = ""
+                    if (!keep && mode == Mode.FILE) pendingSave = false
                 }
             } catch (t: Throwable) {
                 runCatching { wav?.close() }
@@ -435,13 +551,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         customLexicon = text
         viewModelScope.launch(Dispatchers.IO) {
             engine.textPrep.saveCustom(text)
-            withContext(Dispatchers.Main) { toast = "Pronunciations saved" }
+            withContext(Dispatchers.Main) { toast = "Pronunciations saved"; scanWords(0) }
         }
     }
 
     fun addSoundsLike(word: String, soundsLike: String) {
         if (word.isBlank() || soundsLike.isBlank()) return
-        unknownWords.remove(word); guessedWords.remove(word)
+        unknownWords.removeAll { it.equals(word, true) }; guessedWords.removeAll { it.equals(word, true) }
         viewModelScope.launch(Dispatchers.IO) {
             engine.textPrep.addSoundsLike(word.trim(), soundsLike.trim())
             val t = engine.textPrep.customText()
@@ -801,6 +917,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         stopSpeaking = true
         player?.stop()
         liveRecJob?.cancel()
+        releaseWavPlayer()
         super.onCleared()
     }
 }
+
