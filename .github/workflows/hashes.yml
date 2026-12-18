@@ -1,7 +1,7 @@
 name: Checksums
 # Downloads every upstream file the app or CI pulls in and prints its SHA-256, so the
 # hashes pinned in Models.kt and build.yml always come from the real files.
-# With "verify" ticked it also fails if a pinned hash no longer matches upstream.
+# It also notes any file whose pinned hash no longer matches what upstream serves.
 on:
   workflow_dispatch:
 
