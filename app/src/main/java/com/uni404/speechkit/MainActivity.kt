@@ -51,6 +51,11 @@ import com.uni404.speechkit.ui.HistorySheet
 import com.uni404.speechkit.ui.HudTopBar
 import com.uni404.speechkit.ui.LocalSpec
 import com.uni404.speechkit.ui.HudStrip
+import com.uni404.speechkit.ui.pitchTint
+import com.uni404.speechkit.audio.Telemetry
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import com.uni404.speechkit.ui.SettingsSheet
 import com.uni404.speechkit.ui.SetupScreen
 import com.uni404.speechkit.ui.SpeakScreen
@@ -111,8 +116,23 @@ private fun Root(vm: AppViewModel) {
             Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
                 HudTopBar(vm, position = { pager.currentPage + pager.currentPageOffsetFraction })
                 HudStrip(vm, onTap = { vm.showTelemetry = !vm.showTelemetry })
+                val cardShape = MaterialTheme.shapes.large
+                val hsv = remember { FloatArray(3) }
                 Surface(
-                    modifier = Modifier.weight(1f).fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 8.dp),
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 8.dp)
+                        // Live mic: the card's edge glows with your voice (drawn only, no recomposition).
+                        .drawWithContent {
+                            drawContent()
+                            val t = vm.telemetry
+                            if (t.source.value == Telemetry.Source.MIC) {
+                                val l = t.level.floatValue
+                                if (l > 0.03f) drawOutline(
+                                    cardShape.createOutline(size, layoutDirection, this),
+                                    color = pitchTint(spec.accent.c(), t.pitchShift.floatValue, hsv).copy(alpha = (l * 0.8f).coerceAtMost(0.8f)),
+                                    style = Stroke((1f + l * 2.5f).dp.toPx()),
+                                )
+                            }
+                        },
                     shape = MaterialTheme.shapes.large,
                     color = spec.surface.c().copy(alpha = 0.86f),
                     contentColor = spec.text.c(),

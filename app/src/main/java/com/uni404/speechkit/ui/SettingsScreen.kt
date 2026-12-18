@@ -128,7 +128,14 @@ private fun BackgroundPanel(vm: AppViewModel) {
             "Intensity", "%d%%".format((vm.bgIntensity * 100).roundToInt()), vm.bgIntensity, 0.1f..1f,
             { vm.setBackgroundIntensity(vm.bgIntensity, true) },
         ) { vm.setBackgroundIntensity(it, false) }
-        Muted("It pauses while the app is in the background and dims while the engine works, so it never slows a job down.")
+        if (vm.bgEffect != 0) Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Audio-reactive background", style = MaterialTheme.typography.bodyMedium)
+                Muted("Pulses with your voice while you dictate, and with Kokoro while it reads.")
+            }
+            Switch(checked = vm.bgReactive, onCheckedChange = { vm.setBackgroundReactive(it) })
+        }
+        Muted("It pauses while the app is in the background and holds still, dimmed, during exports, downloads and file transcription, so it never slows a job down.")
     }
 }
 
