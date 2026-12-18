@@ -17,11 +17,15 @@ jobs:
           curl -fsS -o src/ui-$U-sources.jar "$G/androidx/compose/ui/ui-android/$U/ui-android-$U-sources.jar" || true
           ls -la src
           cd src && for j in *.jar; do unzip -oq "$j" -d x; done
-          find x -name '*.kt' | grep -iE 'pager/(Pager|LazyLayoutPager|PagerState|PagerBringIntoView)|ModalBottomSheet|SheetDefaults|BottomSheet.kt|Scrollable.kt$|ScrollingLogic' 
-          for f in $(find x -name '*.kt' | grep -E 'pager/LazyLayoutPager.kt|pager/Pager.kt$'); do echo "##### $f"; grep -n "userScrollEnabled\|bringIntoView\|BringIntoView\|scrollable(\|overscroll" "$f"; done
-          f=$(find x -name 'PagerState.kt' | head -1); echo "##### $f"; grep -n "fun animateScrollToPage" -A60 "$f" | head -90; grep -n "settledPage\|isScrollInProgress" "$f" | head -30
-          for f in $(find x -name '*.kt' | grep -E 'material3/.*(ModalBottomSheet|SheetDefaults).kt'); do echo "##### $f"; grep -n "NestedScrollConnection" -A55 "$f" | head -80; done
-          f=$(find x -path '*gestures/Scrollable.kt' | head -1); echo "##### $f"; grep -n "fun update(" -A40 "$f" | head -70
+          P=x/commonMain/androidx/compose/foundation
+          echo "##### LazyLayoutPager 130-215"; sed -n 130,215p $P/pager/LazyLayoutPager.kt
+          echo "##### Pager.kt 555-600"; sed -n 555,600p $P/pager/Pager.kt
+          echo "##### Scrollable update 471-520"; sed -n 471,520p $P/gestures/Scrollable.kt
+          echo "##### ScrollingLogic.update"; grep -n "fun update(" -A40 $P/gestures/Scrollable.kt | sed -n '/ScrollingLogic\|scrollableState: ScrollableState/,+40p' | head -50
+          f=$(grep -rln "fun LazyLayoutScrollScope.animateScrollToPage\|animateScrollToPage(" $P/lazy/layout/*.kt | head -1); echo "##### $f"; grep -n "animateScrollToPage" -A70 $f | head -100
+          M=x/commonMain/androidx/compose/material3
+          echo "##### SheetDefaults 470-520"; sed -n 470,520p $M/SheetDefaults.kt
+          echo "##### ModalBottomSheet 230-295"; sed -n 230,295p $M/ModalBottomSheet.kt
       - uses: actions/upload-artifact@v4
         with:
           name: compose-sources
