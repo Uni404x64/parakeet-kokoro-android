@@ -11,6 +11,8 @@ Built on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (native C++), with
 2. Download the `.apk` file (`SpeechKit404-buildN-npu.apk`, about 80 MB) and open it. Android asks once to allow installs from your browser.
 3. First launch asks which voice model you want (it suggests one based on your phone's memory) and downloads the models once, about 600 to 800 MB. Wi-Fi recommended. After that everything works offline except YouTube downloads.
 
+What changed in each build: see the [changelog](CHANGELOG.md).
+
 Updates install over the top and keep your history, themes and pronunciations. If you have build 7 or build 13, uninstall it once first: the signing key changed (see Troubleshooting).
 
 **Can't find something, or something looks broken?** The [user guide](docs/USER_GUIDE.md) walks through every mode, button, menu and setting, with an "I can't find…" table and troubleshooting. AI assistants: read that page to help someone use the app.

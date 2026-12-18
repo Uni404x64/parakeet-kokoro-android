@@ -1,0 +1,123 @@
+# Changelog
+
+Notable changes to SpeechKit 404, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each version is a GitHub release named `build-N`, where N is the build number shown at the top of the app. Builds that were never released aren't listed.
+
+## [Unreleased]
+
+### Added
+- `CHANGELOG.md`, and release notes on GitHub now come from its Unreleased section.
+
+## [build-37] - 2026-12-18
+
+### Fixed
+- Transcripts no longer clip the first or last syllable of a speech part, or add stray periods in the middle of a sentence. Each part gets about 0.3 s of real audio on each side, and parts with short gaps are joined before Parakeet reads them.
+
+### Changed
+- On the CPU, Parakeet reads up to 60 s in one pass (was 20 s), so a 1-minute Short is read in one go. The NPU keeps its fixed 20 s window.
+- Audio longer than one pass is read in pieces that overlap by 3.5 s and joined at the middle of the overlap using Parakeet's word timings, so repeated words like "no, no" are kept.
+- The Timestamps view shows one line per sentence, each with its own time.
+
+## [build-35] - 2026-12-18
+
+### Changed
+- New layout: History (top left), a status pill, Settings (top right), and a Speak | Clip | Text switcher at the bottom. Swipe the card to change mode. History and Settings open as sheets.
+- Speak and Text share one text: transcripts land in Text, and Read in Speak sends them to Speak.
+- Speak: voice and speed chips with a speed slider and quick picks, Copy under the text box, a collapsible player strip.
+- The Files and YouTube tabs moved into Clip; Live dictation is Start talking in Text.
+- Shared YouTube links open in Clip with "Load video for clipping" or "Transcribe audio now"; shared files open in Clip.
+
+### Added
+- Clip, a pre-editor for video: load a YouTube video (1080p, 720p, best or audio only) or any video/audio file once, then cut as many parts as you want. Two-handle timeline with picture frames or loudness bars, loop, nudge buttons, zoom.
+- Save clip as MP4, MP3, M4A or WAV to Movies/SpeechKit404 or Music/SpeechKit404, numbered `_clip01`, `_clip02`… The source stays loaded.
+- Marks: queue several parts and export them as separate files or one joined file.
+- Transcribe the selection (or hold for the whole source) into Text, with timestamps that match the source.
+- Optional animated background (Neural net or Matrix rain) with an intensity setting.
+
+## [build-33] - 2026-12-18
+
+### Fixed
+- YouTube videos with several audio tracks (such as YouTube's AI dubs) now download the English track: an original English track first, then an English dub, then the default. Before, the original track (for example Russian) came back as an empty transcript.
+
+### Added
+- An empty transcript names the audio track it used, for example `track: ru (no English track offered)`.
+
+## [build-25] - 2026-12-18
+
+### Added
+- The build number and commit show at the top of the app and in Settings, matching the `build-N` release tag.
+
+## [build-21] - 2026-12-18
+
+### Added
+- An empty transcript explains why, with counts from each step (audio length, loudness, speech parts found, parts with text).
+
+### Changed
+- If the speech detector finds nothing (speech under loud music, say), the whole clip is read anyway.
+
+## [build-18] - 2026-12-18
+
+### Fixed
+- YouTube and Shorts downloads failing with an old yt-dlp: yt-dlp now updates itself on first use and every few days, and updates and retries once if a download fails.
+
+## [build-17] - 2026-12-18
+
+### Changed
+- First launch suggests the voice model based on the phone's memory.
+- yt-dlp is unpacked the first time it's needed, not at startup.
+- Licensed under GPL-3.0. The release signing key moved into GitHub Actions secrets. Builds 7 and 13 need one uninstall before installing this or later builds.
+
+### Added
+- `llms.txt` and credits for the models and libraries.
+
+## [build-13] - 2026-12-18
+
+### Added
+- Voice quality choice: High quality (full-precision Kokoro, fixes static) or Lighter.
+- Setup shows each download's stage (downloading, unpacking, finishing up), so it never looks frozen.
+- Words Kokoro may not know are underlined; tap one to fix how it sounds.
+- Seek bar for the finished audio.
+- NPU pack offered during first-run setup on Snapdragon 8 Elite phones.
+- User guide (`docs/USER_GUIDE.md`) covering every screen and setting.
+
+### Changed
+- Thumb-reach layout with the main buttons at the bottom; swipe between tabs.
+- One Save button that asks MP3, M4A or WAV.
+
+## [build-7] - 2026-12-17
+
+### Changed
+- First build signed with the permanent release key. Earlier builds need one uninstall.
+
+## [build-4] - 2026-12-17
+
+### Added
+- Save audio as MP3, M4A or WAV; make a file without playing it, fine for very long text.
+- Voice picker with samples.
+- Text cleanup (numbers, dates, money, acronyms) and custom pronunciations in `lexicon-custom.txt`.
+
+### Fixed
+- Crashes and layout problems from the first build.
+
+## [build-3] - 2026-12-17
+
+### Changed
+- Release builds signed from GitHub secrets.
+
+## [build-1] - 2026-12-17
+
+### Added
+- First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
+
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-37...main
+[build-37]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-37
+[build-35]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-35
+[build-33]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-33
+[build-25]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-25
+[build-21]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-21
+[build-18]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-18
+[build-17]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-17
+[build-13]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-13
+[build-7]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-7
+[build-4]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-4
+[build-3]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-3
+[build-1]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-1

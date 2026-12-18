@@ -162,6 +162,15 @@ jobs:
         run: |
           latest=--latest=false
           [ "$KIND" = npu ] && latest=--latest
+          # Release notes: the Unreleased section of CHANGELOG.md, or GitHub's own list if it's empty.
+          awk '/^## \[Unreleased\]/{on=1;next} /^## \[/{on=0} on' CHANGELOG.md 2>/dev/null | sed '/^[[:space:]]*$/N;/^\n$/D' > notes.md || true
+          if grep -q '[^[:space:]]' notes.md; then
+            { echo "## What's new"; cat notes.md; echo; } > body.md
+            gen=""
+          else
+            : > body.md; gen=--generate-notes
+          fi
+          echo "Install the .apk on your phone; it installs over earlier builds. Built from ${GITHUB_SHA::7}. Full history: [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/main/CHANGELOG.md)." >> body.md
           gh release create "build-${GITHUB_RUN_NUMBER}" "${{ steps.apk.outputs.file }}" \
             --title "SpeechKit 404 build ${GITHUB_RUN_NUMBER} (${KIND})" \
-            --notes "Install the .apk on your phone. Built from ${GITHUB_SHA::7}." $latest
+            --notes-file body.md $gen $latest
