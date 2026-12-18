@@ -1254,11 +1254,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private val minClipMs = 100L
-    fun setClipIn(ms: Long) { clipIn = ms.coerceIn(0L, (clipOut - minClipMs).coerceAtLeast(0L)); clipNudgeIn = true }
-    fun setClipOut(ms: Long) { clipOut = ms.coerceIn(clipIn + minClipMs, clipDurationMs); clipNudgeIn = false }
+    fun moveClipIn(ms: Long) { clipIn = ms.coerceIn(0L, (clipOut - minClipMs).coerceAtLeast(0L)); clipNudgeIn = true }
+    fun moveClipOut(ms: Long) { clipOut = ms.coerceIn(clipIn + minClipMs, clipDurationMs); clipNudgeIn = false }
     fun nudgeClip(deltaMs: Long) {
-        if (clipNudgeIn) { setClipIn(clipIn + deltaMs); clipPlayer?.seekTo(clipIn) }
-        else { setClipOut(clipOut + deltaMs); clipPlayer?.seekTo((clipOut - 1500).coerceAtLeast(clipIn)) }
+        if (clipNudgeIn) { moveClipIn(clipIn + deltaMs); clipPlayer?.seekTo(clipIn) }
+        else { moveClipOut(clipOut + deltaMs); clipPlayer?.seekTo((clipOut - 1500).coerceAtLeast(clipIn)) }
     }
 
     fun addClipMark() {
