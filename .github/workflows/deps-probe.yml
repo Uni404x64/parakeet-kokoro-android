@@ -18,13 +18,12 @@ jobs:
           ls -la src
           cd src && for j in *.jar; do unzip -oq "$j" -d x; done
           P=x/commonMain/androidx/compose/foundation
-          M=x/commonMain/androidx/compose/material3
-          f=$(grep -rl "class DefaultPagerNestedScrollConnection\|PagerNestedScrollConnection" $P/pager | head -1); echo "##### $f"; grep -n "class .*NestedScrollConnection" -A70 $f | head -90
-          f=$(grep -rl "fun Modifier.dragDirectionDetector" $P | head -1); echo "##### $f"; grep -n "fun Modifier.dragDirectionDetector" -A25 $f
-          f=$(grep -rl "animateScrollToPage" $P/lazy $P/pager | grep -v PagerState | head -3); echo "##### $f"; for g in $f; do grep -n "suspend fun .*animateScrollToPage" -A60 $g | head -75; done
-          f=$(grep -rl "class DragGestureNode" $P | head -1); echo "##### $f"; grep -n "    fun update(" -A45 $f | head -55
-          echo "##### windowInsets"; grep -rn "val windowInsets" -A6 $M/SheetDefaults.kt $M/BottomSheetDefaults*.kt 2>/dev/null | head; grep -rn "windowInsets: WindowInsets" -B2 -A8 $M/*.kt | grep -A8 "BottomSheetDefaults\|object BottomSheet" | head -20
-          echo "##### ModalBottomSheet layout 340-420"; sed -n 340,420p $M/ModalBottomSheet.kt
+          echo "##### PagerState 370-440"; sed -n 370,440p $P/pager/PagerState.kt
+          echo "##### PagerState 600-653"; sed -n 600,653p $P/pager/PagerState.kt
+          echo "##### Pager.kt 539-556"; sed -n 539,556p $P/pager/Pager.kt; grep -n "onPostFling\|onPreFling" -A14 $P/pager/Pager.kt | head -40
+          f=$(grep -rl "animateScrollToPage" $P | grep -v "PagerState.kt" ); echo "files: $f"
+          for g in $f; do grep -n "fun .*animateScrollToPage" -A55 $g | head -70; done
+          f=$(grep -rl "class ContentInViewNode\|class BringIntoViewNode" $P | head -1); echo "##### $f"; grep -n "scroll(\|MutatePriority\|launchAnimation" $f | head
       - uses: actions/upload-artifact@v4
         with:
           name: compose-sources
