@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -97,6 +98,8 @@ private fun Root(vm: AppViewModel) {
         vm.toast?.let { snack.showSnackbar(it); vm.toast = null }
     }
     val spec = LocalSpec.current
+    // One pager state for the pages and the tab pill, so the pill slides with a swipe.
+    val pager = rememberPagerState(initialPage = vm.mode.ordinal) { Mode.entries.size }
     // Bare icons (History, Settings, Copy...) take LocalContentColor, which defaults to black.
     // Give the whole screen the theme's text color so they show on every theme.
     CompositionLocalProvider(LocalContentColor provides spec.text.c()) {
@@ -115,11 +118,11 @@ private fun Root(vm: AppViewModel) {
                     contentColor = spec.text.c(),
                     border = BorderStroke(1.dp, spec.accent.c().copy(alpha = 0.45f)),
                 ) {
-                    ModePager(vm)
+                    ModePager(vm, pager)
                 }
                 // The switcher hides while typing so the keyboard leaves room for the text.
                 if (!WindowInsets.isImeVisible) Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                    ModeSwitcher(vm)
+                    ModeSwitcher(vm, position = { pager.currentPage + pager.currentPageOffsetFraction })
                 }
             }
         }
@@ -141,8 +144,7 @@ private fun Root(vm: AppViewModel) {
  * page back used to overwrite the new tap and leave the pager a few percent off a page.
  */
 @Composable
-private fun ModePager(vm: AppViewModel) {
-    val pager = rememberPagerState(initialPage = vm.mode.ordinal) { Mode.entries.size }
+private fun ModePager(vm: AppViewModel, pager: PagerState) {
     val scope = rememberCoroutineScope()
     var userSwiped by remember { mutableStateOf(false) }
 
