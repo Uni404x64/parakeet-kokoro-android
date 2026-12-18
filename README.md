@@ -19,7 +19,7 @@ Updates install over the top and keep your history, themes and pronunciations. I
 
 ## Layout
 
-One screen: **History** top left, a status pill in the middle (what's running, or the build number), **Settings** top right, and a **Speak | Clip | Text** switcher at the bottom. Swipe the card to change mode. An optional animated background (Neural net or Matrix rain) sits behind it.
+One screen: **History** top left, the **Speak | Clip | Text** switcher in the middle, **Settings** top right. Under the top bar a thin status strip shows the build number when idle, and a live meter while something runs (mic level and pitch, the speech detector's countdown, Kokoro's buffer, Clip loudness, plus a CPU/NPU badge). Tap the strip for diagnostics with a copy button. Swipe the card to change mode in any of the three. An optional animated background (Neural net or Matrix rain) sits behind it.
 
 | Mode | What it does |
 |---|---|

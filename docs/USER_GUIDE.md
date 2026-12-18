@@ -9,12 +9,17 @@ SpeechKit 404 is a free Android app that does two things fully on the phone, wit
 
 ## The layout in one minute
 
-- **Top bar:** **History** (clock icon, top left), the **status pill** in the middle, **Settings** (gear, top right). When nothing is running the pill shows "SpeechKit 404 · build N". While something runs it shows what, like "NPU · 42%", "Downloading 63%", "Exporting clip 2/3… 40%" or "Made 0:21 (2.2x)".
-- **The card** in the middle holds the current mode.
-- **Mode switcher** at the bottom: **Speak | Clip | Text**. Tap one, or swipe the card left or right (swiping is off in Clip, so dragging the timeline doesn't change mode). The switcher hides while the keyboard is open.
+- **Top bar:** **History** (clock icon, top left), the **Speak | Clip | Text** switcher in the middle, **Settings** (gear, top right). Tap a mode, or swipe the card left or right in any mode. The lit pill slides along with your swipe. In Clip, dragging on the trim strip moves the handles and playhead, not the page.
+- **Status strip** (thin line under the top bar): when nothing is running it shows "SpeechKit 404 · build N". While something runs it shows what, like "NPU · 42%", "Downloading 63%" or "Exporting clip 2/3… 40%", with a short "· bN" build tag at the end, so a screenshot always shows the build. While sound is live it also shows a small meter:
+  - **Dictation:** the bar is your mic level, and its color shifts with your voice pitch. It flashes red if the mic clips (too loud). A line under the bar stays full while you talk and shrinks during a pause; when it runs out, that sentence is sent to Parakeet and the meter blinks. The card's edge glows with your voice too.
+  - **Speak:** the bar follows the voice as you hear it. The line under it shows how many seconds are already made ahead of playback (full line = 10 s).
+  - **Clip:** while the clip plays, or you scrub or drag a trim handle, the bar shows how loud the source is at that spot. It goes grey and says "Silence here · clean cut" where the audio is quiet, which is a safe place to cut.
+  - A **CPU**, **NPU** or amber **FALLBACK** badge says where the work runs. Kokoro voices always run on the CPU, so Speak shows CPU. FALLBACK means the NPU was wanted but the job is running on the CPU.
+- **Diagnostics:** tap the strip to open a small panel with the build and code version, input level in dB and pitch in Hz, the mic in use, where Parakeet runs, Kokoro's buffer, the last speed (like "Parakeet on NPU, 14.2x realtime") and a **Copy diagnostics** button for bug reports. Tap outside it or tap the strip again to close it.
+- **The card** fills the rest of the screen down to the bottom, so the main buttons sit within thumb reach.
 - **History** and **Settings** open as sheets from the bottom. Swipe them down or tap outside to close.
 - **One shared text:** Speak and Text use the same text. A transcript lands in Text, **Read in Speak** sends it to Speak, and anything you type in Speak is there in Text too.
-- **Background:** an optional animated background (Neural net or Matrix rain) behind the card. It pauses when the app is in the background and dims while something runs. Settings → Appearance → **Background**.
+- **Background:** an optional animated background (Neural net or Matrix rain) behind the card. It pauses when the app is in the background and dims during heavy work like exports and transcription. With **Audio-reactive background** on (the default), it brightens, speeds up and takes on your voice's color while you talk or a voice plays. Settings → Appearance → **Background**.
 
 ## First launch: setup
 
@@ -89,7 +94,7 @@ Clip is for grabbing parts of a YouTube video or a video/audio file on your phon
 - **Save clip**: saves the selection as `<title>_clip01.mp4`, then `_clip02`, and so on. Video goes to **Movies/SpeechKit404**, audio to **Music/SpeechKit404**. The source stays loaded, so move the handles and save again.
 - **+ Mark**: adds the selection to a list of chips like `#1 0:12–0:24 ×`. Tap a chip to jump back to it, **×** to remove it. **Export all (N)** saves every mark, either as **Separate files** or **One joined file** in order.
 - **Transcribe** (subtitles icon): tap to transcribe just the selection, or **hold** to transcribe the whole source. The text appears in Text, with timestamps that match the source.
-- Exporting shows progress in the card and the top pill, with an **×** to cancel.
+- Exporting shows progress in the card and the status strip, with an **×** to cancel.
 
 ## Text (transcripts and dictation)
 
@@ -113,7 +118,7 @@ A sheet with two sections, **Appearance** and **Engine**, picked by the chips at
 
 ### Appearance
 
-- **Background**: **Off**, **Neural net** or **Matrix rain**, and an **Intensity** slider.
+- **Background**: **Off**, **Neural net** or **Matrix rain**, and an **Intensity** slider. With a background on, **Audio-reactive background** (on by default) makes it react to your voice and to playback.
 - **Presets**: Midnight, AMOLED, 404 Red, Synthwave, Terminal, Paper.
 - **Dark mode** switch.
 - **Colors**: tap a color to edit it with **Hue**, **Saturation** and **Brightness** sliders, or type a **Hex** code.
@@ -157,12 +162,12 @@ A sheet with two sections, **Appearance** and **Engine**, picked by the chips at
 | Update yt-dlp | Settings → Engine → **YouTube downloader** → **Update** |
 | Themes, colors, animated background | Settings → **Appearance** |
 | Turn off saving history | History → **Save new** switch |
-| Which build you have | The pill at the top shows "SpeechKit 404 · build N" when nothing is running, and the bottom of Settings shows the build and commit. The number matches the build-N release tag on GitHub |
+| Which build you have | The strip under the top bar shows "SpeechKit 404 · build N" when nothing is running (and "· bN" while something runs). Tap it for the code version too. The bottom of Settings shows both. The number matches the build-N release tag on GitHub |
 
 ## Troubleshooting
 
 **How do I find my build number?**
-Look at the small grey label at the very top of the screen: "SpeechKit 404 · build N · abc1234". N is the same number as the `build-N` release on GitHub, and the letters after it are the code version. It's also at the bottom of Settings. Include it when you report a problem.
+Look at the thin strip under the top bar: "SpeechKit 404 · build N". N is the same number as the `build-N` release on GitHub. Tap the strip and press **Copy diagnostics** to copy the build, code version, phone and engine details in one go; paste that into a bug report. The build is also at the bottom of Settings.
 
 **A transcript finished but the box is empty.**
 From build 21 the app never leaves the box silently empty. It shows a line like "No speech found… (95.0 s of audio, loudest 0.80, 0 speech parts, 0 with text (0 chars), 0 blank, build 22)". That line says which step lost the text:
