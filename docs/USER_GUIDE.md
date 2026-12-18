@@ -86,6 +86,7 @@ Kokoro skips or misreads words that aren't in its dictionary, like names, slang 
 - Shortcut: in the YouTube app, tap **Share → SpeechKit 404**.
 - When done: **Copy**, **Share**, **Read aloud**, same as Files.
 - yt-dlp keeps itself up to date: the first time you use YouTube, and then every few days, it checks for a new version before downloading ("Checking yt-dlp is up to date…"). If a download still fails, it updates once more and retries automatically. Normal links, youtu.be links and Shorts links all work.
+- **Language:** Parakeet only understands English. Many videos now carry several audio tracks, including YouTube's AI dubs, and SpeechKit downloads the English one: an original English track first, then an English dub, then the video's default track. If no English track exists, a blank result says so, for example `track: ru (no English track offered)`.
 - If it still fails after that, the error shows the real reason (private, age-restricted, region-locked video, or no internet) and an **Update yt-dlp** button. You can also update by hand in Settings → Engine → **YouTube downloader → Update**.
 
 ## Live tab (dictation)
@@ -178,6 +179,9 @@ The app unpacks its audio converter (ffmpeg) the first time it's needed. Later s
 
 **Save file does nothing / I can't find my file.**
 After you pick a format, Android's save screen opens. Choose a folder and tap Save there. The file is where you chose (often Downloads). If you backed out of that screen, nothing was saved.
+
+**YouTube transcript is empty and the message shows `track: xx` that isn't `en`.**
+The video's audio is in another language and YouTube offered no English track (dubbed or original), so there is nothing English for Parakeet to read. If the YouTube app plays it in English for you, send the link and that message line in an issue, because the English dub should have been picked.
 
 **YouTube link fails.**
 Check internet, then Settings → Engine → YouTube downloader → **Update**. Private, members-only and age-restricted videos may not work.
