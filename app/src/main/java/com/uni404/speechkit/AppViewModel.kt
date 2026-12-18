@@ -916,7 +916,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.Default) {
             var tr: Transcriber? = null
             try {
-                tr = Transcriber(engine, offset) { seg -> ui { liveSegments.add(seg); if (textSource == TextSource.LIVE) syncStage() } }
+                tr = Transcriber(engine, offset, live = true) { seg -> ui { liveSegments.add(seg); if (textSource == TextSource.LIVE) syncStage() } }
                 ui { liveStarting = false; npuError = engine.npuError }
                 var lastSpeech = false
                 for (chunk in audio) {
