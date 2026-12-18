@@ -96,4 +96,14 @@ dependencies {
     implementation("androidx.media3:media3-transformer:$media3")
     implementation("androidx.media3:media3-effect:$media3")
     implementation("androidx.media3:media3-inspector-frame:$media3")
+
+    // Fast JVM unit tests (History recovery, download resume). Real org.json, since the
+    // Android one is only a stub off the phone.
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
+}
+
+// Name every unit test in the CI log, so a run that silently tests nothing is visible.
+tasks.withType<Test>().configureEach {
+    testLogging { events("passed", "skipped", "failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
