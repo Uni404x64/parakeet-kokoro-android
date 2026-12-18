@@ -1,0 +1,24 @@
+name: yt-formats
+# Manual probe: lists a video's audio tracks (language, note) and what a format selector picks.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        default: "https://youtube.com/shorts/smIV6n3tRP0"
+      selector:
+        default: "ba[language^=en][ext=m4a]/ba[language^=en]/ba[ext=m4a]/ba/b"
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install -q -U yt-dlp && yt-dlp --version
+      - name: Audio formats per client
+        env: { URL: "${{ inputs.url }}", SEL: "${{ inputs.selector }}" }
+        run: |
+          for c in default android_vr ios mweb tv web_safari; do
+            echo "===== client: $c"
+            args=(); [ "$c" != default ] && args=(--extractor-args "youtube:player_client=$c")
+            yt-dlp "${args[@]}" -J "$URL" 2>err.txt > j.json || { tail -3 err.txt; continue; }
+            jq -r '.formats[] | select(.vcodec=="none") | "\(.format_id)\t\(.ext)\t\(.acodec)\t\(.language)\t\(.language_preference)\t\(.format_note)"' j.json
+            echo "-- picks: $(yt-dlp "${args[@]}" -f "$SEL" --print '%(format_id)s %(ext)s lang=%(language)s note=%(format_note)s' "$URL" 2>&1 | tail -1)"
+          done
