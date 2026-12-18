@@ -4,6 +4,11 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+- After a fast fling to the bottom of Settings or History, the whole sheet could keep bouncing up and down by itself. The lists now keep their leftover upward scroll and fling instead of passing it to the sheet (a Material3 1.4.0 bug). Pulling down at the top of a list still closes the sheet.
+- The last Credits line at the bottom of Settings was cut off. Both sheets now leave room for the navigation bar and keyboard inside the list.
+- Settings no longer stretches at its ends, same as History.
+
 ## [build-46] - 2026-12-18
 
 ### Added
