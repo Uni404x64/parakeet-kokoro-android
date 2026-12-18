@@ -29,3 +29,5 @@ jobs:
               ffmpeg -loglevel error -i yt.* -ar 44100 -ac 2 a/youtube44k.wav || echo "YouTube download failed on the runner"
           fi
       - run: python tools/stt_check.py a/*.wav
+      - name: Chunking and seams
+        run: python tools/stitch_check.py sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/test_wavs/*.wav
