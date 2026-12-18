@@ -4,6 +4,14 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+- Model downloads pick up where they stopped after a dropped connection, a locked screen or a closed app, instead of starting over. Every model is checked against its published SHA-256 before it's unpacked; a damaged download is thrown away and Try again fetches it fresh.
+- History can no longer be wiped by a damaged save. Each save keeps the last good copy, and if the main file is ever unreadable the app restores that copy. Two entries saved in the same instant can't clash any more; old entries load as before.
+- Live dictation can't run the phone out of memory if Parakeet falls far behind: up to 30 seconds of audio waits in line. If a slow phone ever has to skip audio, Text says how much, and so do the diagnostics.
+
+### Changed
+- CI checks the sherpa-onnx library's checksum before building, and runs unit tests for History recovery and download resume.
+
 ## [build-56] - 2026-12-18
 
 ### Added
