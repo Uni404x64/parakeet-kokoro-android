@@ -5,7 +5,9 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,98 +60,95 @@ private fun JobHeader(st: TranscriptState, onCancel: () -> Unit) {
 }
 
 @Composable
-fun FilesScreen(vm: AppViewModel) {
+fun FilesScreen(vm: AppViewModel, scroll: ScrollState) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { vm.transcribeUri(it) }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Panel {
-            SectionTitle("Transcribe a file")
-            Muted("Any audio or video file: voice memos, mp3, m4a, opus, wav, mp4, call recordings. You can also share a file to SpeechKit from any app.")
-            Button(
-                onClick = { pick.launch(arrayOf("audio/*", "video/*")) },
-                enabled = !vm.files.running,
-                modifier = Modifier.fillMaxWidth(),
-            ) { Icon(Icons.Filled.AudioFile, null); Spacer(Modifier.width(8.dp)); Text("Pick a file") }
-            JobHeader(vm.files) { vm.cancelFiles() }
-        }
+    DockedTab(scroll, dock = {
+        JobHeader(vm.files) { vm.cancelFiles() }
+        TranscriptActions(vm, vm.files.segments)
+        Button(
+            onClick = { pick.launch(arrayOf("audio/*", "video/*")) },
+            enabled = !vm.files.running,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        ) { Icon(Icons.Filled.AudioFile, null); Spacer(Modifier.width(8.dp)); Text("Pick a file to transcribe") }
+    }) {
+        Muted("Any audio or video file: voice memos, mp3, m4a, opus, wav, mp4, call recordings. You can also share a file to SpeechKit from any app.")
         TranscriptBox(vm, vm.files.segments, "The transcript shows up here, chunk by chunk, while it works.")
     }
 }
 
 @Composable
-fun YouTubeScreen(vm: AppViewModel) {
+fun YouTubeScreen(vm: AppViewModel, scroll: ScrollState) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { if (vm.ytVersion.isEmpty()) vm.refreshYtVersion() }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Panel {
-            SectionTitle("YouTube to text")
-            OutlinedTextField(
-                value = vm.ytUrl,
-                onValueChange = { vm.ytUrl = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                placeholder = { Text("https://youtu.be/…") },
-                trailingIcon = {
-                    IconButton(onClick = {
-                        val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                        cm.primaryClip?.getItemAt(0)?.coerceToText(ctx)?.toString()?.let { vm.ytUrl = it.trim() }
-                    }) { Icon(Icons.Filled.ContentPaste, "Paste") }
-                },
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = { vm.transcribeYouTube() },
-                    enabled = vm.ytUrl.isNotBlank() && !vm.yt.running,
-                    modifier = Modifier.weight(1f),
-                ) { Text("Get transcript") }
-                OutlinedButton(
-                    onClick = { vm.clearYouTube() },
-                    enabled = !vm.yt.running && (vm.ytUrl.isNotEmpty() || vm.yt.segments.isNotEmpty() || vm.yt.error != null),
-                ) { Text("Clear") }
-            }
-            JobHeader(vm.yt) { vm.cancelYouTube() }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Muted("yt-dlp ${vm.ytVersion}")
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { vm.updateYtDlp() }, enabled = !vm.ytUpdating) {
-                    Icon(Icons.Filled.SystemUpdateAlt, null); Spacer(Modifier.width(6.dp))
-                    Text(if (vm.ytUpdating) "Updating…" else "Update yt-dlp")
+    DockedTab(scroll, dock = {
+        JobHeader(vm.yt) { vm.cancelYouTube() }
+        TranscriptActions(vm, vm.yt.segments)
+        OutlinedTextField(
+            value = vm.ytUrl,
+            onValueChange = { vm.ytUrl = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            placeholder = { Text("YouTube link, e.g. https://youtu.be/…") },
+            trailingIcon = {
+                IconButton(onClick = { pasteText(ctx)?.let { vm.ytUrl = it.trim() } ?: run { vm.toast = "Clipboard is empty" } }) {
+                    Icon(Icons.Filled.ContentPaste, "Paste")
                 }
+            },
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = { vm.transcribeYouTube() },
+                enabled = vm.ytUrl.isNotBlank() && !vm.yt.running,
+                modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+            ) { Text("Get transcript") }
+            OutlinedButton(
+                onClick = { vm.clearYouTube() },
+                enabled = !vm.yt.running && (vm.ytUrl.isNotEmpty() || vm.yt.segments.isNotEmpty() || vm.yt.error != null),
+                modifier = Modifier.heightIn(min = 52.dp),
+            ) { Text("Clear") }
+        }
+    }) {
+        TranscriptBox(vm, vm.yt.segments, "Paste a link below, or share a video to SpeechKit straight from the YouTube app.")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Muted("yt-dlp ${vm.ytVersion}")
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = { vm.updateYtDlp() }, enabled = !vm.ytUpdating) {
+                Icon(Icons.Filled.SystemUpdateAlt, null); Spacer(Modifier.width(6.dp))
+                Text(if (vm.ytUpdating) "Updating…" else "Update yt-dlp")
             }
         }
-        TranscriptBox(vm, vm.yt.segments, "Paste a link, or share a video to SpeechKit straight from the YouTube app.")
     }
 }
 
 @Composable
-fun LiveScreen(vm: AppViewModel) {
+fun LiveScreen(vm: AppViewModel, scroll: ScrollState) {
     val ctx = LocalContext.current
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) vm.startLive() else vm.toast = "Mic permission is needed for live dictation"
     }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Panel {
-            SectionTitle("Live dictation")
-            Muted("Talk normally. Each time you pause, Parakeet writes out what you said. Nothing leaves the phone.")
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (!vm.liveRunning) {
-                    Button(onClick = {
-                        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) vm.startLive()
-                        else askMic.launch(Manifest.permission.RECORD_AUDIO)
-                    }, modifier = Modifier.weight(1f)) { Icon(Icons.Filled.Mic, null); Spacer(Modifier.width(8.dp)); Text("Start") }
-                } else {
-                    Button(onClick = { vm.stopLive() }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Filled.Stop, null); Spacer(Modifier.width(8.dp)); Text("Stop")
-                    }
+    DockedTab(scroll, dock = {
+        if (vm.liveRunning) LevelMeter(vm.liveLevel, vm.liveSpeech)
+        if (vm.liveStarting) Muted("Loading Parakeet… you can start talking, nothing is lost.")
+        vm.liveError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        TranscriptActions(vm, vm.liveSegments)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!vm.liveRunning) {
+                Button(onClick = {
+                    if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) vm.startLive()
+                    else askMic.launch(Manifest.permission.RECORD_AUDIO)
+                }, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) { Icon(Icons.Filled.Mic, null); Spacer(Modifier.width(8.dp)); Text("Start talking") }
+            } else {
+                Button(onClick = { vm.stopLive() }, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                    Icon(Icons.Filled.Stop, null); Spacer(Modifier.width(8.dp)); Text("Stop")
                 }
-                OutlinedButton(onClick = { vm.clearLive() }, enabled = vm.liveSegments.isNotEmpty() && !vm.liveRunning) { Text("Clear") }
-                IconButton(onClick = { vm.saveLiveToHistory() }, enabled = vm.liveSegments.isNotEmpty()) { Icon(Icons.Filled.Save, "Save to history") }
             }
-            if (vm.liveRunning) LevelMeter(vm.liveLevel, vm.liveSpeech)
-            if (vm.liveStarting) Muted("Loading Parakeet… you can start talking, nothing is lost.")
-            vm.liveError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            OutlinedButton(onClick = { vm.clearLive() }, enabled = vm.liveSegments.isNotEmpty() && !vm.liveRunning, modifier = Modifier.heightIn(min = 52.dp)) { Text("Clear") }
+            IconButton(onClick = { vm.saveLiveToHistory() }, enabled = vm.liveSegments.isNotEmpty()) { Icon(Icons.Filled.Save, "Save to history") }
         }
+    }) {
+        Muted("Talk normally. Each time you pause, Parakeet writes out what you said. Nothing leaves the phone.")
         TranscriptBox(vm, vm.liveSegments, "Your words land here.")
     }
 }

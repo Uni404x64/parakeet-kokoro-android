@@ -9,6 +9,10 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.ScrollState
@@ -82,6 +86,7 @@ private fun Tab.icon() = when (this) {
     Tab.SETTINGS -> Icons.Filled.Settings
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun Root(vm: AppViewModel) {
     val snack = remember { SnackbarHostState() }
@@ -108,17 +113,28 @@ private fun Root(vm: AppViewModel) {
         // Each tab keeps its own scroll position.
         val scrolls = rememberSaveable(saver = scrollMapSaver) { HashMap<Tab, ScrollState>() }
         fun scroll(t: Tab) = scrolls.getOrPut(t) { ScrollState(0) }
-        Box(Modifier.fillMaxSize().padding(pad)) {
+        // imePadding lifts the bottom docks above the keyboard.
+        Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding()) {
             if (!ready) Box(Modifier.fillMaxSize().verticalScroll(scroll(Tab.SETTINGS)).padding(16.dp)) { SetupScreen(vm) }
-            else if (vm.tab == Tab.HISTORY) HistoryScreen(vm) // a lazy list that scrolls itself
-            else Box(Modifier.fillMaxSize().verticalScroll(scroll(vm.tab)).padding(16.dp)) {
-                when (vm.tab) {
-                    Tab.SPEAK -> SpeakScreen(vm)
-                    Tab.FILES -> FilesScreen(vm)
-                    Tab.YOUTUBE -> YouTubeScreen(vm)
-                    Tab.LIVE -> LiveScreen(vm)
-                    Tab.SETTINGS -> SettingsScreen(vm)
-                    Tab.HISTORY -> Unit
+            else {
+                // Swipe left or right to change tabs; the bottom bar and the pager stay in step.
+                val pager = rememberPagerState(initialPage = vm.tab.ordinal) { Tab.entries.size }
+                LaunchedEffect(vm.tab) {
+                    if (pager.currentPage != vm.tab.ordinal) pager.animateScrollToPage(vm.tab.ordinal)
+                }
+                LaunchedEffect(pager.settledPage) {
+                    val t = Tab.entries[pager.settledPage]
+                    if (vm.tab != t) vm.tab = t
+                }
+                HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 0, key = { it }) { page ->
+                    when (Tab.entries[page]) {
+                        Tab.SPEAK -> SpeakScreen(vm)
+                        Tab.FILES -> FilesScreen(vm, scroll(Tab.FILES))
+                        Tab.YOUTUBE -> YouTubeScreen(vm, scroll(Tab.YOUTUBE))
+                        Tab.LIVE -> LiveScreen(vm, scroll(Tab.LIVE))
+                        Tab.HISTORY -> HistoryScreen(vm)
+                        Tab.SETTINGS -> SettingsScreen(vm, scroll(Tab.SETTINGS))
+                    }
                 }
             }
         }

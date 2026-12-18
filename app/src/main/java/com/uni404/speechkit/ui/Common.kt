@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.horizontalScroll
@@ -101,7 +104,43 @@ fun ViewModeChips(vm: AppViewModel) {
     }
 }
 
-/** Transcript box with the one-tap Copy button the whole app is built around. */
+/**
+ * Tab layout built for one-handed use: the content scrolls at the top, and the
+ * things you press (inputs, main buttons) sit in a dock at the bottom.
+ */
+@Composable
+fun DockedTab(
+    scroll: androidx.compose.foundation.ScrollState,
+    dock: @Composable ColumnScope.() -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = content,
+        )
+        Surface(color = LocalSpec.current.surface.c(), tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = dock)
+        }
+    }
+}
+
+/** Copy, Share and Read aloud for a transcript, kept in the bottom dock. */
+@Composable
+fun TranscriptActions(vm: AppViewModel, segments: List<Segment>) {
+    val ctx = LocalContext.current
+    val text = vm.textOf(segments)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { copyText(ctx, text); vm.toast = "Copied" }, enabled = text.isNotEmpty(), modifier = Modifier.weight(1f)) {
+            Icon(Icons.Filled.ContentCopy, null); Spacer(Modifier.width(8.dp)); Text("Copy")
+        }
+        OutlinedButton(onClick = { shareText(ctx, text) }, enabled = text.isNotEmpty()) { Icon(Icons.Filled.Share, "Share") }
+        OutlinedButton(onClick = { vm.speakFromHistoryText(text) }, enabled = text.isNotEmpty()) { Icon(Icons.Filled.RecordVoiceOver, "Read aloud") }
+    }
+}
+
+/** Transcript box. Its Copy button lives in the tab's bottom dock ([TranscriptActions]). */
 @Composable
 fun TranscriptBox(vm: AppViewModel, segments: List<Segment>, emptyHint: String) {
     val ctx = LocalContext.current
@@ -135,21 +174,6 @@ fun TranscriptBox(vm: AppViewModel, segments: List<Segment>, emptyHint: String) 
                         color = if (text.isEmpty()) spec.textMuted.c() else spec.transcriptText.c(),
                     )
                 )
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = { copyText(ctx, text); vm.toast = "Copied" },
-                enabled = text.isNotEmpty(),
-                modifier = Modifier.weight(1f),
-            ) {
-                Icon(Icons.Filled.ContentCopy, null); Spacer(Modifier.width(8.dp)); Text("Copy")
-            }
-            OutlinedButton(onClick = { shareText(ctx, text) }, enabled = text.isNotEmpty()) {
-                Icon(Icons.Filled.Share, null)
-            }
-            OutlinedButton(onClick = { vm.speakFromHistoryText(text) }, enabled = text.isNotEmpty()) {
-                Icon(Icons.Filled.RecordVoiceOver, null)
             }
         }
     }

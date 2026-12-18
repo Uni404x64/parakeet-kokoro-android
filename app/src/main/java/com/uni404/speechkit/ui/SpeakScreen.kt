@@ -3,6 +3,23 @@ package com.uni404.speechkit.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -68,144 +85,256 @@ fun SpeakScreen(vm: AppViewModel) {
     val ctx = LocalContext.current
     var pickVoice by remember { mutableStateOf(false) }
     var fixWord by remember { mutableStateOf<String?>(null) }
+    var showSave by remember { mutableStateOf(false) }
+    var showWords by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
     val saveTo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(vm.saveFormat.mime)) { uri ->
         uri?.let { vm.saveAudio(it) }
     }
+    LaunchedEffect(vm.saveRequest) { if (vm.saveRequest > 0) saveTo.launch(vm.suggestedFileName()) }
+    LaunchedEffect(Unit) { vm.scanWords(0) }
     val idle = vm.speakState == SpeakState.IDLE
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Panel {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SectionTitle("Text")
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { pasteText(ctx)?.let { vm.updateSpeakText(it) } ?: run { vm.toast = "Clipboard is empty" } }) {
-                    Icon(Icons.Filled.ContentPaste, null); Spacer(Modifier.width(6.dp)); Text("Paste")
-                }
-                TextButton(onClick = { vm.updateSpeakText("") }, enabled = vm.speakText.isNotEmpty()) { Text("Clear") }
-            }
-            OutlinedTextField(
-                value = vm.speakText,
-                onValueChange = { vm.updateSpeakText(it) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 360.dp),
-                placeholder = { Text("Paste or type anything. Long text is fine, it starts talking after the first sentence.") },
-            )
-            Muted("${vm.speakText.length} characters")
-        }
+    // The text field keeps its own cursor; the view model keeps the text.
+    var field by remember { mutableStateOf(TextFieldValue(vm.speakText, TextRange(vm.speakText.length))) }
+    LaunchedEffect(vm.speakText) {
+        if (field.text != vm.speakText) field = TextFieldValue(vm.speakText, TextRange(vm.speakText.length))
+    }
+    val flagged = remember(vm.unknownWords.toList(), vm.guessedWords.toList()) {
+        (vm.unknownWords + vm.guessedWords).map { it.lowercase() }.toSet()
+    }
+    val underline = MaterialTheme.colorScheme.error
+    val transform = remember(flagged, underline) { FlaggedWords(flagged, underline) }
+    val wordAtCursor = remember(field.text, field.selection, flagged) {
+        if (!field.selection.collapsed || flagged.isEmpty()) null
+        else wordAt(field.text, field.selection.start)?.takeIf { it.lowercase() in flagged }
+    }
 
+    // Top: voice and speed (set once, rarely touched). Bottom: text, Paste, and the big buttons.
+    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Panel {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SectionTitle("Voice")
-                Spacer(Modifier.weight(1f))
                 val v = Voices.byId(vm.voiceId)
-                IconButton(onClick = { vm.sampleVoice(v) }) { Icon(Icons.Filled.VolumeUp, "Hear a sample") }
-                OutlinedButton(onClick = { pickVoice = true }) {
-                    Text("${v.label} · ${shortLang(v)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                OutlinedButton(onClick = { pickVoice = true }, modifier = Modifier.weight(1f)) {
+                    Text("${v.label} · ${shortLang(v)}", maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Icon(Icons.Filled.ArrowDropDown, null)
                 }
+                IconButton(onClick = { vm.sampleVoice(v) }) { Icon(Icons.Filled.VolumeUp, "Hear a sample") }
+                Box {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text("Pronunciations") }, onClick = { menu = false; showWords = true })
+                    }
+                }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Speed", Modifier.weight(1f))
-                Text("%.2fx".format(vm.speed))
+                Text("Speed %.2fx".format(vm.speed), style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(84.dp))
+                Slider(
+                    value = vm.speed,
+                    onValueChange = { vm.setSpeedValue((it * 20).roundToInt() / 20f) },
+                    onValueChangeFinished = { vm.commitSpeed() },
+                    valueRange = 0.5f..2.0f,
+                    modifier = Modifier.weight(1f),
+                )
             }
-            Slider(
-                value = vm.speed,
-                onValueChange = { vm.setSpeedValue((it * 20).roundToInt() / 20f) },
-                onValueChangeFinished = { vm.commitSpeed() },
-                valueRange = 0.5f..2.0f,
+        }
+
+        if (vm.speakState == SpeakState.GENERATING) LinearProgressIndicator(progress = { vm.speakProgress }, modifier = Modifier.fillMaxWidth())
+        if (vm.speakStatus.isNotEmpty()) Muted(vm.speakStatus)
+        if (vm.lastWav != null && idle) AudioSeekBar(vm)
+
+        OutlinedTextField(
+            value = field,
+            onValueChange = { field = it; if (it.text != vm.speakText) vm.updateSpeakText(it.text) },
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            visualTransformation = transform,
+            placeholder = { Text("Paste or type anything. Long text is fine, it starts talking after the first sentence.") },
+        )
+
+        // Paste and Clear sit under the text, where a thumb reaches.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { pasteText(ctx)?.let { vm.updateSpeakText(it) } ?: run { vm.toast = "Clipboard is empty" } }) {
+                Icon(Icons.Filled.ContentPaste, null); Spacer(Modifier.width(6.dp)); Text("Paste")
+            }
+            TextButton(onClick = { vm.updateSpeakText("") }, enabled = vm.speakText.isNotEmpty()) { Text("Clear") }
+            Spacer(Modifier.weight(1f))
+            Muted("${vm.speakText.length} chars")
+        }
+        when {
+            wordAtCursor != null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Kokoro may misread \"$wordAtCursor\"", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                TextButton(onClick = { fixWord = wordAtCursor }) { Text("Fix how it sounds") }
+            }
+            flagged.isNotEmpty() -> Muted(
+                if (flagged.size == 1) "1 underlined word may be misread. Tap it to fix it."
+                else "${flagged.size} underlined words may be misread. Tap one to fix it."
             )
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             when (vm.speakState) {
                 SpeakState.IDLE -> {
-                    Button(onClick = { vm.speak() }, enabled = vm.speakText.isNotBlank(), modifier = Modifier.weight(1f)) {
+                    Button(onClick = { vm.speak() }, enabled = vm.speakText.isNotBlank(), modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
                         Icon(Icons.Filled.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Read it")
                     }
-                    OutlinedButton(onClick = { vm.speak(fileOnly = true) }, enabled = vm.speakText.isNotBlank(), modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Filled.AudioFile, null); Spacer(Modifier.width(8.dp)); Text("Make file only", maxLines = 1)
+                    OutlinedButton(onClick = { showSave = true }, enabled = vm.speakText.isNotBlank() && !vm.saving, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                        if (vm.saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Filled.Download, null)
+                        Spacer(Modifier.width(8.dp)); Text(if (vm.saving) "Saving…" else "Save file", maxLines = 1)
                     }
                 }
-                SpeakState.LOADING, SpeakState.GENERATING -> Button(onClick = {}, enabled = false, modifier = Modifier.weight(1f)) {
+                SpeakState.LOADING, SpeakState.GENERATING -> Button(onClick = {}, enabled = false, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp))
-                    Text(if (vm.speakState == SpeakState.GENERATING) "Making file" else "Loading")
+                    Text(if (vm.speakState == SpeakState.GENERATING) "Making the file" else "Loading")
                 }
                 SpeakState.PLAYING, SpeakState.PAUSED -> {
-                    Button(onClick = { vm.pauseOrResume() }, modifier = Modifier.weight(1f)) {
+                    Button(onClick = { vm.pauseOrResume() }, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
                         val paused = vm.speakState == SpeakState.PAUSED
                         Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, null)
                         Spacer(Modifier.width(8.dp)); Text(if (paused) "Resume" else "Pause")
                     }
                 }
             }
-            if (!idle) OutlinedButton(onClick = { vm.stopSpeak() }) { Icon(Icons.Filled.Stop, "Stop") }
+            if (!idle) OutlinedButton(onClick = { vm.stopSpeak() }, modifier = Modifier.heightIn(min = 52.dp)) { Icon(Icons.Filled.Stop, "Stop") }
         }
-        if (vm.speakState == SpeakState.GENERATING) LinearProgressIndicator(progress = { vm.speakProgress }, modifier = Modifier.fillMaxWidth())
-        if (vm.speakStatus.isNotEmpty()) Muted(vm.speakStatus)
-
-        if (vm.lastWav != null && vm.speakState != SpeakState.GENERATING) {
-            Panel {
-                SectionTitle("Save the audio")
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SaveFormat.entries.forEach { f ->
-                        FilterChip(selected = vm.saveFormat == f, onClick = { vm.setSaveFormatValue(f) }, label = { Text(f.label) })
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { saveTo.launch(vm.suggestedFileName()) }, enabled = !vm.saving, modifier = Modifier.weight(1f)) {
-                        if (vm.saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        else Icon(Icons.Filled.Download, null)
-                        Spacer(Modifier.width(8.dp)); Text(if (vm.saving) "Saving…" else "Save ${vm.saveFormat.label}")
-                    }
-                    OutlinedButton(onClick = { vm.shareWav()?.let { ctx.startActivity(android.content.Intent.createChooser(it, "Share audio")) } }) {
-                        Icon(Icons.Filled.Share, "Share WAV")
-                    }
-                }
-                Muted("You pick the folder. Audio you don't save is cleared out after a few new ones.")
-            }
-        }
-
-        if (vm.unknownWords.isNotEmpty() || vm.guessedWords.isNotEmpty()) WordsPanel(vm) { fixWord = it }
     }
 
     if (pickVoice) VoiceDialog(vm, onDismiss = { pickVoice = false })
-    fixWord?.let { w -> FixWordDialog(w, onDismiss = { fixWord = null }) { sl -> vm.addSoundsLike(w, sl); fixWord = null } }
+    if (showSave) SaveDialog(vm, onDismiss = { showSave = false }) { f -> showSave = false; vm.saveAs(f) }
+    if (showWords) PronunciationsSheet(vm, onDismiss = { showWords = false })
+    fixWord?.let { w ->
+        FixWordDialog(w, onHear = { vm.previewSaying(it) }, onDismiss = { fixWord = null }) { sl -> vm.addSoundsLike(w, sl); fixWord = null }
+    }
+}
+
+/** Play the finished audio from any point: drag the bar to jump around. */
+@Composable
+private fun AudioSeekBar(vm: AppViewModel) {
+    LaunchedEffect(vm.lastWav) { vm.loadWavInfo() }
+    var dragging by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { vm.toggleWavPlay() }) {
+            Icon(if (vm.wavPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (vm.wavPlaying) "Pause" else "Play")
+        }
+        Text(clockMs(vm.wavPosMs), style = MaterialTheme.typography.labelSmall)
+        Slider(
+            value = vm.wavPosMs.toFloat().coerceIn(0f, vm.wavDurMs.coerceAtLeast(1).toFloat()),
+            onValueChange = { dragging = true; vm.scrubWav(it.toInt()) },
+            onValueChangeFinished = { dragging = false; vm.seekWav(vm.wavPosMs) },
+            valueRange = 0f..vm.wavDurMs.coerceAtLeast(1).toFloat(),
+            enabled = vm.wavDurMs > 0,
+            modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+        )
+        Text(clockMs(vm.wavDurMs), style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+private fun clockMs(ms: Int): String {
+    val s = ms / 1000
+    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+}
+
+/** One Save button: pick the format here, then the folder. */
+@Composable
+private fun SaveDialog(vm: AppViewModel, onDismiss: () -> Unit, onPick: (SaveFormat) -> Unit) {
+    val ctx = LocalContext.current
+    val ready = vm.audioIsCurrent
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Save the audio") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Muted(
+                    if (ready) "Pick a format, then where to save it."
+                    else "Kokoro makes the file first without playing it, then asks where to save it."
+                )
+                SaveFormat.entries.forEach { f ->
+                    OutlinedButton(onClick = { onPick(f) }, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.weight(1f)) {
+                            Text(f.label, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                when (f) {
+                                    SaveFormat.MP3 -> "Plays anywhere, small file"
+                                    SaveFormat.M4A -> "Smaller at the same quality, good for phones"
+                                    SaveFormat.WAV -> "Full quality, big file, for editing"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = {
+            if (ready) TextButton(onClick = {
+                onDismiss(); vm.shareWav()?.let { ctx.startActivity(android.content.Intent.createChooser(it, "Share audio")) }
+            }) { Icon(Icons.Filled.Share, null); Spacer(Modifier.width(6.dp)); Text("Share WAV") }
+        },
+    )
+}
+
+/** Underlines words Kokoro may get wrong, like a spell checker. */
+private class FlaggedWords(val words: Set<String>, val color: androidx.compose.ui.graphics.Color) : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        if (words.isEmpty()) return TransformedText(text, OffsetMapping.Identity)
+        val b = AnnotatedString.Builder(text)
+        WORD.findAll(text.text).forEach { m ->
+            if (m.value.lowercase() in words) {
+                b.addStyle(SpanStyle(textDecoration = TextDecoration.Underline, color = color), m.range.first, m.range.last + 1)
+            }
+        }
+        return TransformedText(b.toAnnotatedString(), OffsetMapping.Identity)
+    }
+    override fun equals(other: Any?) = other is FlaggedWords && other.words == words && other.color == color
+    override fun hashCode() = words.hashCode()
+}
+
+private val WORD = Regex("[\\p{L}][\\p{L}\\p{M}'’-]*")
+
+/** The word around [pos] in [text], or null. */
+private fun wordAt(text: String, pos: Int): String? =
+    WORD.findAll(text).firstOrNull { pos >= it.range.first && pos <= it.range.last + 1 }?.value
+
+/** The saved pronunciations, opened from the Speak tab's ⋮ menu. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PronunciationsSheet(vm: AppViewModel, onDismiss: () -> Unit) {
+    LaunchedEffect(Unit) { vm.loadCustomLexicon() }
+    var text by remember(vm.customLexicon) { mutableStateOf(vm.customLexicon) }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SectionTitle("Pronunciations")
+            Muted("How Kokoro says words it doesn't know. One per line. Delete a line to remove it.\n  Uni = you knee   (say it like these words)\n  Uni || j ˈ u n i   (exact phonemes)")
+            OutlinedTextField(
+                value = text, onValueChange = { text = it },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 420.dp),
+                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { vm.saveCustomLexicon(text); onDismiss() }, enabled = text != vm.customLexicon, modifier = Modifier.weight(1f)) { Text("Save") }
+                OutlinedButton(onClick = { text = vm.customLexicon }, enabled = text != vm.customLexicon) { Text("Undo changes") }
+            }
+        }
+    }
 }
 
 private fun shortLang(v: Voice) = when (v.language) {
     "American English" -> "US"; "British English" -> "UK"; else -> v.language
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WordsPanel(vm: AppViewModel, onFix: (String) -> Unit) {
-    Panel {
-        SectionTitle("Words Kokoro may get wrong")
-        if (vm.unknownWords.isNotEmpty()) {
-            Muted("Skipped (not in the dictionary). Tap one to tell Kokoro how to say it:")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                vm.unknownWords.forEach { w -> AssistChip(onClick = { onFix(w) }, label = { Text(w) }) }
-            }
-        }
-        if (vm.guessedWords.isNotEmpty()) {
-            Muted("Read by splitting into smaller words. Tap to fix:")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                vm.guessedWords.forEach { w -> AssistChip(onClick = { onFix(w) }, label = { Text(w) }) }
-            }
-        }
-        Muted("All your fixes live in Settings, Pronunciations.")
-    }
-}
-
-@Composable
-private fun FixWordDialog(word: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+private fun FixWordDialog(word: String, onHear: (String) -> Unit, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var sl by remember(word) { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("How do you say \"$word\"?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Muted("Type everyday words that sound like it, e.g. Uni = you knee, Termux = term mucks.")
-                OutlinedTextField(value = sl, onValueChange = { sl = it }, singleLine = true, label = { Text("Sounds like") })
+                Muted("Type everyday words that sound like it, like you knee for Uni, or term mucks for Termux.")
+                OutlinedTextField(
+                    value = sl, onValueChange = { sl = it }, singleLine = true, label = { Text("Sounds like") },
+                    trailingIcon = { IconButton(onClick = { onHear(sl) }, enabled = sl.isNotBlank()) { Icon(Icons.Filled.VolumeUp, "Hear it") } },
+                )
             }
         },
         confirmButton = { TextButton(onClick = { onSave(sl) }, enabled = sl.isNotBlank()) { Text("Save") } },
