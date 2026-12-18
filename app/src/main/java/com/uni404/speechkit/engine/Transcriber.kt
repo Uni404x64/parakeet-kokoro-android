@@ -16,13 +16,20 @@ data class Segment(val startSec: Float, val endSec: Float, val text: String)
  *   split mid-way and doesn't get a stray period at a cut.
  * - Audio longer than one pass is read in overlapping pieces and joined at a timestamp seam.
  * - The result is split back into sentences, each with its own time.
- * - Live dictation ([live]) skips the joining, so text still shows at every pause.
+ * - Live dictation ([live]) skips the joining, so text still shows at every pause. It also
+ *   never lets one open speech part grow without end (non-stop talking, or room noise that
+ *   holds the speech detector open): past [SOFT_SEC] it cuts at the next breath-sized dip in
+ *   loudness, and at [HARD_SEC] it cuts at the quietest 20 ms in the last half second. The
+ *   detector's own cap sits above that as a backstop, so its blind cut never comes first.
+ *   [draftAudio] hands out the open part so the caller can show live words before the cut.
  */
 class Transcriber(
     private val engine: Engine,
     /** Added to every timestamp, so a restarted dictation keeps counting up. */
     private val offsetSec: Float = 0f,
     private val live: Boolean = false,
+    /** Silero speech threshold; live dictation takes it from Settings → Mic noise filter. */
+    private val vadThreshold: Float = Engine.VAD_THRESHOLD_NORMAL,
     private val onSegment: (Segment) -> Unit,
 ) {
     private val vad: Vad
@@ -43,10 +50,30 @@ class Transcriber(
     var textChars = 0; private set
     private var passes = 0
 
+    // Live only: where the open speech part starts, and how much of it is already committed.
+    /** Samples handed to the VAD so far (absolute sample number of the next window). */
+    private var vadFed = 0L
+    private var open = false
+    private var openStart = 0L
+    /** Audio before this was already read by a cut inside a still-open speech part. */
+    private var cutAt = 0L
+    private var lastSegEnd = 0L
+    // 20 ms loudness frames of the most recent second, for finding a clean place to cut.
+    private val frameRms = FloatArray(FRAMES)
+    private val frameEnd = LongArray(FRAMES)
+    private var frames = 0
+    private var frameSumSq = 0f
+    private var frameFill = 0
+    /** Changes each time text is committed, so a late live draft can tell it's stale. */
+    @Volatile var commits = 0; private set
+    /** Counts cuts made by the loudness rule (not the speech detector), for the HUD flash. */
+    @Volatile var forcedCuts = 0; private set
+
     init {
         engine.ensureAsr() // pick CPU or NPU first, so the pass length matches
         limit = (engine.passSeconds() * RATE).toInt()
-        vad = engine.newVad(engine.vadMaxSeconds())
+        val maxSec = if (live) minOf(BACKSTOP_SEC, engine.vadMaxSeconds()) else engine.vadMaxSeconds()
+        vad = engine.newVad(maxSec, vadThreshold)
     }
 
     fun accept(samples: FloatArray) {
@@ -57,8 +84,11 @@ class Transcriber(
         var off = 0
         while (buf.size - off >= window) {
             vad.acceptWaveform(buf.copyOfRange(off, off + window))
+            if (live) addFrames(buf, off)
             off += window
+            vadFed += window
             drain()
+            if (live) watchOpen()
         }
         pending = buf.copyOfRange(off, buf.size)
         trim()
@@ -86,6 +116,73 @@ class Transcriber(
 
     val speechNow: Boolean get() = runCatching { vad.isSpeechDetected() }.getOrDefault(false)
 
+    /** Where the not-yet-committed part of the open speech starts. */
+    private fun segStart(): Long = maxOf(openStart, cutAt, lastSegEnd, audio.start)
+
+    /**
+     * Live only: a copy of the open, uncommitted speech (at least [DRAFT_MIN_SEC], at most one
+     * pass), for a preview decode, or null. Call it on the same thread as [accept].
+     */
+    fun draftAudio(): FloatArray? {
+        if (!live || !open) return null
+        val end = vadFed
+        var a = segStart()
+        if (end - a < (DRAFT_MIN_SEC * RATE).toLong()) return null
+        a = maxOf(a, end - minOf(limit.toLong(), (DRAFT_MAX_SEC * RATE).toLong()))
+        return audio.slice(a, end)
+    }
+
+    /** Collect 20 ms RMS frames of one VAD window (live only). */
+    private fun addFrames(buf: FloatArray, off: Int) {
+        for (i in off until off + window) {
+            val x = buf[i]
+            frameSumSq += x * x
+            if (++frameFill == FRAME) {
+                val k = frames % FRAMES
+                frameRms[k] = kotlin.math.sqrt(frameSumSq / FRAME)
+                frameEnd[k] = vadFed + (i - off + 1)
+                frames++
+                frameSumSq = 0f
+                frameFill = 0
+            }
+        }
+    }
+
+    private fun frameAt(back: Int): Int = ((frames - 1 - back) % FRAMES + FRAMES) % FRAMES
+
+    /** Live only: track the open speech part and cut it at a quiet spot when it runs long. */
+    private fun watchOpen() {
+        val now = speechNow
+        if (now && !open) openStart = maxOf(audio.start, vadFed - (OPEN_LOOKBACK_SEC * RATE).toLong())
+        open = now
+        if (!open || frames < FRAMES) return
+        val len = vadFed - segStart()
+        if (len >= (HARD_SEC * RATE).toLong()) {
+            // the quietest 20 ms in the last half second
+            var best = 0
+            for (b in 1 until HARD_WINDOW_FRAMES) if (frameRms[frameAt(b)] < frameRms[frameAt(best)]) best = b
+            cut(frameEnd[frameAt(best)] - FRAME / 2)
+        } else if (len >= (SOFT_SEC * RATE).toLong()) {
+            // a dip: the frame two back is the lowest of its five neighbours and well under
+            // the last second's average, like a breath or the gap between two words
+            var mean = 0f
+            for (b in 0 until FRAMES) mean += frameRms[b]
+            mean /= FRAMES
+            val mid = frameRms[frameAt(2)]
+            var lowest = true
+            for (b in 0..4) if (b != 2 && frameRms[frameAt(b)] < mid) lowest = false
+            if (lowest && mid <= mean * DIP_RATIO) cut(frameEnd[frameAt(2)] - FRAME / 2)
+        }
+    }
+
+    private fun cut(at: Long) {
+        val a = segStart()
+        if (at <= a + RATE / 2) return
+        forcedCuts++
+        read(a until at)
+        cutAt = at
+    }
+
     /** One line on what each step saw, for logs and for an empty result. */
     fun summary(): String =
         "%.1f s of audio, loudest %.2f, %d speech parts read in %d passes, %d with text (%d chars), %d blank%s".format(
@@ -102,9 +199,12 @@ class Transcriber(
             speechParts++
             audio.droppable = true
             val pad = (PAD_SEC * RATE).toLong()
-            val a = (s0 - pad).coerceAtLeast(audio.start)
+            var a = (s0 - pad).coerceAtLeast(audio.start)
             val b = (s1 + pad).coerceAtMost(audio.end)
-            add(a until b)
+            // Live: part of this speech was already read at a quiet-spot cut; read the rest only.
+            if (live && cutAt > a) a = cutAt
+            if (live) lastSegEnd = maxOf(lastSegEnd, s1)
+            if (b > a) add(a until b)
         }
     }
 
@@ -125,7 +225,8 @@ class Transcriber(
 
     /** Keeps only the audio a coming pass can still need. */
     private fun trim() {
-        val keepFrom = minOf(waiting?.first ?: Long.MAX_VALUE, audio.end - limit - 3L * RATE)
+        var keepFrom = minOf(waiting?.first ?: Long.MAX_VALUE, audio.end - limit - 3L * RATE)
+        if (live && open) keepFrom = minOf(keepFrom, segStart() - (PAD_SEC * RATE).toLong())
         audio.dropBefore(keepFrom)
     }
 
@@ -149,6 +250,7 @@ class Transcriber(
             else words = if (i == 0) w else SpeechStitch.stitch(words, w, prevEnd, base)
             prevEnd = end
         }
+        if (live) commits++
         val startSec = offsetSec + r.first / RATE.toFloat()
         val endSec = offsetSec + (r.last + 1) / RATE.toFloat()
         if (timed && words.isNotEmpty()) {
@@ -213,6 +315,17 @@ class Transcriber(
         const val JOIN_GAP_SEC = 0.3f
         const val OVERLAP_SEC = 3.5f
         const val FALLBACK_MAX_SAMPLES = 16000 * 60 * 10 // 10 minutes
+        // live dictation
+        const val SOFT_SEC = 10f
+        const val HARD_SEC = 15f
+        const val BACKSTOP_SEC = 20f
+        const val FRAME = 320                 // 20 ms
+        const val FRAMES = 50                 // one second of frames
+        const val HARD_WINDOW_FRAMES = 25     // 500 ms
+        const val DIP_RATIO = 0.5f
+        const val OPEN_LOOKBACK_SEC = 0.5f
+        const val DRAFT_MIN_SEC = 1f
+        const val DRAFT_MAX_SEC = 16f
     }
 }
 

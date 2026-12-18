@@ -54,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -83,7 +84,7 @@ fun TextScreen(vm: AppViewModel) {
     }
     val scroll = rememberScrollState()
     // Follow the newest words while a transcript is still coming in.
-    LaunchedEffect(text.length) { if (vm.textJobRunning) scroll.animateScrollTo(scroll.maxValue) }
+    LaunchedEffect(text.length, vm.liveDraftText.length) { if (vm.textJobRunning) scroll.animateScrollTo(scroll.maxValue) }
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -136,15 +137,30 @@ fun TextScreen(vm: AppViewModel) {
                 .verticalScroll(scroll).padding(12.dp)
         ) {
             SelectionContainer {
+                // While dictating, the words still being spoken show as a muted, italic tail that
+                // the committed sentence replaces. Copy and Share only ever take the committed text.
+                val draft = if (vm.textSource == TextSource.LIVE && vm.liveRunning) vm.liveDraftText else ""
+                val shown = when {
+                    draft.isNotEmpty() -> androidx.compose.ui.text.buildAnnotatedString {
+                        append(text)
+                        if (text.isNotEmpty()) append(' ')
+                        withStyle(androidx.compose.ui.text.SpanStyle(color = spec.textMuted.c(), fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)) {
+                            append(draft)
+                        }
+                    }
+                    else -> androidx.compose.ui.text.AnnotatedString(
+                        text.ifEmpty { "Transcripts land here. Talk into the mic, or load a file or YouTube link in Clip." }
+                    )
+                }
                 Text(
-                    text.ifEmpty { "Transcripts land here. Talk into the mic, or load a file or YouTube link in Clip." },
+                    shown,
                     style = TextStyle(
                         // the app-wide text scale already applies to sp, so undo it here:
                         // the transcript has its own size slider
                         fontSize = (spec.transcriptFontSize / spec.fontScale).sp,
                         lineHeight = (spec.transcriptFontSize * 1.45f / spec.fontScale).sp,
                         fontFamily = if (spec.monoTranscript) FontFamily.Monospace else FontFamily.Default,
-                        color = if (text.isEmpty()) spec.textMuted.c() else spec.transcriptText.c(),
+                        color = if (text.isEmpty() && draft.isEmpty()) spec.textMuted.c() else spec.transcriptText.c(),
                     ),
                 )
             }

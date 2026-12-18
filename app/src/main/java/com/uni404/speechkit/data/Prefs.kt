@@ -67,4 +67,9 @@ class Prefs(ctx: Context) {
     var bgReactive: Boolean
         get() = sp.getBoolean("bg_reactive", true)
         set(v) = sp.edit().putBoolean("bg_reactive", v).apply()
+
+    /** Mic noise filter for dictation: 0 quiet room, 1 normal, 2 noisy room. */
+    var micNoise: Int
+        get() = sp.getInt("mic_noise", 1)
+        set(v) = sp.edit().putInt("mic_noise", v).apply()
 }
