@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-52] - 2026-12-18
+
 ### Added
 - Live draft text while dictating: the words you're saying appear in grey italics about every 1.3 seconds, then the final sentence replaces them when you pause. Drafts never stack up and never hold up the mic.
 - Settings → Engine → Mic noise filter: Quiet room, Normal (the old behavior) or Noisy room, for how easily the mic's speech detector opens. Applies from the next Start talking, and shows in Copy diagnostics.
@@ -154,7 +156,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-49...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-52...main
+[build-52]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-52
 [build-49]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-49
 [build-46]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-46
 [build-41]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-41
