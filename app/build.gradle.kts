@@ -17,10 +17,11 @@ android {
         ndk { abiFilters += listOf("arm64-v8a") }
     }
 
-    // Release signing: CI makes signing/release.p12 once, locked with the SIGNING_PASSWORD
-    // repository secret, and reuses it so every build installs over the last one.
-    // Without the password (forks, local builds) the APK gets the standard debug key.
-    val ksFile = rootProject.file("signing/release.p12").takeIf { it.exists() }
+    // Release signing: CI writes the keystore from the SIGNING_KEYSTORE_BASE64 Actions
+    // secret to a temp file and passes its path in SIGNING_KEYSTORE, with the password in
+    // SIGNING_PASSWORD. Nothing secret is in git. Without them (forks, local builds) the
+    // APK gets the standard debug key.
+    val ksFile = System.getenv("SIGNING_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
     val ksPassword = System.getenv("SIGNING_PASSWORD")?.takeIf { it.isNotEmpty() }
     signingConfigs {
         if (ksFile != null && ksPassword != null) create("release") {

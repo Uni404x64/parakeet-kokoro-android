@@ -180,7 +180,7 @@ The next launch switches back to the CPU by itself and says so in Settings → E
 Allow the microphone in Android settings → Apps → SpeechKit 404 → Permissions.
 
 **Update won't install over the old app.**
-Uninstall the old version once, then install the new one. (The first test builds, 1 to 6, used temporary signing keys.) Normally updates install over the top and keep your history and themes.
+Uninstall the old version once, then install the new one. This only happens when the app's signing key changes: builds 1 to 6 used temporary keys, and anyone on build 7 or build 13 needs one uninstall before the next release, because the key was replaced to keep it out of the repository. Normally updates install over the top and keep your history and themes. Uninstalling deletes downloaded models, history and pronunciations, so copy anything you want to keep first.
 
 **The text box is hidden by the keyboard.**
 The bottom dock rises with the keyboard. If it doesn't on your phone, scroll or close the keyboard; please report it on GitHub.

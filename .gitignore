@@ -6,3 +6,9 @@ local.properties
 app/libs/*.aar
 app/src/main/jniLibs/
 captures/
+
+# Release signing keys never go in git; CI reads them from Actions secrets.
+signing/
+*.p12
+*.jks
+*.keystore

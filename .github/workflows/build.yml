@@ -104,36 +104,39 @@ jobs:
       - name: Signing key
         id: sign
         env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
-          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ -z "$SIGNING_PASSWORD" ]; then
-            echo "::warning::No SIGNING_PASSWORD secret; this APK uses a throwaway debug key and won't install over other builds."
+          if [ -z "$SIGNING_KEYSTORE_BASE64" ] || [ -z "$SIGNING_PASSWORD" ]; then
+            echo "::warning::No SIGNING_KEYSTORE_BASE64 / SIGNING_PASSWORD secrets; this APK uses a throwaway debug key and won't be published."
             exit 0
           fi
-          if [ ! -f signing/release.p12 ]; then
-            mkdir -p signing
-            # another run may have made it since this checkout
-            if gh api "repos/$GITHUB_REPOSITORY/contents/signing/release.p12?ref=main" --jq .content > "$RUNNER_TEMP/ks.b64" 2>/dev/null && [ -s "$RUNNER_TEMP/ks.b64" ]; then
-              base64 -d "$RUNNER_TEMP/ks.b64" > signing/release.p12
-            else
-              keytool -genkeypair -keystore signing/release.p12 -storetype PKCS12 \
-                -storepass:env SIGNING_PASSWORD -keypass:env SIGNING_PASSWORD -alias speechkit \
-                -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=SpeechKit 404, O=Uni404x64"
-              gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/signing/release.p12" \
-                -f message="Add the release signing key, locked with SIGNING_PASSWORD [skip ci]" \
-                -f branch=main -f content="$(base64 -w0 signing/release.p12)" --jq .commit.sha
-            fi
-          fi
-          keytool -list -keystore signing/release.p12 -storetype PKCS12 -storepass:env SIGNING_PASSWORD -alias speechkit > /dev/null \
-            || { echo "::error::SIGNING_PASSWORD doesn't open signing/release.p12"; exit 1; }
-          keytool -list -v -keystore signing/release.p12 -storetype PKCS12 -storepass:env SIGNING_PASSWORD -alias speechkit | grep -m1 "SHA256:"
+          umask 077
+          raw="$RUNNER_TEMP/raw.p12"; ks="$RUNNER_TEMP/release.p12"
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$raw"
+          # Re-pack into a standard PKCS12 with the alias "speechkit", whatever tool made it
+          # (a Windows-made .p12 has no fixed alias). Key material stays in the runner's temp dir.
+          pem="$RUNNER_TEMP/key.pem"
+          repack() { openssl pkcs12 $1 -in "$raw" -passin env:SIGNING_PASSWORD -nodes -out "$pem" 2>/dev/null \
+            && openssl pkcs12 -export -name speechkit -in "$pem" -passout env:SIGNING_PASSWORD -out "$ks" 2>/dev/null; }
+          ok=0; repack "" && ok=1 || { repack "-legacy" && ok=1; } || true
+          rm -f "$raw" "$pem"
+          [ "$ok" = 1 ] || { echo "::error::SIGNING_PASSWORD doesn't open the SIGNING_KEYSTORE_BASE64 keystore"; exit 1; }
+          keytool -list -keystore "$ks" -storetype PKCS12 -storepass:env SIGNING_PASSWORD -alias speechkit > /dev/null \
+            || { echo "::error::Signing keystore check failed"; exit 1; }
+          # The certificate fingerprint is public; printing it lets anyone check an APK came from here.
+          keytool -list -v -keystore "$ks" -storetype PKCS12 -storepass:env SIGNING_PASSWORD -alias speechkit | grep -m1 "SHA256:"
+          echo "SIGNING_KEYSTORE=$ks" >> "$GITHUB_ENV"
           echo "signed=true" >> "$GITHUB_OUTPUT"
 
       - name: Build
         env:
           SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
         run: ./gradlew --no-daemon assembleRelease
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.p12" "$RUNNER_TEMP/raw.p12" "$RUNNER_TEMP/key.pem"
 
       - name: Name the APK
         id: apk

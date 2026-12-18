@@ -1,6 +1,6 @@
 # SpeechKit 404
 
-> SpeechKit 404 is a free, offline text-to-speech and speech-to-text app for Android (arm64, Android 8.0+). It reads text aloud with Kokoro voices and transcribes audio files, YouTube links and live speech with NVIDIA Parakeet, all on the phone, using sherpa-onnx (native C++). No account, no cloud, no ads, no fees. Install the APK from GitHub Releases.
+> SpeechKit 404 is a free, open-source (GPL-3.0), offline text-to-speech and speech-to-text app for Android (arm64, Android 8.0+). It reads text aloud with Kokoro voices and transcribes audio files, YouTube links and live speech with NVIDIA Parakeet, all on the phone, using sherpa-onnx (native C++). No account, no cloud, no ads, no fees. Install the APK from GitHub Releases.
 
 Key facts:
 - Repository: https://github.com/Uni404x64/parakeet-kokoro-android (the app is named SpeechKit 404; the repo is named parakeet-kokoro-android)
