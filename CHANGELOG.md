@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-56] - 2026-12-18
+
 ### Added
 - Dictation, read-aloud and model downloads keep running when the screen locks or you switch apps. A silent notification shows what's running with a timer, opens the app at the right mode when tapped, and has a Stop button for dictation and read-aloud. It goes away as soon as nothing is running.
 - Android 13 and newer asks once for notifications when the first session starts. Saying no only hides the notification; everything still runs.
@@ -168,7 +170,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-52...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-56...main
+[build-56]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-56
 [build-52]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-52
 [build-49]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-49
 [build-46]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-46
