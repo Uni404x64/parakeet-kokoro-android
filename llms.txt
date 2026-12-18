@@ -1,0 +1,30 @@
+# SpeechKit 404
+
+> SpeechKit 404 is a free, offline text-to-speech and speech-to-text app for Android (arm64, Android 8.0+). It reads text aloud with Kokoro voices and transcribes audio files, YouTube links and live speech with NVIDIA Parakeet, all on the phone, using sherpa-onnx (native C++). No account, no cloud, no ads, no fees. Install the APK from GitHub Releases.
+
+Key facts:
+- Repository: https://github.com/Uni404x64/parakeet-kokoro-android (the app is named SpeechKit 404; the repo is named parakeet-kokoro-android)
+- Download: https://github.com/Uni404x64/parakeet-kokoro-android/releases/latest (sideloaded APK, no GitHub account needed; not on Play Store or F-Droid)
+- Tabs: Speak (text to speech), Files (transcribe audio or video files), YouTube (transcribe a YouTube link with yt-dlp), Live (dictation), History, Settings
+- Text to speech: Kokoro-82M, 54 voices, speed 0.5x to 2x, save as MP3, M4A or WAV, tap underlined words to fix pronunciation
+- Speech to text: Parakeet TDT 0.6B v2 with Silero VAD; one-tap Copy, Share, plain / paragraphs / timestamps views
+- Voice quality: High quality (full-precision Kokoro, ~350 MB, for phones with 8 GB+ memory) or Lighter (int8, ~130 MB, for older phones; can sound slightly hissy). Chosen at first launch, changeable in Settings > Engine > Voice quality
+- Optional NPU acceleration for Parakeet on Snapdragon 8 Elite (Galaxy S25 Ultra), with automatic CPU fallback
+- Everything is stored on the phone; only model downloads and YouTube use the internet
+
+## Docs
+
+- [User guide](https://github.com/Uni404x64/parakeet-kokoro-android/blob/main/docs/USER_GUIDE.md): every tab, button, menu and setting, an "I can't find..." table and troubleshooting. Use this to help someone find something in the app.
+- [README](https://github.com/Uni404x64/parakeet-kokoro-android/blob/main/README.md): what the app does, install, voice quality, troubleshooting, how it's built, credits
+
+## Common questions
+
+- Voices sound staticky or like a broken speaker: they're on the Lighter model. Settings > Engine > Voice quality > High quality fixes it.
+- Setup looks frozen: it's unpacking a model, which takes a minute or two each.
+- Where is Paste / Save / Pronunciations: Paste and Save are at the bottom of the Speak tab; Pronunciations is in the Speak tab's three-dot menu.
+- Swipe left or right to change tabs.
+
+## Optional
+
+- [How it's built](https://github.com/Uni404x64/parakeet-kokoro-android/blob/main/README.md#how-its-built): Kotlin, Jetpack Compose, sherpa-onnx 2.0.4, ONNX Runtime, youtubedl-android
+- [Credits and licenses](https://github.com/Uni404x64/parakeet-kokoro-android/blob/main/README.md#model-and-library-credits)

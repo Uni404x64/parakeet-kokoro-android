@@ -11,6 +11,8 @@ import java.io.File
  */
 object YouTube {
     @Volatile private var ready = false
+    /** False until yt-dlp's runtime has been unpacked (first use only). */
+    val isReady get() = ready
 
     @Synchronized
     fun init(ctx: Context) {
