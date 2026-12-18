@@ -1,7 +1,27 @@
 # SpeechKit 404
 
-Free, offline text-to-speech and speech-to-text for Android. No account, no cloud, no fees.
-Built on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (native C++), with Kokoro for voices and NVIDIA Parakeet TDT 0.6B v2 for transcription.
+**[Download the latest APK from Releases](https://github.com/Uni404x64/parakeet-kokoro-android/releases/latest)**
+
+SpeechKit 404 is a free Android app that turns text into speech, turns speech into text, and trims video and audio clips, all on your phone.
+
+- **Read text aloud** with Kokoro: 54 natural voices. Listen right away, or save the audio as MP3, M4A or WAV.
+- **Transcribe** with NVIDIA Parakeet: talk into the mic, open an audio or video file, or paste a YouTube link. Copy the text with one tap.
+- **Trim clips** from a YouTube video or your own files, and save them as MP4, MP3, M4A or WAV. No ads, no watermark.
+
+It's free and open source, with no account, no sign-in and no API keys. The voices, the transcription and the clip trimming all run on the phone itself, so your audio and text never leave it.
+
+**When it uses the internet:**
+- Once at first launch, to download the voice and transcription models (about 600 to 800 MB), plus the optional NPU pack (about 420 MB) on Snapdragon 8 Elite phones like the Galaxy S25.
+- When you fetch a YouTube link. The YouTube downloader also updates itself then, at most every few days.
+
+Everything else works in airplane mode.
+
+## What people use it for
+
+- **YouTube transcripts:** paste a link, get the full text, and copy it into an AI chat, your notes or a document.
+- **Clips and voiceovers for video editing:** grab and trim parts of a video one after another, type a script and save it as a voiceover, then drop both into CapCut or any other editor.
+- **Private dictation and transcription:** speak or open a recording and get text, without sending anything to a cloud service.
+- **Listening instead of reading:** paste a long article, script or chapter and have it read aloud, or save it as an MP3 to play later.
 
 ## Get it
 
@@ -9,7 +29,7 @@ Built on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (native C++), with
 
 1. Open the [Releases page](https://github.com/Uni404x64/parakeet-kokoro-android/releases/latest) on your phone. No GitHub account needed.
 2. Download the `.apk` file (`SpeechKit404-buildN-npu.apk`, about 80 MB) and open it. Android asks once to allow installs from your browser.
-3. First launch asks which voice model you want (it suggests one based on your phone's memory) and downloads the models once, about 600 to 800 MB. Wi-Fi recommended. After that everything works offline except YouTube downloads.
+3. First launch asks which voice model you want (it suggests one based on your phone's memory) and downloads the models once, about 600 to 800 MB. Wi-Fi recommended. After that, everything except YouTube works offline.
 
 What changed in each build: see the [changelog](CHANGELOG.md).
 
@@ -84,7 +104,13 @@ That means yt-dlp was out of date for a change YouTube made. Builds up to 17 shi
 
 Uninstall the old version once, then install the new one. This happens when the signing key changes: the first test builds (1 to 6) used temporary keys, and the key was replaced once more in December 2026 so that no key file lives in the repository. If you installed build 7 or build 13, uninstall once before installing the next release. After that, updates install over the top.
 
-## NPU (Galaxy S25 Ultra, Snapdragon 8 Elite)
+## Under the hood
+
+For the curious. Nothing here is needed to use the app.
+
+Both speech engines run natively through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (C++), with Kokoro for voices and NVIDIA Parakeet TDT 0.6B v2 for transcription.
+
+### NPU (Galaxy S25 Ultra, Snapdragon 8 Elite)
 
 | Part | Runs on |
 |---|---|
@@ -97,7 +123,7 @@ Uninstall the old version once, then install the new one. This happens when the 
 - If the NPU fails to start, or crashes the app, the next launch drops back to CPU by itself and says so in Settings → Engine.
 - Any other phone just uses the CPU.
 
-## How it's built
+### How it's built
 
 - Kotlin + Jetpack Compose, one module, arm64 only.
 - `sherpa-onnx` 2.0.4: CPU build from the official AAR; NPU build compiled from source in CI with `SHERPA_ONNX_ENABLE_QNN=ON` (see `scripts/build-sherpa-qnn.sh`, cached after the first run).
