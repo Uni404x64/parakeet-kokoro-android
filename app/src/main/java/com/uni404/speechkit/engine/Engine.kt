@@ -99,7 +99,6 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
     fun wantNpu(): Boolean = prefs.useNpu && !prefs.npuCrashed && npuError == null && npuEligible()
 
     /** Max seconds of speech per chunk fed to Parakeet. NPU models have a fixed window. */
-    fun chunkSeconds(): Float = if (asrBackend == AsrBackend.NPU) Models.NPU_CHUNK_SECONDS - 0.5f else 20f
 
     fun ensureAsr(): OfflineRecognizer = synchronized(asrLock) { ensureAsrLocked() }
 
@@ -166,6 +165,36 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
         asrBackend = AsrBackend.CPU
         asrKey = "cpu|${prefs.threads}"
         return r
+    }
+
+    /** Text plus Parakeet's tokens and their start times (seconds from the chunk's start). */
+    class Recognized(val text: String, val tokens: Array<String>, val timestamps: FloatArray)
+
+    /**
+     * Longest single pass Parakeet gets. The NPU model takes a fixed window; on the CPU a
+     * whole minute fits, so short videos aren't cut mid-sentence.
+     */
+    fun passSeconds(): Float = if (asrBackend == AsrBackend.NPU) Models.NPU_CHUNK_SECONDS - 0.2f else 60f
+
+    /** The speech detector's longest part, leaving room for the edge padding. */
+    fun vadMaxSeconds(): Float = passSeconds() - 1.2f
+
+    /** Recognize one chunk of 16 kHz mono audio, keeping the token times. */
+    fun recognizeTokens(samples: FloatArray): Recognized = synchronized(asrLock) {
+        val r = ensureAsrLocked()
+        val s = r.createStream()
+        try {
+            s.acceptWaveform(samples, 16000)
+            r.decode(s)
+            if (npuFirstDecodePending) {
+                npuFirstDecodePending = false
+                prefs.npuStarting = false
+            }
+            val res = r.getResult(s)
+            Recognized(res.text.trim(), res.tokens, res.timestamps)
+        } finally {
+            s.release()
+        }
     }
 
     /** Recognize one chunk of 16 kHz mono audio. */
