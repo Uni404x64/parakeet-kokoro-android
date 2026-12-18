@@ -4,6 +4,9 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+- The lit Speak | Clip | Text pill now slides with your swipe instead of waiting until the page has fully settled. Each label's text color changes as the pill passes under it.
+
 ## [build-39] - 2026-12-18
 
 ### Added

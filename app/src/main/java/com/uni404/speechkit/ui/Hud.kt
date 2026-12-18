@@ -4,6 +4,13 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import kotlin.math.roundToInt
+import kotlin.math.abs
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -99,11 +106,18 @@ private fun StatusPill(text: String, working: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Speak | Clip | Text, in thumb reach. */
+/**
+ * Speak | Clip | Text, in thumb reach. The lit pill follows the pager's live position, so it
+ * slides with a swipe instead of waiting for the page to settle. Taps still set vm.mode.
+ * [position] is page + offset fraction; it's read only where it's drawn.
+ */
 @Composable
-fun ModeSwitcher(vm: AppViewModel, modifier: Modifier = Modifier) {
+fun ModeSwitcher(vm: AppViewModel, position: () -> Float, modifier: Modifier = Modifier) {
     val spec = LocalSpec.current
     val accent = spec.accent.c()
+    val slot = 96.dp
+    val gap = 4.dp
+    val last = (Mode.entries.size - 1).toFloat()
     Surface(
         shape = CircleShape,
         color = spec.surface.c().copy(alpha = 0.92f),
@@ -111,21 +125,27 @@ fun ModeSwitcher(vm: AppViewModel, modifier: Modifier = Modifier) {
         border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
         modifier = modifier.height(48.dp),
     ) {
-        Row(Modifier.padding(4.dp).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Mode.entries.forEach { m ->
-                val sel = vm.mode == m
-                Surface(
-                    shape = CircleShape,
-                    color = if (sel) accent else Color.Transparent,
-                    // the lit pill keeps its own on-accent color, not the light theme text
-                    contentColor = if (sel) spec.onAccent.c() else spec.text.c(),
-                    modifier = Modifier.fillMaxHeight().width(96.dp).clickable { vm.mode = m },
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
+        Box(Modifier.padding(4.dp).fillMaxHeight()) {
+            // The one lit pill, moved in the layout phase (no recomposition per frame).
+            Box(
+                Modifier
+                    .offset { IntOffset(((slot + gap).toPx() * position().coerceIn(0f, last)).roundToInt(), 0) }
+                    .width(slot).fillMaxHeight()
+                    .background(accent, CircleShape)
+            )
+            Row(Modifier.fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                Mode.entries.forEachIndexed { i, m ->
+                    Box(
+                        Modifier.fillMaxHeight().width(slot).clip(CircleShape).clickable { vm.mode = m },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        // How much of the pill sits under this label: 1 = fully, 0 = none.
+                        val lit = (1f - abs(position().coerceIn(0f, last) - i)).coerceIn(0f, 1f)
                         Text(
                             m.label,
-                            color = if (sel) spec.onAccent.c() else spec.text.c(),
-                            fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
+                            // the lit pill keeps its own on-accent color, not the theme text
+                            color = lerp(spec.text.c(), spec.onAccent.c(), lit),
+                            fontWeight = if (lit > 0.5f) FontWeight.SemiBold else FontWeight.Normal,
                         )
                     }
                 }
