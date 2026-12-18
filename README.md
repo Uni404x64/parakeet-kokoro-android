@@ -11,16 +11,20 @@ Built on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (native C++), with
 
 Every push to `main` builds an APK with GitHub Actions (kept as a workflow artifact). Commits marked `[release]`, or a manual run with **release** ticked, also publish it on the Releases page. Official builds are all signed with the same key, so a new one installs over the old one and keeps your history and themes.
 
+**Can't find something, or something looks broken?** The [user guide](docs/USER_GUIDE.md) walks through every tab, button, menu and setting, with an "I can't find…" table and troubleshooting. AI assistants: read that page to help someone use the app.
+
 ## Tabs
+
+Swipe left or right to change tabs. On every tab the text box and main buttons sit at the bottom, in thumb reach, and rise with the keyboard.
 
 | Tab | What it does |
 |---|---|
-| **Speak** | Paste or type text, pick one of 54 Kokoro voices from a searchable list (each with a sample button), set speed. **Read it** plays as it goes; **Make file only** writes the audio without playing, fine for hour-long scripts. Save as **MP3, M4A or WAV** to any folder you pick. |
+| **Speak** | Voice and speed on top, text box below with **Paste** and **Clear** under it. Pick one of 54 Kokoro voices from a searchable list (each with a sample button). **Read it** plays as it goes. **Save file** asks MP3, M4A or WAV and makes the audio without playing if needed, fine for hour-long scripts. A seek bar lets you jump around the finished audio. Unknown words are underlined; tap one to fix how it sounds. |
 | **Files** | Pick any audio or video file (memo, mp3, m4a, opus, mp4…) and get a transcript. |
 | **YouTube** | Paste a link (or share from the YouTube app) → yt-dlp grabs the audio → Parakeet transcript. Built-in yt-dlp updater for when YouTube breaks things. |
 | **Live** | Live mic dictation. Talk, pause, the text appears. |
 | **History** | Every transcript saved on the phone. Search, copy, share, read aloud, delete. |
-| **Settings** | Appearance: presets (Midnight, AMOLED, 404 Red, Synthwave, Terminal, Paper), per-color editor with hex, text sizes, corner roundness, monospace transcripts, save your own themes. Engine: threads, NPU, yt-dlp updater. Pronunciations: teach Kokoro new words. |
+| **Settings** | Appearance: presets (Midnight, AMOLED, 404 Red, Synthwave, Terminal, Paper), per-color editor with hex, text sizes, corner roundness, monospace transcripts, save your own themes. Engine: voice quality, threads, NPU, yt-dlp updater. The Appearance / Engine switch is at the bottom. |
 
 Every transcript has a one-tap **Copy**, plus Share and "read it aloud". Views: plain, paragraphs, or timestamped.
 
@@ -33,9 +37,9 @@ Kokoro skips anything that isn't in its dictionary, so the app cleans text first
 - Numbers, money, percents, ordinals, years, decades, times, versions, `&`, `#5`, `°F`, web addresses → words ("$1,234.56" → "one thousand two hundred thirty four dollars and fifty six cents").
 - ALL-CAPS acronyms are spelled out (NPU → "N P U"). Normal words are never spelled letter by letter.
 - Plurals and past tenses the dictionary lacks are worked out from the base word and remembered.
-- Anything still unknown is listed under the Speak button after reading. Tap one to say how it sounds.
+- Anything still unknown is underlined in the Speak text box, like a spell checker. Tap it to say how it sounds, with a **Hear it** button to check first.
 
-Your fixes live in Settings → Pronunciations (`lexicon-custom.txt`), one per line:
+Your fixes live in Speak → **⋮** → **Pronunciations** (`lexicon-custom.txt`), one per line:
 
 ```
 Uni = you knee        # say it like these words
@@ -69,7 +73,7 @@ After each model downloads, it **unpacks**, which can take a minute or two. The 
 
 ### Some words get skipped when reading
 
-Kokoro skips words missing from its dictionary. The app lists them under the Speak button after reading. Tap one to say how it sounds, or add it in Settings → Pronunciations.
+Kokoro skips words missing from its dictionary. The app underlines them in the Speak text box. Tap one to say how it sounds, or edit the list in Speak → **⋮** → **Pronunciations**.
 
 ### Update won't install over the old app
 
@@ -79,7 +83,7 @@ Builds 1 to 6 were signed with throwaway keys. Uninstall the old app once, then 
 
 | Part | Runs on |
 |---|---|
-| Parakeet transcription | **Hexagon NPU** via Qualcomm QNN (optional ~420 MB NPU pack, download from Settings → Engine) |
+| Parakeet transcription | **Hexagon NPU** via Qualcomm QNN (optional ~420 MB NPU pack, offered during first setup, or download from Settings → Engine) |
 | Kokoro voices | CPU (sherpa-onnx has no NPU path for Kokoro) |
 | Silero speech detector | CPU (tiny, doesn't matter) |
 | yt-dlp | CPU |
