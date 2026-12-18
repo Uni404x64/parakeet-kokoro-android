@@ -131,6 +131,12 @@ Parakeet TDT 0.6B v2 by NVIDIA is used under [CC-BY-4.0](https://creativecommons
 - Signing: release builds are signed with a key kept only in two GitHub Actions secrets, `SIGNING_KEYSTORE_BASE64` and `SIGNING_PASSWORD`. No key file is in the repository. CI unpacks the key into the build machine's temp folder, signs, and deletes it. Forks and builds without the secrets get the standard debug key and are never published.
 - Models live in the app's private storage. Uninstalling removes them.
 
+## Credits
+
+- **Created & Directed by:** [Uni404x64](https://github.com/Uni404x64)
+- **Special Thanks:** Gemini — sounding board, design bounce-offs, and a second pair of eyes
+- **Powered by:** Kokoro TTS, NVIDIA Parakeet, sherpa-onnx, AndroidX Media3, yt-dlp, FFmpeg
+
 ## License
 
 SpeechKit 404 is free software under the [GNU General Public License v3.0](LICENSE) (GPL-3.0). You can use, study, share and change it; if you share a changed version, share its source under the same license. It's GPL because it includes youtubedl-android, which is GPL-3.0. The models and other libraries keep their own licenses, listed in [Model and library credits](#model-and-library-credits).
