@@ -714,7 +714,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (job?.isActive == false) throw CancellationException()
             withContext(Dispatchers.Main) { st.phase = "Finishing…" }
             tr.finish()
-            val stats = tr.summary()
+            val stats = tr.summary() + ", build ${BuildConfig.BUILD_NUMBER}"
             val gotText = tr.textParts > 0
             val heardNothing = tr.peak < 0.001f
             tr = null

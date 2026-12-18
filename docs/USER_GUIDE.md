@@ -144,8 +144,19 @@ The two section buttons, **Appearance** and **Engine**, are at the bottom of the
 | Themes and colors | Settings → **Appearance** |
 | Turn off saving history | History tab → **Save new** switch in the bottom dock |
 | Switch tabs without reaching | Swipe left or right |
+| Which build you have | The small grey label at the very top of every screen ("SpeechKit 404 · build 22 · abc1234"), and again at the bottom of Settings. The number matches the build-N release tag on GitHub |
 
 ## Troubleshooting
+
+**How do I find my build number?**
+Look at the small grey label at the very top of the screen: "SpeechKit 404 · build N · abc1234". N is the same number as the `build-N` release on GitHub, and the letters after it are the code version. It's also at the bottom of Settings. Include it when you report a problem.
+
+**A transcript finished but the box is empty.**
+From build 21 the app never leaves the box silently empty. It shows a line like "No speech found… (95.0 s of audio, loudest 0.80, 0 speech parts, 0 with text (0 chars), 0 blank, build 22)". That line says which step lost the text:
+- "No sound came through" or loudest near 0.00: the audio decoded as silence, so the file or download is the problem.
+- 0 speech parts: the speech detector heard no talking, so the app read the whole clip anyway ("read the whole clip").
+- Speech parts but 0 with text: Parakeet heard sound but no English words. It only understands English.
+Send that whole line when reporting it.
 
 **Will it run on my phone?**
 It needs Android 8.0 or newer on a 64-bit ARM (arm64) device, which is nearly every Android phone since about 2017. It won't install on x86 Chromebooks, emulators or old 32-bit-only phones. 4 GB of memory is enough for the Lighter voices; 8 GB or more is best for High quality. Install the `.apk` from the [Releases page](https://github.com/Uni404x64/parakeet-kokoro-android/releases/latest); no GitHub account is needed.
