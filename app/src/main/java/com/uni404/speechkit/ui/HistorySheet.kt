@@ -78,6 +78,8 @@ fun HistorySheet(vm: AppViewModel, onDismiss: () -> Unit) {
                 Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
+                // Test (build 37 bug 2): the stretch at the list's end fought the sheet's own drag.
+                overscrollEffect = null,
             ) {
                 if (items.isEmpty()) item(key = "empty") {
                     Muted(if (query.isBlank()) "Nothing yet. Transcripts and dictation land here." else "No matches.")
