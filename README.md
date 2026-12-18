@@ -11,7 +11,7 @@ Built on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (native C++), with
 2. Download the `.apk` file (`SpeechKit404-buildN-npu.apk`, about 80 MB) and open it. Android asks once to allow installs from your browser.
 3. First launch asks which voice model you want (it suggests one based on your phone's memory) and downloads the models once, about 600 to 800 MB. Wi-Fi recommended. After that everything works offline except YouTube downloads.
 
-Updates install over the top and keep your history, themes and pronunciations.
+Updates install over the top and keep your history, themes and pronunciations. If you have build 7 or build 13, uninstall it once first: the signing key changed (see Troubleshooting).
 
 **Can't find something, or something looks broken?** The [user guide](docs/USER_GUIDE.md) walks through every tab, button, menu and setting, with an "I can't find…" table and troubleshooting. AI assistants: read that page to help someone use the app.
 
@@ -79,7 +79,7 @@ Kokoro skips words missing from its dictionary. The app underlines them in the S
 
 ### Update won't install over the old app
 
-Uninstall the old version once, then install the new one. (The first test builds, 1 to 6, used temporary signing keys; from build 7 on, every update installs over the top.)
+Uninstall the old version once, then install the new one. This happens when the signing key changes: the first test builds (1 to 6) used temporary keys, and the key was replaced once more in December 2026 so that no key file lives in the repository. If you installed build 7 or build 13, uninstall once before installing the next release. After that, updates install over the top.
 
 ## NPU (Galaxy S25 Ultra, Snapdragon 8 Elite)
 
@@ -125,5 +125,13 @@ Parakeet TDT 0.6B v2 by NVIDIA is used under [CC-BY-4.0](https://creativecommons
 
 ## Notes
 
-- Signing: add one repository secret, `SIGNING_PASSWORD` (Settings → Secrets and variables → Actions → New repository secret), set to a long random password. The next build creates `signing/release.p12` locked with it, commits it, and signs every later build with it. Lose the password and you'd need a new key, which means uninstalling once. Forks and builds without the secret get the standard debug key.
+- Signing: release builds are signed with a key kept only in two GitHub Actions secrets, `SIGNING_KEYSTORE_BASE64` and `SIGNING_PASSWORD`. No key file is in the repository. CI unpacks the key into the build machine's temp folder, signs, and deletes it. Forks and builds without the secrets get the standard debug key and are never published.
 - Models live in the app's private storage. Uninstalling removes them.
+
+## License
+
+SpeechKit 404 is free software under the [GNU General Public License v3.0](LICENSE) (GPL-3.0). You can use, study, share and change it; if you share a changed version, share its source under the same license. It's GPL because it includes youtubedl-android, which is GPL-3.0. The models and other libraries keep their own licenses, listed in [Model and library credits](#model-and-library-credits).
+
+Copyright (C) 2026 Uni404x64.
+
+Additional permission under GNU GPL version 3 section 7: if you modify this program, or any covered work, by linking or combining it with the Qualcomm AI Engine Direct (QNN) runtime libraries (or a modified version of them), containing parts covered by the terms of Qualcomm's license, the licensors of this program grant you additional permission to convey the resulting work.
