@@ -11,7 +11,7 @@ SpeechKit 404 is a free Android app that turns text into speech, turns speech in
 It's free and open source, with no account, no sign-in and no API keys. The voices, the transcription and the clip trimming all run on the phone itself, so your audio and text never leave it.
 
 **When it uses the internet:**
-- Once at first launch, to download the voice and transcription models (about 600 to 800 MB), plus the optional NPU pack (about 420 MB) on Snapdragon 8 Elite phones like the Galaxy S25.
+- Once at first launch, to download the voice and transcription models (about 600 to 800 MB), plus the optional NPU pack (about 420 MB) on Snapdragon 8 Elite phones like the Galaxy S25. The same goes for switching voice quality or adding the NPU pack later in Settings.
 - When you fetch a YouTube link. The YouTube downloader also updates itself then, at most every few days.
 
 Everything else works in airplane mode.
