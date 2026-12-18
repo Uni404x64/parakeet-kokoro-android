@@ -15,6 +15,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -62,52 +63,48 @@ import com.uni404.speechkit.SpeakState
 import kotlin.math.sqrt
 import kotlin.random.Random
 
-/** History on the left, the status pill (or the quiet build label) in the middle, Settings on the right. */
+/** History on the left, the Speak | Clip | Text switcher in the middle, Settings on the right. */
 @Composable
-fun HudTopBar(vm: AppViewModel) {
-    Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+fun HudTopBar(vm: AppViewModel, position: () -> Float) {
+    Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { vm.showHistory = true }) { Icon(Icons.Filled.History, "History") }
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            val pill = vm.pillText
-            if (pill != null) StatusPill(pill, working = vm.busy || vm.downloading || vm.saving) {
-                // Tap the pill to jump to whatever is running.
-                when {
-                    vm.yt.running || vm.files.running || vm.liveRunning -> vm.mode = Mode.TEXT
-                    vm.speakState != SpeakState.IDLE -> vm.mode = Mode.SPEAK
-                }
-            } else Text(
-                "SpeechKit 404 · build ${BuildConfig.BUILD_NUMBER}",
-                fontSize = 11.sp,
-                color = LocalSpec.current.textMuted.c().copy(alpha = 0.8f),
-                maxLines = 1,
-            )
-        }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { ModeSwitcher(vm, position) }
         IconButton(onClick = { vm.showSettings = true }) { Icon(Icons.Filled.Settings, "Settings") }
     }
 }
 
+/**
+ * The fixed-height strip under the top bar. Idle, it shows the build stamp; while something
+ * runs, the status with a short build tag, so a screenshot always carries the build number.
+ * Its height never changes, so nothing below it moves.
+ */
 @Composable
-private fun StatusPill(text: String, working: Boolean, onClick: () -> Unit) {
-    val accent = LocalSpec.current.accent.c()
-    Surface(
-        shape = CircleShape,
-        color = accent.copy(alpha = 0.16f),
-        contentColor = LocalSpec.current.text.c(),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.6f)),
-        modifier = Modifier.clickable(onClick = onClick),
+fun HudStrip(vm: AppViewModel, onTap: () -> Unit, modifier: Modifier = Modifier) {
+    val spec = LocalSpec.current
+    val muted = spec.textMuted.c().copy(alpha = 0.8f)
+    Row(
+        modifier.fillMaxWidth().height(22.dp).clip(CircleShape).clickable(onClick = onTap).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (working) {
-                CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp, color = accent)
-                Spacer(Modifier.width(8.dp))
+        val pill = vm.pillText
+        if (pill == null) {
+            Spacer(Modifier.weight(1f))
+            Text("SpeechKit 404 · build ${BuildConfig.BUILD_NUMBER}", fontSize = 11.sp, color = muted, maxLines = 1)
+            Spacer(Modifier.weight(1f))
+        } else {
+            if (vm.busy || vm.downloading || vm.saving) {
+                CircularProgressIndicator(Modifier.size(10.dp), strokeWidth = 1.5.dp, color = spec.accent.c())
+                Spacer(Modifier.width(6.dp))
             }
-            Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(pill, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(" · b${BuildConfig.BUILD_NUMBER}", fontSize = 10.sp, color = muted, maxLines = 1)
+            Spacer(Modifier.weight(1f))
         }
     }
 }
 
 /**
- * Speak | Clip | Text, in thumb reach. The lit pill follows the pager's live position, so it
+ * Speak | Clip | Text, in the top bar. The lit pill follows the pager's live position, so it
  * slides with a swipe instead of waiting for the page to settle. Taps still set vm.mode.
  * [position] is page + offset fraction; it's read only where it's drawn.
  */
@@ -115,17 +112,20 @@ private fun StatusPill(text: String, working: Boolean, onClick: () -> Unit) {
 fun ModeSwitcher(vm: AppViewModel, position: () -> Float, modifier: Modifier = Modifier) {
     val spec = LocalSpec.current
     val accent = spec.accent.c()
-    val slot = 96.dp
-    val gap = 4.dp
+    val gap = 2.dp
     val last = (Mode.entries.size - 1).toFloat()
+    // Fits between the two corner icons down to a 360dp-wide phone: slots shrink to share
+    // whatever width is left, up to 84dp each.
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+    val slot = ((maxWidth - 8.dp - gap * 2) / 3).coerceIn(56.dp, 84.dp)
     Surface(
         shape = CircleShape,
         color = spec.surface.c().copy(alpha = 0.92f),
         contentColor = spec.text.c(),
         border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
-        modifier = modifier.height(48.dp),
+        modifier = Modifier.height(40.dp),
     ) {
-        Box(Modifier.padding(4.dp).fillMaxHeight()) {
+        Box(Modifier.padding(3.dp).fillMaxHeight()) {
             // The one lit pill, moved in the layout phase (no recomposition per frame).
             Box(
                 Modifier
@@ -146,11 +146,14 @@ fun ModeSwitcher(vm: AppViewModel, position: () -> Float, modifier: Modifier = M
                             // the lit pill keeps its own on-accent color, not the theme text
                             color = lerp(spec.text.c(), spec.onAccent.c(), lit),
                             fontWeight = if (lit > 0.5f) FontWeight.SemiBold else FontWeight.Normal,
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1, softWrap = false,
                         )
                     }
                 }
             }
         }
+    }
     }
 }
 

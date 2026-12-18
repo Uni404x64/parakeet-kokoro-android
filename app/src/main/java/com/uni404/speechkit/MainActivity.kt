@@ -13,11 +13,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
@@ -52,7 +50,7 @@ import com.uni404.speechkit.ui.ClipScreen
 import com.uni404.speechkit.ui.HistorySheet
 import com.uni404.speechkit.ui.HudTopBar
 import com.uni404.speechkit.ui.LocalSpec
-import com.uni404.speechkit.ui.ModeSwitcher
+import com.uni404.speechkit.ui.HudStrip
 import com.uni404.speechkit.ui.SettingsSheet
 import com.uni404.speechkit.ui.SetupScreen
 import com.uni404.speechkit.ui.SpeakScreen
@@ -108,11 +106,13 @@ private fun Root(vm: AppViewModel) {
         if (!vm.modelsReady) {
             Box(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp)) { SetupScreen(vm) }
         } else {
-            // imePadding lifts the card's bottom buttons above the keyboard.
+            // imePadding lifts the card's bottom buttons above the keyboard. The card reaches
+            // the bottom edge, so each mode's main buttons sit at thumb height.
             Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
-                HudTopBar(vm)
+                HudTopBar(vm, position = { pager.currentPage + pager.currentPageOffsetFraction })
+                HudStrip(vm, onTap = { vm.showTelemetry = !vm.showTelemetry })
                 Surface(
-                    modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp),
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 8.dp),
                     shape = MaterialTheme.shapes.large,
                     color = spec.surface.c().copy(alpha = 0.86f),
                     contentColor = spec.text.c(),
@@ -120,13 +120,9 @@ private fun Root(vm: AppViewModel) {
                 ) {
                     ModePager(vm, pager)
                 }
-                // The switcher hides while typing so the keyboard leaves room for the text.
-                if (!WindowInsets.isImeVisible) Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                    ModeSwitcher(vm, position = { pager.currentPage + pager.currentPageOffsetFraction })
-                }
             }
         }
-        SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(bottom = 64.dp))
+        SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).systemBarsPadding().imePadding().padding(bottom = 76.dp))
     }
     }
     // Clip's player never keeps playing behind another mode (its page now stays composed).

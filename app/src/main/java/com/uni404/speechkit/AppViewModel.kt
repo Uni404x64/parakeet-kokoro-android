@@ -98,6 +98,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ------------------------------------------------------------ general
     var mode by mutableStateOf(Mode.SPEAK)
     var showHistory by mutableStateOf(false)
+    var showTelemetry by mutableStateOf(false)
     /** History's "Save new" switch. Off means nothing lands there by itself. */
     var saveHistoryOn by mutableStateOf(prefs.saveHistory)
         private set
