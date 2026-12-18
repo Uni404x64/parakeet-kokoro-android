@@ -49,13 +49,14 @@ def run(name, x):
     for i in range(0, len(x) - 511, 512):
         vad.accept_waveform(x[i:i + 512])
         while not vad.empty():
-            seg = vad.front; vad.pop(); parts += 1
-            t = recognize(np.array(seg.samples, dtype=np.float32))
+            # read the samples BEFORE pop(): the Python binding returns a reference
+            seg = np.array(vad.front.samples, dtype=np.float32); vad.pop(); parts += 1
+            t = recognize(seg)
             if t: texts += 1; out.append(t)
     vad.flush()
     while not vad.empty():
-        seg = vad.front; vad.pop(); parts += 1
-        t = recognize(np.array(seg.samples, dtype=np.float32))
+        seg = np.array(vad.front.samples, dtype=np.float32); vad.pop(); parts += 1
+        t = recognize(seg)
         if t: texts += 1; out.append(t)
     whole = recognize(x[:16000 * 20])
     print(f"== {name}: {len(x)/16000:.1f}s, peak {np.abs(x).max():.2f}, VAD parts {parts}, with text {texts}")
