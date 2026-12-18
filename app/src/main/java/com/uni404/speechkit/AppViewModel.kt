@@ -620,7 +620,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             var file: File? = null
             try {
                 var lastPct = -2
-                val res = YouTube.downloadAudio(ctx, url) { p, _ ->
+                if (!YouTube.isReady) YouTube.init(ctx)
+                ui { if (yt.running) yt.phase = "Checking yt-dlp is up to date…" }
+                val checked = YouTube.updateIfStale(ctx)
+                if (checked) refreshYtVersion()
+                ui { if (yt.running) yt.phase = "Fetching video info…" }
+                val onProgress: (Float, String) -> Unit = { p, _ ->
                     val pct = if (p <= 0f) -1 else (p * 100).toInt()
                     if (pct != lastPct) {
                         lastPct = pct
@@ -631,6 +636,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             }
                         }
                     }
+                }
+                val res = try {
+                    YouTube.downloadAudio(ctx, url, onProgress)
+                } catch (first: Throwable) {
+                    // YouTube may have changed something since the last check: update yt-dlp
+                    // once and try again before giving up.
+                    if (ytCancelled || first is CancellationException || checked) throw first
+                    ui { if (yt.running) yt.phase = "Download failed, updating yt-dlp and trying again…" }
+                    runCatching { YouTube.update(ctx) }
+                    refreshYtVersion()
+                    YouTube.downloadAudio(ctx, url, onProgress)
                 }
                 file = res.file
                 if (ytCancelled) throw CancellationException()
@@ -647,7 +663,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.Main + NonCancellable) {
                     yt.running = false
                     yt.error = if (ytCancelled || t is CancellationException) "Cancelled"
-                    else "YouTube download failed: ${t.message?.take(400)}\nIf YouTube changed something, try Update yt-dlp in Settings."
+                    else "YouTube download failed: ${YouTube.explain(t)}\nyt-dlp is checked and updated automatically. If it still fails, the video may be private, age-restricted or region-locked, or YouTube changed something very recently."
                 }
             } finally {
                 file?.delete()

@@ -23,7 +23,7 @@ Swipe left or right to change tabs. On every tab the text box and main buttons s
 |---|---|
 | **Speak** | Voice and speed on top, text box below with **Paste** and **Clear** under it. Pick one of 54 Kokoro voices from a searchable list (each with a sample button). **Read it** plays as it goes. **Save file** asks MP3, M4A or WAV and makes the audio without playing if needed, fine for hour-long scripts. A seek bar lets you jump around the finished audio. Unknown words are underlined; tap one to fix how it sounds. |
 | **Files** | Pick any audio or video file (memo, mp3, m4a, opus, mp4…) and get a transcript. |
-| **YouTube** | Paste a link (or share from the YouTube app) → yt-dlp grabs the audio → Parakeet transcript. Built-in yt-dlp updater for when YouTube breaks things. |
+| **YouTube** | Paste a link (or share from the YouTube app) → yt-dlp grabs the audio → Parakeet transcript. yt-dlp updates itself before downloads (first use, then every few days) and retries once after an update if a download fails. Shorts links work too. |
 | **Live** | Live mic dictation. Talk, pause, the text appears. |
 | **History** | Every transcript saved on the phone. Search, copy, share, read aloud, delete. |
 | **Settings** | Appearance: presets (Midnight, AMOLED, 404 Red, Synthwave, Terminal, Paper), per-color editor with hex, text sizes, corner roundness, monospace transcripts, save your own themes. Engine: voice quality, threads, NPU, yt-dlp updater. The Appearance / Engine switch is at the bottom. |
@@ -76,6 +76,10 @@ After each model downloads, it **unpacks**, which can take a minute or two. The 
 ### Some words get skipped when reading
 
 Kokoro skips words missing from its dictionary. The app underlines them in the Speak text box. Tap one to say how it sounds, or edit the list in Speak → **⋮** → **Pronunciations**.
+
+### YouTube download failed ("yt-dlp version is older than 90 days", "formats have been skipped", "SABR")
+
+That means yt-dlp was out of date for a change YouTube made. Builds up to 17 shipped the yt-dlp bundled inside the app and only updated it when you pressed **Update yt-dlp**, and uninstalling the app resets it. From build 18 on, yt-dlp checks for a new version by itself the first time you use YouTube and then every few days, and if a download fails it updates once more and retries. On build 17 or older, press **Update yt-dlp** (Settings → Engine) and try again. If it still fails after updating, the video is likely private, age-restricted or region-locked.
 
 ### Update won't install over the old app
 
