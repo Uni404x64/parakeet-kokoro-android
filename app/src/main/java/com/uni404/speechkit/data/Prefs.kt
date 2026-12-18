@@ -48,4 +48,9 @@ class Prefs(ctx: Context) {
     var saveFormat: String
         get() = sp.getString("save_format", "MP3") ?: "MP3"
         set(v) = sp.edit().putString("save_format", v).apply()
+
+    /** Use the high-quality Kokoro model when it's downloaded. */
+    var kokoroHq: Boolean
+        get() = sp.getBoolean("kokoro_hq", false)
+        set(v) = sp.edit().putBoolean("kokoro_hq", v).apply()
 }

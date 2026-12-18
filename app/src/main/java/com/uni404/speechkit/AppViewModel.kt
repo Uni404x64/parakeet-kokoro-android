@@ -119,7 +119,46 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var downloadError by mutableStateOf<String?>(null)
     var npuPackInstalled by mutableStateOf(Models.isInstalled(app, Models.PARAKEET_NPU_SM8750))
 
-    fun downloadCore() = downloadPacks(Models.CORE.filterNot { Models.isInstalled(ctx, it) })
+    fun downloadCore() = downloadPacks(Models.missingCore(ctx))
+
+    // Kokoro quality: standard (int8) or high quality (full precision)
+    var kokoroHq by mutableStateOf(prefs.kokoroHq)
+        private set
+    var kokoroStdInstalled by mutableStateOf(Models.isInstalled(app, Models.KOKORO))
+        private set
+    var kokoroHqInstalled by mutableStateOf(Models.isInstalled(app, Models.KOKORO_HQ))
+        private set
+
+    private fun refreshKokoro() {
+        kokoroStdInstalled = Models.isInstalled(ctx, Models.KOKORO)
+        kokoroHqInstalled = Models.isInstalled(ctx, Models.KOKORO_HQ)
+        kokoroHq = prefs.kokoroHq
+    }
+
+    /** Switch voice quality. Downloads the high-quality model first if it isn't here yet. */
+    fun setKokoroHq(on: Boolean) {
+        val pack = if (on) Models.KOKORO_HQ else Models.KOKORO
+        if (!Models.isInstalled(ctx, pack)) {
+            downloadPacks(listOf(pack)) { ok -> if (ok) { prefs.kokoroHq = on; kokoroHq = on; engineChange {} } }
+            return
+        }
+        prefs.kokoroHq = on
+        kokoroHq = on
+        engineChange {}
+    }
+
+    /** Deletes one Kokoro model to free space. The other one has to be there. */
+    fun removeKokoro(hq: Boolean) {
+        val pack = if (hq) Models.KOKORO_HQ else Models.KOKORO
+        val other = if (hq) Models.KOKORO else Models.KOKORO_HQ
+        if (!Models.isInstalled(ctx, other)) return
+        prefs.kokoroHq = !hq
+        engineChange {
+            engine.reset()
+            Models.remove(ctx, pack)
+            ui { refreshKokoro() }
+        }
+    }
 
     fun downloadNpuPack() = downloadPacks(listOf(Models.PARAKEET_NPU_SM8750))
 
@@ -128,13 +167,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ui { npuPackInstalled = false }
     }
 
-    private fun downloadPacks(packs: List<ModelPack>) {
+    private fun downloadPacks(packs: List<ModelPack>, after: ((Boolean) -> Unit)? = null) {
         if (downloading || packs.isEmpty()) return
         downloading = true
         downloadError = null
         downloadProgress.clear()
         packs.forEach { downloadProgress.add(DownloadRow(it.title, "Waiting", 0f)) }
         viewModelScope.launch(Dispatchers.IO) {
+            var ok = false
             try {
                 packs.forEachIndexed { i, p ->
                     var lastKey = ""
@@ -145,6 +185,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     withContext(Dispatchers.Main) { downloadProgress[i] = DownloadRow(p.title, "Done", 1f) }
                 }
+                ok = true
             } catch (t: Throwable) {
                 withContext(Dispatchers.Main) { downloadError = t.message ?: t.toString() }
             } finally {
@@ -154,6 +195,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     downloading = false
                     modelsReady = Models.coreReady(ctx)
                     npuPackInstalled = installed
+                    refreshKokoro()
+                    after?.invoke(ok)
                 }
             }
         }

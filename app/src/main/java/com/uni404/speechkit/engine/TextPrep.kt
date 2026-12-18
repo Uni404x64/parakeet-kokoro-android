@@ -12,7 +12,7 @@ import java.io.File
  *   Uni = you knee          (say it like these words)
  *   Uni || j u n i          (exact phonemes, Kokoro dictionary style)
  */
-class TextPrep(private val ctx: Context) {
+class TextPrep(private val ctx: Context, private val kokoroDir: () -> File) {
     class Prepared(val text: String, val unknown: List<String>, val guessed: List<String>)
 
     val customFile = File(ctx.filesDir, "lexicon-custom.txt")
@@ -21,7 +21,7 @@ class TextPrep(private val ctx: Context) {
     fun autoFile(british: Boolean) = File(ctx.filesDir, if (british) "lexicon-auto-gb.txt" else "lexicon-auto-us.txt")
 
     fun mainLexicon(british: Boolean) =
-        File(Models.dir(ctx, Models.KOKORO), if (british) "lexicon-gb-en.txt" else "lexicon-us-en.txt")
+        File(kokoroDir(), if (british) "lexicon-gb-en.txt" else "lexicon-us-en.txt")
 
     /** Extra lexicon files for Kokoro, in load order (later wins). */
     fun extraLexicons(british: Boolean): List<File> = buildList {

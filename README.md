@@ -7,7 +7,7 @@ Built on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (native C++), with
 
 1. Open the **Releases** page of this repo on your phone (signed in to GitHub).
 2. Download the newest `SpeechKit404-buildN-npu.apk` and install it (allow "install unknown apps" for your browser once).
-3. First launch downloads the models once, about 810 MB. Wi-Fi recommended.
+3. First launch downloads the models once, about 600 MB. Wi-Fi recommended.
 
 Every push to `main` builds an APK with GitHub Actions (kept as a workflow artifact). Commits marked `[release]`, or a manual run with **release** ticked, also publish it on the Releases page. Official builds are all signed with the same key, so a new one installs over the old one and keeps your history and themes.
 
@@ -41,6 +41,39 @@ Your fixes live in Settings → Pronunciations (`lexicon-custom.txt`), one per l
 Uni = you knee        # say it like these words
 Uni || j ˈ u n i      # exact phonemes, Kokoro dictionary style
 ```
+
+## Voice quality: Standard or High quality
+
+Settings → Engine → **Voice quality** picks the Kokoro model:
+
+| Model | Download | Sound |
+|---|---|---|
+| **Standard** (default, `kokoro-int8-multi-lang-v1_0`) | ~130 MB | Fine on any phone, but a little hissy |
+| **High quality** (`kokoro-multi-lang-v1_0`) | ~350 MB | Clean. Needs ~350 MB more memory |
+
+Pick High quality and it downloads, then switches. You can switch back any time and delete the one you don't use (once both are downloaded).
+
+## Troubleshooting
+
+### Voices sound bad: static, hiss, crackly, fuzzy, buzzing, "like a broken speaker"
+
+**This is expected with the default Standard voice model, not a broken phone or a bug in playback.** The Standard model is int8 (compressed). The compression adds hiss above about 9 kHz and makes voices sound thinner, so speech can sound staticky or crackly, on every voice, in the app *and* in saved MP3/M4A/WAV files.
+
+**Fix:** open **Settings → Engine → Voice quality** and pick **High quality**. It downloads once (~350 MB) and the static goes away. Measured in CI (`.github/workflows/tts-check.yml`): High quality also ran as fast or faster than Standard on ARM.
+
+If it still sounds bad on High quality: check the phone volume isn't maxed into distortion, try another voice, and check the **Speed** slider is near 1.0.
+
+### Setup seems stuck between downloads
+
+After each model downloads, it **unpacks**, which can take a minute or two. The setup screen shows "Unpacking" with a percentage, and a moving bar while it finishes. It hasn't frozen.
+
+### Some words get skipped when reading
+
+Kokoro skips words missing from its dictionary. The app lists them under the Speak button after reading. Tap one to say how it sounds, or add it in Settings → Pronunciations.
+
+### Update won't install over the old app
+
+Builds 1 to 6 were signed with throwaway keys. Uninstall the old app once, then install the new one. From build 7 on, updates install over the top.
 
 ## NPU (Galaxy S25 Ultra, Snapdragon 8 Elite)
 
