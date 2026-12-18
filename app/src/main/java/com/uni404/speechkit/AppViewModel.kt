@@ -1200,6 +1200,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var clipFrames by mutableStateOf<List<androidx.compose.ui.graphics.ImageBitmap>>(emptyList())
         private set
     var clipWave by mutableStateOf<FloatArray?>(null)
+        private set
     /** Fine loudness of the loaded source, for the HUD's silence meter (not drawn directly). */
     @Volatile private var clipEnv: ClipTools.Loudness? = null
 
@@ -1214,7 +1215,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (i + 1 < l.env.size) pk = maxOf(pk, l.env[i + 1])
         telemetry.probeClip(pk)
     }
-        private set
 
     /** Downloading a video for Clip: progress 0..1, or -1 while yt-dlp starts. */
     var clipLoading by mutableStateOf(false)
