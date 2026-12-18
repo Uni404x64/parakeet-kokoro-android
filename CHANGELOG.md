@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-49] - 2026-12-18
+
 ### Fixed
 - After a fast fling to the bottom of Settings or History, the whole sheet could keep bouncing up and down by itself. The lists now keep their leftover upward scroll and fling instead of passing it to the sheet (a Material3 1.4.0 bug). Pulling down at the top of a list still closes the sheet.
 - The last Credits line at the bottom of Settings was cut off. Both sheets now leave room for the navigation bar and keyboard inside the list.
@@ -145,7 +147,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-46...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-49...main
+[build-49]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-49
 [build-46]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-46
 [build-41]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-41
 [build-39]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-39
