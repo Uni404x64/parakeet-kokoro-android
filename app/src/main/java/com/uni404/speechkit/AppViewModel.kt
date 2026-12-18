@@ -34,6 +34,11 @@ import com.uni404.speechkit.engine.ModelPack
 import com.uni404.speechkit.engine.Models
 import com.uni404.speechkit.engine.Segment
 import com.uni404.speechkit.engine.TextFormat
+import com.uni404.speechkit.clip.ClipOut
+import com.uni404.speechkit.clip.ClipPart
+import com.uni404.speechkit.clip.ClipTools
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
 import com.uni404.speechkit.engine.Transcriber
 import com.uni404.speechkit.engine.Voice
 import com.uni404.speechkit.engine.Voices
@@ -142,6 +147,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 speakState == SpeakState.PAUSED -> "Paused"
                 yt.running -> job(yt)
                 files.running -> job(files)
+                clipLoading -> if (clipLoadProgress < 0f) "Fetching video" else "Downloading ${(clipLoadProgress * 100).toInt()}%"
+                clipExportLabel != null -> "${clipExportLabel}… ${(clipExportProgress * 100).toInt()}%"
                 liveRunning -> if (liveStarting) "Loading Parakeet" else if (liveSpeech) "Hearing speech" else "Listening…"
                 saving -> "Saving audio"
                 else -> pillFlash
@@ -205,7 +212,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         toast = "Saved to History"
     }
 
-    val busy: Boolean get() = speakState != SpeakState.IDLE || files.running || yt.running || liveRunning
+    val busy: Boolean get() = speakState != SpeakState.IDLE || files.running || yt.running || liveRunning || clipBusy
     var settingsBusy by mutableStateOf(false)
         private set
 
@@ -217,6 +224,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch(Dispatchers.IO) {
             Models.cleanLeftovers(ctx)
+            // A Clip download from a past run can't be reopened, so free the space.
+            ClipTools.cacheDir(ctx).deleteRecursively()
             val items = history.all()
             withContext(Dispatchers.Main) { historyItems = items }
         }
@@ -807,6 +816,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         st: TranscriptState,
         kind: String,
         progressBase: Float = 0f,
+        offsetSec: Float = 0f,
         feed: (Transcriber, () -> Boolean, (Float) -> Unit) -> Unit,
     ) {
         val t0 = SystemClock.elapsedRealtime()
@@ -814,7 +824,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         try {
             val job = currentCoroutineContext()[Job]
             withContext(Dispatchers.Main) { st.phase = "Loading Parakeet…" }
-            tr = Transcriber(engine) { seg -> ui { st.segments.add(seg); if (st === sourceState()) syncStage() } }
+            tr = Transcriber(engine, offsetSec) { seg -> ui { st.segments.add(seg); if (st === sourceState()) syncStage() } }
             withContext(Dispatchers.Main) {
                 st.backend = engine.asrBackend
                 st.phase = "Transcribing on ${engine.asrBackend.label}…"
@@ -1074,16 +1084,58 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ------------------------------------------------------------ clip editor
     /** A YouTube link shared in, waiting for "clip it" or "transcribe it". */
     var sharedLink by mutableStateOf<String?>(null)
-    /** A file shared in or picked in Clip, waiting in the Clip view. */
-    var clipFile by mutableStateOf<Uri?>(null)
-    var clipFileName by mutableStateOf("")
+
+    /** The loaded source. It stays loaded through any number of saves until Unload. */
+    var clipSource by mutableStateOf<Uri?>(null)
+        private set
+    var clipTitle by mutableStateOf("")
+        private set
+    var clipHasVideo by mutableStateOf(false)
+        private set
+    var clipDurationMs by mutableStateOf(0L)
+        private set
+    var clipIn by mutableStateOf(0L)
+        private set
+    var clipOut by mutableStateOf(0L)
+        private set
+    /** Which handle the nudge buttons move: true = In. */
+    var clipNudgeIn by mutableStateOf(true)
+    var clipLoop by mutableStateOf(false)
+    var clipOutFormat by mutableStateOf(ClipOut.MP4)
+    var clipQuality by mutableStateOf(YouTube.Quality.P1080)
+    val clipMarks = mutableStateListOf<ClipPart>()
+    var clipFrames by mutableStateOf<List<androidx.compose.ui.graphics.ImageBitmap>>(emptyList())
+        private set
+    var clipWave by mutableStateOf<FloatArray?>(null)
+        private set
+
+    /** Downloading a video for Clip: progress 0..1, or -1 while yt-dlp starts. */
+    var clipLoading by mutableStateOf(false)
+        private set
+    var clipLoadProgress by mutableStateOf(-1f)
+        private set
+    var clipError by mutableStateOf<String?>(null)
+    /** Export progress: label like "Exporting clip 2/3" and 0..1. */
+    var clipExportLabel by mutableStateOf<String?>(null)
+        private set
+    var clipExportProgress by mutableStateOf(0f)
+        private set
+    private var clipCounter = 1
+    private var clipJob: Job? = null
+    private var clipPreviewJob: Job? = null
+
+    /** The preview player, made when a source loads and released on Unload. */
+    var clipPlayer by mutableStateOf<ExoPlayer?>(null)
+        private set
+
+    val clipBusy: Boolean get() = clipLoading || clipExportLabel != null
 
     private fun openSharedFile(uri: Uri) {
-        clipFile = uri
-        clipFileName = displayName(uri)
         mode = Mode.CLIP
+        loadClip(uri, displayName(uri).substringBeforeLast('.'), downloaded = false)
     }
 
     fun pickClipFile(uri: Uri) {
@@ -1094,13 +1146,198 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Clip's quick "Transcribe" for a shared YouTube link. */
     fun transcribeSharedLink() {
-        val link = sharedLink ?: ytUrl
-        ytUrl = link
+        ytUrl = sharedLink ?: ytUrl
         sharedLink = null
         transcribeYouTube()
     }
 
-    fun unloadClipFile() { clipFile = null; clipFileName = "" }
+    fun loadSharedLinkForClip() {
+        ytUrl = sharedLink ?: ytUrl
+        sharedLink = null
+        loadYouTubeClip()
+    }
+
+    /** Downloads the YouTube link in [ytUrl] at [clipQuality] and loads it for clipping. */
+    fun loadYouTubeClip() {
+        val url = ytUrl.trim()
+        if (url.isEmpty() || clipBusy) return
+        clipError = null
+        clipLoading = true
+        clipLoadProgress = -1f
+        val q = clipQuality
+        clipJob = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                YouTube.updateIfStale(ctx)
+                val dir = ClipTools.cacheDir(ctx)
+                // A new source replaces the old download.
+                withContext(Dispatchers.Main) { unloadClip(deleteCache = false) }
+                dir.deleteRecursively()
+                var lastPct = -2
+                val res = YouTube.downloadMedia(ctx, url, q, File(dir, "src")) { p, _ ->
+                    val pct = if (p <= 0f) -1 else (p * 100).toInt()
+                    if (pct != lastPct) { lastPct = pct; ui { clipLoadProgress = if (pct < 0) -1f else pct / 100f } }
+                }
+                withContext(Dispatchers.Main) {
+                    clipLoading = false
+                    loadClip(Uri.fromFile(res.file), res.title, downloaded = true)
+                }
+            } catch (t: Throwable) {
+                withContext(Dispatchers.Main + NonCancellable) {
+                    clipLoading = false
+                    if (t !is CancellationException) clipError = YouTube.explain(t)
+                }
+            }
+        }
+    }
+
+    fun cancelClipLoad() { YouTube.cancel(); clipJob?.cancel() }
+
+    private fun loadClip(uri: Uri, title: String, downloaded: Boolean) {
+        if (!downloaded) {
+            // A local file replaces a downloaded one, so clear the download cache.
+            unloadClip()
+            viewModelScope.launch(Dispatchers.IO) { ClipTools.cacheDir(ctx).deleteRecursively() }
+        }
+        clipError = null
+        clipSource = uri
+        clipTitle = title.ifBlank { "Clip" }
+        clipCounter = 1
+        clipMarks.clear()
+        clipFrames = emptyList()
+        clipWave = null
+        viewModelScope.launch(Dispatchers.IO) {
+            val info = runCatching { ClipTools.probe(ctx, uri) }.getOrNull()
+            withContext(Dispatchers.Main) {
+                if (clipSource != uri) return@withContext
+                if (info == null || info.durationMs <= 0) {
+                    clipError = "Couldn't open that file. Try another one."
+                    unloadClip(); return@withContext
+                }
+                clipDurationMs = info.durationMs
+                clipHasVideo = info.hasVideo
+                clipIn = 0L
+                clipOut = info.durationMs
+                if (!info.hasVideo && clipOutFormat == ClipOut.MP4) clipOutFormat = ClipOut.MP3
+                if (info.hasVideo && clipOutFormat != ClipOut.MP4 && downloaded) clipOutFormat = ClipOut.MP4
+                clipPlayer = ExoPlayer.Builder(ctx).build().apply {
+                    setMediaItem(MediaItem.fromUri(uri))
+                    prepare()
+                }
+            }
+            clipPreviewJob = viewModelScope.launch(Dispatchers.IO) {
+                val job = currentCoroutineContext()[Job]
+                if (info != null && info.hasVideo) {
+                    val frames = ClipTools.filmstrip(ctx, uri, info.durationMs, 10, 96) { job?.isActive == false }
+                    withContext(Dispatchers.Main) { if (clipSource == uri) clipFrames = frames }
+                } else if (info != null) {
+                    val w = ClipTools.waveform(ctx, uri, info.durationMs, 160) { job?.isActive == false }
+                    withContext(Dispatchers.Main) { if (clipSource == uri) clipWave = w }
+                }
+            }
+        }
+    }
+
+    /** Unload / New source: drops the player and the downloaded file. */
+    fun unloadClip(deleteCache: Boolean = true) {
+        clipPreviewJob?.cancel()
+        clipPlayer?.release()
+        clipPlayer = null
+        val was = clipSource
+        clipSource = null
+        clipTitle = ""
+        clipDurationMs = 0L
+        clipIn = 0L; clipOut = 0L
+        clipMarks.clear()
+        clipFrames = emptyList()
+        clipWave = null
+        if (deleteCache && was?.scheme == "file") viewModelScope.launch(Dispatchers.IO) { ClipTools.cacheDir(ctx).deleteRecursively() }
+    }
+
+    private val minClipMs = 100L
+    fun setClipIn(ms: Long) { clipIn = ms.coerceIn(0L, (clipOut - minClipMs).coerceAtLeast(0L)); clipNudgeIn = true }
+    fun setClipOut(ms: Long) { clipOut = ms.coerceIn(clipIn + minClipMs, clipDurationMs); clipNudgeIn = false }
+    fun nudgeClip(deltaMs: Long) {
+        if (clipNudgeIn) { setClipIn(clipIn + deltaMs); clipPlayer?.seekTo(clipIn) }
+        else { setClipOut(clipOut + deltaMs); clipPlayer?.seekTo((clipOut - 1500).coerceAtLeast(clipIn)) }
+    }
+
+    fun addClipMark() {
+        val p = ClipPart(clipIn, clipOut)
+        if (clipMarks.none { it == p }) clipMarks.add(p)
+        flash("Marked #${clipMarks.size}")
+    }
+    fun removeClipMark(p: ClipPart) { clipMarks.remove(p) }
+    fun jumpToMark(p: ClipPart) { clipIn = p.inMs; clipOut = p.outMs; clipPlayer?.seekTo(p.inMs) }
+
+    private fun nextClipName(fmt: ClipOut): String =
+        "${ClipTools.safeName(clipTitle)}_clip%02d.${fmt.ext}".format(clipCounter++)
+
+    /** Save Clip: the current selection, in the chosen format. The source stays loaded. */
+    fun saveClip() = exportClips(listOf(ClipPart(clipIn, clipOut)), joined = true)
+
+    /** Export All: every mark, as separate files or one joined file. */
+    fun exportMarks(joined: Boolean) { if (clipMarks.isNotEmpty()) exportClips(clipMarks.toList(), joined) }
+
+    private fun exportClips(parts: List<ClipPart>, joined: Boolean) {
+        val src = clipSource ?: return
+        if (clipBusy) return
+        val fmt = if (!clipHasVideo && clipOutFormat.video) ClipOut.MP3 else clipOutFormat
+        clipPlayer?.pause()
+        val groups = if (joined) listOf(parts) else parts.map { listOf(it) }
+        val names = groups.map { nextClipName(fmt) }
+        clipExportLabel = "Exporting"
+        clipExportProgress = 0f
+        clipJob = viewModelScope.launch {
+            val saved = ArrayList<String>()
+            try {
+                groups.forEachIndexed { i, g ->
+                    clipExportLabel = if (groups.size > 1) "Exporting clip ${i + 1}/${groups.size}" else "Exporting clip"
+                    val file = ClipTools.render(ctx, src, g, fmt) { f -> clipExportProgress = (i + f) / groups.size }
+                    val where = withContext(Dispatchers.IO) { ClipTools.publish(ctx, file, names[i], fmt).also { file.delete() } }
+                    saved.add(where)
+                }
+                val last = saved.last()
+                flash(if (saved.size == 1) "Saved ${names[0]}" else "Saved ${saved.size} clips")
+                toast = if (saved.size == 1) "Saved to $last" else "Saved ${saved.size} clips to ${last.substringBeforeLast('/')}"
+            } catch (t: Throwable) {
+                if (t !is CancellationException) {
+                    clipError = t.message ?: "Export failed"
+                    if (saved.isNotEmpty()) toast = "Saved ${saved.size} before it stopped"
+                }
+            } finally {
+                clipExportLabel = null
+                clipExportProgress = 0f
+            }
+        }
+    }
+
+    fun cancelClipExport() { clipJob?.cancel() }
+
+    /** Transcribe Selection (or the whole source with [full]) into the Text view. */
+    fun transcribeClip(full: Boolean) {
+        val src = clipSource ?: return
+        if (files.running) return
+        clipPlayer?.pause()
+        val from = if (full) 0L else clipIn
+        val to = if (full) -1L else clipOut
+        files.reset()
+        files.running = true
+        files.title = if (full) clipTitle else "$clipTitle · ${ClipTools.clock(from, false)}–${ClipTools.clock(clipOut, false)}"
+        startSource(TextSource.FILE)
+        files.phase = "Loading Parakeet…"
+        filesJob = viewModelScope.launch(Dispatchers.Default) {
+            runTranscription(files, "file", offsetSec = from / 1000f) { tr, isCancelled, progress ->
+                AudioDecoder.decode(
+                    ctx, src,
+                    onInfo = { info -> if (info.durationUs > 0) ui { files.audioSeconds = info.durationUs / 1e6f } },
+                    isCancelled = isCancelled,
+                    onProgress = progress,
+                    startUs = from * 1000L,
+                    endUs = if (to > 0) to * 1000L else -1L,
+                ) { tr.accept(it) }
+            }
+        }
+    }
 
     private fun looksLikeYouTube(s: String) = Regex("(youtube\\.com|youtu\\.be)/", RegexOption.IGNORE_CASE).containsMatchIn(s)
     private fun extractUrl(s: String) = Regex("https?://\\S+").find(s)?.value ?: s.trim()
@@ -1116,6 +1353,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         player?.stop()
         liveRecJob?.cancel()
         releaseWavPlayer()
+        clipPlayer?.release()
         super.onCleared()
     }
 }
