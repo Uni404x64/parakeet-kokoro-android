@@ -102,6 +102,16 @@ object AudioDecoder {
                         }
                         outIdx >= 0 -> {
                             if (info.size > 0) {
+                                // Some decoders change rate or channels (HE-AAC, mono/stereo) without a
+                                // format-changed event, so check each buffer's own format.
+                                runCatching { codec.getOutputFormat(outIdx) }.getOrNull()?.let { of ->
+                                    val r = of.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                                    val ch = of.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                                    if (of.containsKey(MediaFormat.KEY_PCM_ENCODING))
+                                        pcmFloat = of.getInteger(MediaFormat.KEY_PCM_ENCODING) == android.media.AudioFormat.ENCODING_PCM_FLOAT
+                                    if (ch > 0) channels = ch
+                                    if (r > 0 && r != inRate) { inRate = r; resampler = Resampler(inRate, TARGET_RATE) }
+                                }
                                 val ob = codec.getOutputBuffer(outIdx)!!
                                 ob.position(info.offset)
                                 ob.limit(info.offset + info.size)

@@ -714,6 +714,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (job?.isActive == false) throw CancellationException()
             withContext(Dispatchers.Main) { st.phase = "Finishing…" }
             tr.finish()
+            val stats = tr.summary()
+            val gotText = tr.textParts > 0
+            val heardNothing = tr.peak < 0.001f
             tr = null
             val elapsed = (SystemClock.elapsedRealtime() - t0) / 1000f
             withContext(Dispatchers.Main) {
@@ -722,6 +725,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 st.running = false
                 val speedup = if (st.audioSeconds > 0) " (%.1fx realtime)".format(st.audioSeconds / elapsed.coerceAtLeast(0.01f)) else ""
                 st.phase = "Done in %.1fs on %s%s".format(elapsed, engine.asrBackend.label, speedup)
+                // Segments are queued to the main thread in order, so they are all in by now.
+                android.util.Log.i("SpeechKit", "$kind: engine $stats; box has ${st.segments.size} parts, ${TextFormat.plain(st.segments).length} chars")
+                if (!gotText) st.error =
+                    if (heardNothing) "No sound came through: the audio decoded as silence. ($stats)"
+                    else "No speech found. Parakeet only understands English, and very quiet or music-heavy audio can come back empty. ($stats)"
             }
             if (prefs.saveHistory) {
                 val text = withContext(Dispatchers.Main) { TextFormat.paragraphs(st.segments.toList()) to st.title }
