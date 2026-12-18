@@ -17,13 +17,12 @@ jobs:
           curl -fsS -o src/ui-$U-sources.jar "$G/androidx/compose/ui/ui-android/$U/ui-android-$U-sources.jar" || true
           ls -la src
           cd src && for j in *.jar; do unzip -oq "$j" -d x; done
-          P=x/commonMain/androidx/compose/foundation
-          echo "##### PagerState 370-440"; sed -n 370,440p $P/pager/PagerState.kt
-          echo "##### PagerState 600-653"; sed -n 600,653p $P/pager/PagerState.kt
-          echo "##### Pager.kt 539-556"; sed -n 539,556p $P/pager/Pager.kt; grep -n "onPostFling\|onPreFling" -A14 $P/pager/Pager.kt | head -40
-          f=$(grep -rl "animateScrollToPage" $P | grep -v "PagerState.kt" ); echo "files: $f"
-          for g in $f; do grep -n "fun .*animateScrollToPage" -A55 $g | head -70; done
-          f=$(grep -rl "class ContentInViewNode\|class BringIntoViewNode" $P | head -1); echo "##### $f"; grep -n "scroll(\|MutatePriority\|launchAnimation" $f | head
+          M=x/commonMain/androidx/compose/material3
+          echo "##### ContentColor"; grep -rn "val LocalContentColor" -A1 $M/ContentColor.kt
+          echo "##### contentColorFor"; grep -n "fun contentColorFor(backgroundColor: Color)" -A3 $M/ColorScheme.kt; grep -n "fun ColorScheme.contentColorFor" -A30 $M/ColorScheme.kt | head -32
+          echo "##### Surface"; grep -n "contentColor: Color = contentColorFor(color)" $M/Surface.kt | head -3
+          echo "##### IconButtonDefaults"; grep -rn "LocalContentColor.current" $M/IconButton.kt | head -5
+          echo "##### Icon"; grep -n "tint: Color = LocalContentColor.current" $M/Icon.kt | head
       - uses: actions/upload-artifact@v4
         with:
           name: compose-sources
