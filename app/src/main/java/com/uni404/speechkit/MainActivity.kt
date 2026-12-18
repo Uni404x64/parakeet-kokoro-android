@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -23,17 +24,28 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import android.graphics.Color as AColor
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import com.uni404.speechkit.ui.BackgroundCanvas
 import com.uni404.speechkit.ui.ClipScreen
 import com.uni404.speechkit.ui.HistorySheet
@@ -85,6 +97,9 @@ private fun Root(vm: AppViewModel) {
         vm.toast?.let { snack.showSnackbar(it); vm.toast = null }
     }
     val spec = LocalSpec.current
+    // Bare icons (History, Settings, Copy...) take LocalContentColor, which defaults to black.
+    // Give the whole screen the theme's text color so they show on every theme.
+    CompositionLocalProvider(LocalContentColor provides spec.text.c()) {
     Box(Modifier.fillMaxSize().background(spec.background.c())) {
         BackgroundCanvas(vm)
         if (!vm.modelsReady) {
@@ -97,29 +112,10 @@ private fun Root(vm: AppViewModel) {
                     modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp),
                     shape = MaterialTheme.shapes.large,
                     color = spec.surface.c().copy(alpha = 0.86f),
+                    contentColor = spec.text.c(),
                     border = BorderStroke(1.dp, spec.accent.c().copy(alpha = 0.45f)),
                 ) {
-                    // Swipe between modes too, except in Clip where dragging moves the trim handles.
-                    val pager = rememberPagerState(initialPage = vm.mode.ordinal) { Mode.entries.size }
-                    LaunchedEffect(vm.mode) {
-                        if (pager.currentPage != vm.mode.ordinal) pager.animateScrollToPage(vm.mode.ordinal)
-                    }
-                    LaunchedEffect(pager.settledPage) {
-                        val m = Mode.entries[pager.settledPage]
-                        if (vm.mode != m) vm.mode = m
-                    }
-                    HorizontalPager(
-                        state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 0, key = { it },
-                        userScrollEnabled = vm.mode != Mode.CLIP,
-                    ) { page ->
-                        Box(Modifier.fillMaxSize().padding(12.dp)) {
-                            when (Mode.entries[page]) {
-                                Mode.SPEAK -> SpeakScreen(vm)
-                                Mode.CLIP -> ClipScreen(vm)
-                                Mode.TEXT -> TextScreen(vm)
-                            }
-                        }
-                    }
+                    ModePager(vm)
                 }
                 // The switcher hides while typing so the keyboard leaves room for the text.
                 if (!WindowInsets.isImeVisible) Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
@@ -129,8 +125,69 @@ private fun Root(vm: AppViewModel) {
         }
         SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(bottom = 64.dp))
     }
+    }
+    // Clip's player never keeps playing behind another mode (its page now stays composed).
+    LaunchedEffect(vm.mode) { if (vm.mode != Mode.CLIP) vm.clipPlayer?.pause() }
     if (vm.showHistory) HistorySheet(vm) { vm.showHistory = false }
     if (vm.showSettings) SettingsSheet(vm) { vm.showSettings = false }
+}
+
+/**
+ * Speak | Clip | Text as swipeable pages, kept in step with vm.mode both ways.
+ *
+ * A tap sets vm.mode and the pager animates there. A swipe moves the pager and, once it
+ * comes to rest, sets vm.mode. Only a scroll the user dragged writes back to vm.mode: a tab
+ * animation that a quick second tap cut short also "settles" on a page, and copying that
+ * page back used to overwrite the new tap and leave the pager a few percent off a page.
+ */
+@Composable
+private fun ModePager(vm: AppViewModel) {
+    val pager = rememberPagerState(initialPage = vm.mode.ordinal) { Mode.entries.size }
+    val scope = rememberCoroutineScope()
+    var userSwiped by remember { mutableStateOf(false) }
+
+    LaunchedEffect(pager) {
+        pager.interactionSource.interactions.collect { if (it is DragInteraction.Start) userSwiped = true }
+    }
+    // Tab tap (or any code that sets vm.mode): go there, unless already resting on it.
+    LaunchedEffect(vm.mode) {
+        val target = vm.mode.ordinal
+        if (pager.currentPage == target && abs(pager.currentPageOffsetFraction) < 0.001f) return@LaunchedEffect
+        userSwiped = false
+        pager.animateScrollToPage(target)
+    }
+    // Each time scrolling stops: a finished swipe sets the mode, and the pager never rests
+    // between pages.
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.isScrollInProgress }.collectLatest { scrolling ->
+            if (scrolling) return@collectLatest
+            delay(60) // a drag hands over to its fling here; let that start before judging
+            if (pager.isScrollInProgress) return@collectLatest
+            if (abs(pager.currentPageOffsetFraction) > 0.001f) {
+                val target = if (userSwiped) pager.currentPage else vm.mode.ordinal
+                // Own coroutine: the scroll it starts would cancel this collector's block.
+                scope.launch { pager.animateScrollToPage(target) }
+                return@collectLatest
+            }
+            if (userSwiped) {
+                userSwiped = false
+                val m = Mode.entries[pager.currentPage]
+                if (vm.mode != m) vm.mode = m
+            }
+        }
+    }
+    // Swipe works in every mode. Clip's trim strip consumes its own horizontal drags, so
+    // dragging a handle never changes the page. One page either side stays composed so a
+    // swipe doesn't rebuild the next screen (and Clip's player) mid-gesture.
+    HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 1, key = { it }) { page ->
+        Box(Modifier.fillMaxSize().padding(12.dp)) {
+            when (Mode.entries[page]) {
+                Mode.SPEAK -> SpeakScreen(vm)
+                Mode.CLIP -> ClipScreen(vm)
+                Mode.TEXT -> TextScreen(vm)
+            }
+        }
+    }
 }
 
 fun buildLabel(): String = "SpeechKit 404 · build ${BuildConfig.BUILD_NUMBER} · ${BuildConfig.GIT_SHA}"

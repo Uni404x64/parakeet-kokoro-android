@@ -7,6 +7,15 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - `CHANGELOG.md`, and release notes on GitHub now come from its Unreleased section.
 
+### Fixed
+- The History, Settings, Copy and Share icons (and other plain icons) showed black on dark themes. They now use the theme's text color. The lit Speak | Clip | Text pill keeps its own contrasting text.
+- Tapping between tabs quickly (Clip, Speak, Clip) could leave the screen stuck a few percent off a page until you tapped again. Only a swipe now changes the mode from the pager side, and the pager always finishes on a page.
+- Swiping between modes works in all three modes, Clip and Text included. In Clip, dragging on the trim strip still moves the handles and playhead, not the page.
+- Clip's video pauses whenever you leave Clip.
+
+### Changed
+- Test: the History list no longer stretches at its ends, to check whether that stretch caused the jitter when scrolling to the bottom.
+
 ## [build-37] - 2026-12-18
 
 ### Fixed

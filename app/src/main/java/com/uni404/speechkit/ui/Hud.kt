@@ -85,6 +85,7 @@ private fun StatusPill(text: String, working: Boolean, onClick: () -> Unit) {
     Surface(
         shape = CircleShape,
         color = accent.copy(alpha = 0.16f),
+        contentColor = LocalSpec.current.text.c(),
         border = BorderStroke(1.dp, accent.copy(alpha = 0.6f)),
         modifier = Modifier.clickable(onClick = onClick),
     ) {
@@ -106,6 +107,7 @@ fun ModeSwitcher(vm: AppViewModel, modifier: Modifier = Modifier) {
     Surface(
         shape = CircleShape,
         color = spec.surface.c().copy(alpha = 0.92f),
+        contentColor = spec.text.c(),
         border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
         modifier = modifier.height(48.dp),
     ) {
@@ -115,6 +117,8 @@ fun ModeSwitcher(vm: AppViewModel, modifier: Modifier = Modifier) {
                 Surface(
                     shape = CircleShape,
                     color = if (sel) accent else Color.Transparent,
+                    // the lit pill keeps its own on-accent color, not the light theme text
+                    contentColor = if (sel) spec.onAccent.c() else spec.text.c(),
                     modifier = Modifier.fillMaxHeight().width(96.dp).clickable { vm.mode = m },
                 ) {
                     Box(contentAlignment = Alignment.Center) {
