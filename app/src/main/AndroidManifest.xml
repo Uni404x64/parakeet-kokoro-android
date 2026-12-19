@@ -156,6 +156,20 @@
             android:name=".jobs.CopyReceiver"
             android:exported="false" />
 
+        <!-- The progress notification's Cancel: a broadcast works even when the service is gone. -->
+        <receiver
+            android:name=".jobs.JobCancelReceiver"
+            android:exported="false" />
+
+        <!-- A "Saved" notification's Open folder: invisible, opens a file manager and closes. -->
+        <activity
+            android:name=".jobs.OpenFolderActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

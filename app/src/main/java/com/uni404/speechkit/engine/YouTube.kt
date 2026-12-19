@@ -147,6 +147,7 @@ object YouTube {
             .addOption("--print", "before_dl:TRACK=%(language)s|%(format_note)s")
             .addOption("--print", "before_dl:LANGS=%(formats.:.language)j")
             .addOption("--print", "after_move:FILE=%(filepath)s")
+        progressOptions(req)
         if (clients != null) req.addOption("--extractor-args", clients)
         val resp = YoutubeDL.getInstance().execute(req, proc, false) { p, _, line ->
             progress((p / 100f).coerceIn(0f, 1f), line)
@@ -198,7 +199,11 @@ object YouTube {
             .addOption("--no-simulate")
             .addOption("-o", File(dir, "%(id)s_${q.name.lowercase()}.%(ext)s").absolutePath)
             .addOption("--print", "before_dl:TITLE=%(title)s")
+            .addOption("--print", "before_dl:FORMAT=%(format_id)s")
+            .addOption("--print", "before_dl:SIZE=%(filesize,filesize_approx)s")
+            .addOption("--print", "before_dl:SIZES=%(requested_formats.:.filesize)j")
             .addOption("--print", "after_move:FILE=%(filepath)s")
+        progressOptions(req)
         if (q != Quality.AUDIO) req.addOption("--merge-output-format", "mp4")
         val resp = YoutubeDL.getInstance().execute(req, proc, false) { p, _, line ->
             progress((p / 100f).coerceIn(0f, 1f), line)
@@ -211,6 +216,19 @@ object YouTube {
             ?: throw IllegalStateException("yt-dlp finished but no file showed up.\n${resp.err.takeLast(600)}")
         return Result(file, title)
     }
+    /**
+     * --print implies --quiet, which hides yt-dlp's progress lines, so the progress bar never
+     * moved (build 71 and earlier). --progress brings them back, one per line with --newline.
+     * The timeouts and retries stop a dead connection from hanging a download for hours.
+     */
+    private fun progressOptions(req: YoutubeDLRequest) {
+        req.addOption("--progress")
+            .addOption("--newline")
+            .addOption("--socket-timeout", "30")
+            .addOption("--retries", "10")
+            .addOption("--fragment-retries", "10")
+    }
+
     /** Lists the audio languages a video offers, without downloading anything. */
     private fun probeLanguages(url: String, clients: String, proc: String): List<String> {
         val req = YoutubeDLRequest(url.trim())

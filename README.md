@@ -92,7 +92,7 @@ If long sessions stop with the screen off, open **Settings → Engine → Batter
 
 **Share actions** (Settings → Share, all off until you switch them on) add shortcuts to the share menu:
 
-- **Transcribe**, **Save as MP3** and **Save video** run in the background, so you stay in YouTube or wherever you were. A notification shows progress with Cancel. Transcripts land in History, and the finished notification has **Copy**, **Open** and **Share**. MP3s go to Music/SpeechKit404 and videos to Movies/SpeechKit404. They run one at a time, with up to 5 waiting.
+- **Transcribe**, **Save as MP3** and **Save video** run in the background, so you stay in YouTube or wherever you were. A notification shows the title, progress and Cancel. Transcripts land in History, and the finished notification has **Copy**, **Open** and **Share**. MP3s go to Music/SpeechKit404 and videos to Movies/SpeechKit404 (at the quality picked in Clip); tapping their finished notification opens the file in Clip, and its buttons are **Open folder** and **Share**. They run one at a time, with up to 5 waiting. A download that stalls, runs too long or doesn't fit in free space ends with a notification saying so.
 - **Open in Clip** skips the question and loads the link or file straight into Clip.
 - **Read aloud** opens Speak and starts reading the shared text. **Read aloud (selected text)** adds "Read aloud" to the menu that appears when you select text in other apps.
 

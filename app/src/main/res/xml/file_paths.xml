@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="audio" path="audio/" />
+    <!-- Android 8 and 9: saved videos and MP3s live in the app's own Movies/Music folders. -->
+    <external-files-path name="saved" path="." />
 </paths>
