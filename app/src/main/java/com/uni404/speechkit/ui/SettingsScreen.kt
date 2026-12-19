@@ -118,6 +118,7 @@ fun SettingsSheet(vm: AppViewModel, onDismiss: () -> Unit) {
                 }
                 Muted("Word pronunciations live in Speak: tap an underlined word, or open ⋮ > Pronunciations.")
                 Muted("You're on " + com.uni404.speechkit.buildLabel() + ". Release tags on GitHub use the same number (build-N).")
+                LastCrash(vm)
                 Muted("Credits: Kokoro-82M by hexgrad (Apache-2.0). Parakeet TDT 0.6B v2 by NVIDIA (CC-BY-4.0). Silero VAD (MIT). sherpa-onnx by k2-fsa (Apache-2.0). yt-dlp and youtubedl-android. Full list in the README on GitHub.")
             }
         }
@@ -472,6 +473,26 @@ private fun BatteryRow() {
                 )
             }
         }) { Text("Open") }
+    }
+}
+
+/** The last crash's stack trace, so a bug report can include it. Hidden when there is none. */
+@Composable
+private fun LastCrash(vm: AppViewModel) {
+    val trace = vm.lastCrash ?: return
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Panel {
+        SectionTitle("Last crash")
+        Muted(trace.lineSequence().firstOrNull().orEmpty())
+        Text(
+            trace.lineSequence().drop(4).take(6).joinToString("\n"),
+            style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace,
+            maxLines = 6, overflow = TextOverflow.Ellipsis,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.material3.TextButton(onClick = { copyText(ctx, trace); vm.toast = "Crash report copied" }) { Text("Copy crash report") }
+            androidx.compose.material3.TextButton(onClick = { vm.clearLastCrash() }) { Text("Clear") }
+        }
     }
 }
 
