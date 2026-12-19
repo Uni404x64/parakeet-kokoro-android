@@ -112,7 +112,7 @@ fun HistorySheet(vm: AppViewModel, onDismiss: () -> Unit) {
     if (confirmClear) AlertDialog(
         onDismissRequest = { confirmClear = false },
         title = { Text("Clear all history?") },
-        text = { Text("This deletes every saved transcript on this phone. It can't be undone.") },
+        text = { Text("This deletes every saved transcript on this phone except pinned ones. It can't be undone.") },
         confirmButton = { TextButton(onClick = { vm.clearHistory(); confirmClear = false }) { Text("Delete all") } },
         dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
     )

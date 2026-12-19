@@ -15,6 +15,8 @@ data class HistoryItem(
     val kind: String,
     val title: String,
     val text: String,
+    /** Pinned entries stay at the top of the Edge Drawer's shelf and are never trimmed by the limit. */
+    val pinned: Boolean = false,
 ) {
     val words: Int by lazy { text.split(Regex("\\s+")).count { it.isNotEmpty() } }
 }
@@ -28,6 +30,12 @@ data class HistoryItem(
  * are unreadable, the damaged file is set aside (never overwritten) before anything new is saved.
  */
 class History(private val file: File) {
+    /** How many unpinned entries to keep; 0 = no limit (the default: text is tiny). */
+    @Volatile var cap: Int = 0
+
+    /** Changes after every save, so screens showing History know to read it again. */
+    @Volatile var version: Long = 0; private set
+
     constructor(ctx: Context) : this(File(ctx.filesDir, "history.json"))
 
     private val bak = File(file.path + ".bak")
@@ -57,7 +65,10 @@ class History(private val file: File) {
             val arr = JSONArray(f.readText())
             (0 until arr.length()).map {
                 val o = arr.getJSONObject(it)
-                HistoryItem(o.getLong("id"), o.getLong("time"), o.getString("kind"), o.optString("title"), o.getString("text"))
+                HistoryItem(
+                    o.getLong("id"), o.getLong("time"), o.getString("kind"), o.optString("title"), o.getString("text"),
+                    pinned = o.optBoolean("pinned", false),
+                )
             }
         }.getOrNull()
     }
@@ -76,7 +87,7 @@ class History(private val file: File) {
         val items = all()
         val now = System.currentTimeMillis()
         val item = HistoryItem(nextId(now), now, kind, title.take(200), text)
-        save(listOf(item) + items.take(499))
+        save(trim(listOf(item) + items))
         return item
     }
     /**
@@ -94,11 +105,28 @@ class History(private val file: File) {
         return item
     }
 
+    /** Pin or unpin [id]. */
+    @Synchronized
+    fun setPinned(id: Long, pinned: Boolean) {
+        val items = all()
+        val i = items.indexOfFirst { it.id == id }
+        if (i < 0 || items[i].pinned == pinned) return
+        save(items.toMutableList().also { it[i] = items[i].copy(pinned = pinned) })
+    }
+
+    /** Keeps every pinned entry and the newest [cap] others, in their order. */
+    private fun trim(items: List<HistoryItem>): List<HistoryItem> {
+        val c = cap
+        if (c <= 0) return items
+        var unpinned = 0
+        return items.filter { it.pinned || unpinned++ < c }
+    }
+
     @Synchronized
     fun delete(id: Long) = save(all().filterNot { it.id == id })
 
     @Synchronized
-    fun clear() = save(emptyList())
+    fun clear() = save(all().filter { it.pinned })
 
     private fun save(items: List<HistoryItem>) {
         if (damaged && file.exists()) {
@@ -108,7 +136,10 @@ class History(private val file: File) {
         }
         val arr = JSONArray()
         items.forEach {
-            arr.put(JSONObject().put("id", it.id).put("time", it.time).put("kind", it.kind).put("title", it.title).put("text", it.text))
+            val o = JSONObject().put("id", it.id).put("time", it.time).put("kind", it.kind).put("title", it.title).put("text", it.text)
+            // Only written when set, so the file stays the same for everything that isn't pinned.
+            if (it.pinned) o.put("pinned", true)
+            arr.put(o)
         }
         FileOutputStream(tmp).use { o ->
             o.write(arr.toString().toByteArray(Charsets.UTF_8))
@@ -120,6 +151,7 @@ class History(private val file: File) {
             runCatching { file.copyTo(bak, overwrite = true); sync(bak) }
         }
         check(replace(tmp, file)) { "Couldn't save History" }
+        version++
     }
 
     private fun sync(f: File) { runCatching { java.io.RandomAccessFile(f, "rw").use { it.fd.sync() } } }

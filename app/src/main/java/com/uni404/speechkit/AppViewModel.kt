@@ -150,6 +150,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             CrashLog.recentErrors(ctx).takeIf { it.isNotEmpty() }?.let { e -> appendLine("Recent handled errors:"); e.forEach { appendLine("  $it") } }
             appendLine(SpeechForegroundService.status())
             appendLine(com.uni404.speechkit.jobs.JobRunner.status())
+            appendLine(com.uni404.speechkit.edge.SpeechKitEdgeService.status())
             appendLine("Clip cache: keep ${clipKeep.label}, cap %.1f GB, using %.0f MB".format(clipCacheGb, clipCacheUsed / 1e6))
             appendLine("Mode: ${mode.label}; source: ${t.source.value}")
             appendLine("Input: %.1f dBFS, pitch %s".format(t.db.floatValue, if (t.pitchHz.floatValue > 0f) "%.0f Hz".format(t.pitchHz.floatValue) else "none"))
@@ -1072,6 +1073,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     @SuppressLint("MissingPermission")
     fun startLive() {
         if (liveRunning) return
+        if (com.uni404.speechkit.edge.SpeechKitEdgeService.listening) {
+            liveError = "The Edge Drawer is listening. Stop it first (tap the edge tab), then Start talking."
+            return
+        }
         if (textSource != TextSource.LIVE) { liveSegments.clear(); startSource(TextSource.LIVE) }
         liveError = null
         liveRunning = true
@@ -1156,13 +1161,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // mic side
         liveRecJob = scope.launch(Dispatchers.IO) {
             var rec: AudioRecord? = null
+            var mic: com.uni404.speechkit.audio.MicSetup.Mic? = null
             try {
-                val min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT)
-                rec = AudioRecord(
-                    MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000,
-                    AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT, maxOf(min, 16000 * 4 * 2)
-                )
-                check(rec.state == AudioRecord.STATE_INITIALIZED) { "the mic couldn't be opened. Another app may be using it." }
+                // Settings → Engine: which mic, and what music and videos do meanwhile.
+                mic = com.uni404.speechkit.audio.MicSetup.open(ctx)
+                mic.note?.let { n -> ui { toast = n } }
+                rec = mic.record
                 rec.startRecording()
                 check(rec.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "the mic didn't start. Another app may be using it." }
                 // A phone call or another app taking the mic silences us (Android 10+): show it,
@@ -1228,8 +1232,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     micCallback?.let { cb -> runCatching { rec?.unregisterAudioRecordingCallback(cb) } }
                 }
                 micCallback = null
-                runCatching { rec?.stop() }
-                rec?.release()
+                if (mic != null) mic.close() else { runCatching { rec?.stop() }; rec?.release() }
                 telemetry.vadSpeech = false
                 telemetry.end(com.uni404.speechkit.audio.Telemetry.Source.MIC)
                 audio.close() // Parakeet finishes what's queued, then stops
