@@ -120,7 +120,7 @@ Clip is for grabbing parts of a YouTube video or a video/audio file on your phon
 
 ## Settings (top right)
 
-A sheet with two sections, **Appearance** and **Engine**, picked by the chips at its top. The build number and credits are at the bottom.
+A sheet with two sections, **Appearance** and **Engine**, picked by the chips at its top. The build number and credits are at the bottom. If the app has crashed since you last cleared it, a **Last crash** box sits just above them, with **Copy crash report** and **Clear**.
 
 ### Appearance
 
@@ -140,6 +140,8 @@ A sheet with two sections, **Appearance** and **Engine**, picked by the chips at
   - Picking the one you don't have downloads it, then switches. Once both are downloaded, a **Delete** button removes the one you don't use.
 - **CPU threads**: 1 to 8. 4 is a good default. More isn't always faster.
 - **NPU** (Snapdragon 8 Elite only): **NPU model pack** with **Download** / **Remove**, and **Use the NPU for transcription**. Shows the phone's chip. If the NPU fails, it says "NPU didn't start this session" and uses the CPU.
+- **Mic noise filter**: **Quiet room**, **Normal** or **Noisy room**, for how easily dictation's mic opens. Noisy room ignores fans, machinery and chatter. It applies from the next Start talking.
+- **Battery use**: says **Optimized** or **Unrestricted**. On Optimized, Android may slow long sessions with the screen off. **Open** takes you to the app's system page; tap Battery and pick Unrestricted.
 - **YouTube downloader**: the installed yt-dlp version and an **Update** button. You rarely need it, because yt-dlp updates itself before YouTube downloads.
 
 ## "I can't find…"
@@ -169,6 +171,11 @@ A sheet with two sections, **Appearance** and **Engine**, picked by the chips at
 | Themes, colors, animated background | Settings → **Appearance** |
 | Turn off saving history | History → **Save new** switch |
 | Which build you have | The strip under the top bar shows "SpeechKit 404 · build N" when nothing is running (and "· bN" while something runs). Tap it for the code version too. The bottom of Settings shows both. The number matches the build-N release tag on GitHub |
+| Copy diagnostics (for bug reports) | Tap the thin status strip under the top bar, then **Copy diagnostics** |
+| Crash report | Bottom of Settings, **Copy crash report** (only shows after a crash) |
+| Mic noise filter | Settings → **Engine** → **Mic noise filter** |
+| Battery use / Unrestricted | Settings → **Engine** → **Battery use** → **Open** |
+| Stop dictation from the lock screen | The SpeechKit 404 notification → **Stop** |
 
 ## Troubleshooting
 
@@ -214,6 +221,9 @@ On Snapdragon 8 Elite phones, turn on the NPU (Settings → Engine). Otherwise t
 
 **The app closes when using the NPU.**
 The next launch switches back to the CPU by itself and says so in Settings → Engine.
+
+**The app closed with "this app has a bug".**
+Builds 56 and 60 closed as soon as they opened; build 63 and later fix it, so update first. If it happens again, open the app and go to the bottom of Settings: tap **Copy crash report** and paste it into your bug report.
 
 **Dictation or read-aloud stops after a while with the screen off.**
 Some phones (Samsung especially) slow apps down in the background. Open Settings → Engine → **Battery use**, tap **Open**, then Battery, and choose **Unrestricted**.
