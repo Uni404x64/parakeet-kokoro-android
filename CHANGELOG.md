@@ -4,6 +4,15 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+- Builds 56 and 60 crashed as soon as they opened ("SpeechKit 404 closed because this app has a bug"). The new screen-off support checked what was running before the app had finished setting itself up. It now waits until setup is done, and a unit test keeps it that way.
+
+### Added
+- If the app ever crashes, the next launch shows the error at the bottom of Settings with a Copy crash report button, and Copy diagnostics mentions it too.
+
+### Changed
+- The screen-off service now only starts while the app is on screen, and if Android refuses it, the app carries on without it instead of being closed. Saving to History shows a message instead of crashing if the save fails.
+
 ## [build-60] - 2026-12-18
 
 ### Fixed
