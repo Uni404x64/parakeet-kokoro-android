@@ -201,30 +201,20 @@ class SpeechForegroundService : Service() {
         return ok
     }
 
-    /** Only the types that are active; dataSync is never mixed in with recording or playback. */
-    private fun typesFor(w: SessionWork.Work): Int {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return 0
-        var t = 0
-        if (w.mic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) t = t or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-        if (w.play) t = t or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-        if (t == 0 && w.jobs > 0) {
-            // Transcribing or converting is media processing (Android 15+); a plain download,
-            // or any job on older Android, is dataSync.
-            t = if (w.jobProcessing && Build.VERSION.SDK_INT >= 35) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
-            else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-        }
-        if (t == 0 && w.download) t = ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-        return t
-    }
+    /** Only the types that are active, never 0 on Android 10+ (see [FgsTypes]). */
+    private fun typesFor(w: SessionWork.Work): Int = FgsTypes.forWork(Build.VERSION.SDK_INT, w)
 
-    private fun dataSyncType(): Int =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
+    private fun dataSyncType(): Int = FgsTypes.nonZero(Build.VERSION.SDK_INT, FgsTypes.DATA_SYNC)
 
     /** Why the last startForeground() was refused, for the share job's message and diagnostics. */
     private var lastRefusal: String? = null
 
-    private fun goForeground(n: Notification, t: Int): Boolean = try {
-        ServiceCompat.startForeground(this, NOTIF_ID, n, t)
+    private fun goForeground(n: Notification, requested: Int): Boolean = try {
+        val t = FgsTypes.nonZero(Build.VERSION.SDK_INT, requested)
+        // Called directly, not through ServiceCompat: its allow-list silently turned
+        // mediaProcessing into 0 (build 78's "type none"). [FgsTypes] keeps t valid and non-zero.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) startForeground(NOTIF_ID, n, t)
+        else startForeground(NOTIF_ID, n)
         types = t
         foreground = true
         foregroundNow = true
@@ -236,6 +226,7 @@ class SpeechForegroundService : Service() {
         // service keeps its current types, so the work carries on. Logged for Copy diagnostics,
         // since build 71 only logged it where nobody could see it.
         lastRefusal = e.javaClass.simpleName + (e.message?.let { ": " + it.take(160) } ?: "")
+        val t = FgsTypes.nonZero(Build.VERSION.SDK_INT, requested)
         lastEvent = "startForeground(${typeName(t)}) refused: $lastRefusal"
         CrashLog.error(this, "Foreground service refused (${typeName(t)}, was foreground $foreground)", e)
         false
@@ -258,7 +249,6 @@ class SpeechForegroundService : Service() {
             if (t and ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC != 0) add("dataSync")
             if (t and ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK != 0) add("mediaPlayback")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && t and ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE != 0) add("microphone")
-            if (Build.VERSION.SDK_INT >= 35 && t and ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING != 0) add("mediaProcessing")
         }.joinToString("|").ifEmpty { "$t" }
     }
 

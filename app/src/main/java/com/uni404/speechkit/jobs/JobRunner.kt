@@ -115,8 +115,7 @@ object JobRunner {
             queue.snapshot().forEach { it.protectedRun.complete(true) }
             return
         }
-        val msg = "Android didn't allow SpeechKit 404 to work in the background just now" +
-            (why?.let { " ($it)" } ?: "") + ". Open the app once, then share it again."
+        val msg = startFailureMessage(why)
         // Only items that were never protected; one already running keeps its protection.
         queue.snapshot().filter { !it.protectedRun.isCompleted }.forEach {
             it.failReason = msg
@@ -127,6 +126,21 @@ object JobRunner {
             notifyDone(it.id, "Couldn't start: ${it.title}", msg, null)
         }
         publish()
+    }
+
+    /**
+     * What "Couldn't start" says. Only Android's own background-start refusal is helped by
+     * opening the app; anything else (like build 78's InvalidForegroundServiceTypeException)
+     * is the app's bug, so it says that instead of sending you round in circles.
+     */
+    fun startFailureMessage(why: String?): String {
+        val detail = why?.let { " ($it)" } ?: ""
+        return if (why != null && why.startsWith("ForegroundServiceStartNotAllowedException"))
+            "Android didn't allow SpeechKit 404 to start background work just now$detail. " +
+                "Open the app once, then share it again."
+        else
+            "SpeechKit 404 couldn't start its background work because of a bug in the app$detail. " +
+                "Opening the app won't fix this one. Tap the status strip under the top bar, then Copy diagnostics, and send that in a bug report."
     }
 
     /** One line for Copy diagnostics. */
@@ -378,7 +392,7 @@ object JobRunner {
             queue.batchTotal > 1 -> "${verb(running)} ${queue.runningNumber} of ${queue.batchTotal} · ${running.title}"
             else -> "${verb(running)} · ${running.title}"
         }
-        SessionWork.updateJobs(n, label, if (running == null) -1 else pct, running?.kind?.processing ?: true)
+        SessionWork.updateJobs(n, label, if (running == null) -1 else pct, (running ?: queue.snapshot().firstOrNull())?.kind?.processing ?: false)
     }
 
     private fun verb(i: Item) = when {
