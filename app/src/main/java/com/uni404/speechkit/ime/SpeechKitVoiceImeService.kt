@@ -413,7 +413,9 @@ class SpeechKitVoiceImeService : InputMethodService() {
     // ------------------------------------------------------------------ safety
 
     private fun onMain(block: () -> Unit) {
-        val wrapped = { try { block() } catch (t: Throwable) { runCatching { CrashLog.error(applicationContext, "Voice keyboard UI", t) } } }
+        val wrapped: () -> Unit = {
+            try { block() } catch (t: Throwable) { runCatching { CrashLog.error(applicationContext, "Voice keyboard UI", t) } }
+        }
         if (Looper.myLooper() == Looper.getMainLooper()) wrapped() else main.post(wrapped)
     }
 
