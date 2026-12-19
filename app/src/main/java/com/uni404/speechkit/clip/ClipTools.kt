@@ -207,8 +207,13 @@ object ClipTools {
         }
     }
 
-    /** Copies [file] into Movies/SpeechKit404 or Music/SpeechKit404. Returns where it went. */
-    fun publish(ctx: Context, file: File, name: String, fmt: ClipOut): String {
+    /** Where [publish] put a file: a content uri the app can open or share, and a label like "Movies/SpeechKit404/x.mp4". */
+    class Published(val uri: Uri, val where: String, val mime: String, val video: Boolean) {
+        override fun toString() = where
+    }
+
+    /** Copies [file] into Movies/SpeechKit404 or Music/SpeechKit404. */
+    fun publish(ctx: Context, file: File, name: String, fmt: ClipOut): Published {
         val folder = if (fmt.video) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_MUSIC
         if (Build.VERSION.SDK_INT >= 29) {
             val coll = if (fmt.video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
@@ -232,13 +237,14 @@ object ClipTools {
                 runCatching { cr.delete(uri, null, null) }
                 throw t
             }
-            return "$folder/SpeechKit404/$name"
+            return Published(uri, "$folder/SpeechKit404/$name", fmt.mime, fmt.video)
         }
         // Android 8 and 9: the app's own folder, no storage permission needed.
         val dir = File(ctx.getExternalFilesDir(folder), "SpeechKit404").apply { mkdirs() }
         val dst = File(dir, name)
         file.copyTo(dst, overwrite = true)
-        return dst.absolutePath
+        val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", dst)
+        return Published(uri, dst.absolutePath, fmt.mime, fmt.video)
     }
 
     /** "My video title" -> "My_video_title", safe for a file name. */

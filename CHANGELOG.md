@@ -4,6 +4,19 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+- **Share → Save video** could leave a "Downloading video · YouTube video" notification behind that never went away, even after "Video saved", and whose **Cancel** did nothing. The progress notification now belongs to the background service alone and is always removed with it, and **Cancel** works even if the service is gone. A leftover from an older build is cleared when the app next starts.
+- Long downloads that hung for hours with no file and no message: a share action now only runs while Android keeps it in the foreground (if Android refuses, it says so), a download that gets no data for 2 minutes (5 while the video is being finished) is stopped with a message, anything over 3 hours is stopped, a video too big for the free space is refused up front, and an action Android closed along with the app is reported on the next start.
+- The progress bar never moved and the title stayed "YouTube video" until the end: progress now shows as a percentage (in the notification and in Clip), and the real title appears as soon as YouTube sends it.
+- Sharing to SpeechKit 404 no longer counts as swiping the app away, which could stop dictation or read-aloud running in the app.
+- Clip's **Set Out** button no longer shrinks to "Set".
+- The voice keyboard only says Parakeet is busy while a share action is transcribing, not while one saves a video or an MP3.
+
+### Changed
+- **Save video** uses the quality picked in Clip (1080p, 720p or Best), and Clip remembers that choice across restarts. It used to be 1080p always.
+- Tapping **Video saved** or **MP3 saved** opens the file in Clip. The notification's buttons are **Open folder** and **Share**.
+- Copy diagnostics includes the background service's state and the running share action.
+
 ## [build-75] - 2026-12-19
 
 ### Added
