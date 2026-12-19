@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-78] - 2026-12-19
+
 ### Fixed
 - **Share → Save video** could leave a "Downloading video · YouTube video" notification behind that never went away, even after "Video saved", and whose **Cancel** did nothing. The progress notification now belongs to the background service alone and is always removed with it, and **Cancel** works even if the service is gone. A leftover from an older build is cleared when the app next starts.
 - Long downloads that hung for hours with no file and no message: a share action now only runs while Android keeps it in the foreground (if Android refuses, it says so), a download that gets no data for 2 minutes (5 while the video is being finished) is stopped with a message, anything over 3 hours is stopped, a video too big for the free space is refused up front, and an action Android closed along with the app is reported on the next start.
@@ -233,7 +235,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-75...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-78...main
+[build-78]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-78
 [build-75]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-75
 [build-71]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-71
 [build-66]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-66
