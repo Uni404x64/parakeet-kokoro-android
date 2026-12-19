@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-66] - 2026-12-19
+
 ### Changed
 - Error handling where outside things can fail: files, the mic, playback, the clip player, model downloads, yt-dlp and background jobs. When one fails, the app now shows a short message and keeps running instead of closing. Each failure is also logged, and Copy diagnostics includes the last few.
 - The mic now says plainly when another app is holding it, instead of recording silence.
@@ -195,7 +197,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-63...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-66...main
+[build-66]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-66
 [build-63]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-63
 [build-60]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-60
 [build-56]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-56
