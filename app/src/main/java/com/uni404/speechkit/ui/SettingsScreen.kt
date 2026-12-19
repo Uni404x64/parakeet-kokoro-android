@@ -383,7 +383,65 @@ private fun EngineSection(vm: AppViewModel) {
             }
             OutlinedButton(onClick = { vm.updateYtDlp() }, enabled = !vm.ytUpdating) { Text(if (vm.ytUpdating) "Updating…" else "Update") }
         }
+        ClipCacheSettings(vm)
     }
+}
+
+/** Settings → Engine → Clip cache: how long YouTube videos loaded in Clip stay, and how much room they get. */
+@Composable
+private fun ClipCacheSettings(vm: AppViewModel) {
+    LaunchedEffect(Unit) { vm.refreshClipCache() }
+    val off = vm.clipKeep == com.uni404.speechkit.data.ClipCache.Keep.OFF
+    Text("Clip cache")
+    Muted("Keeps YouTube videos loaded in Clip so you can reopen them from History. Saved files in Movies and Music are never cleared.")
+    Muted("Keep loaded videos")
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        com.uni404.speechkit.data.ClipCache.Keep.entries.forEach { k ->
+            FilterChip(selected = vm.clipKeep == k, onClick = { vm.chooseClipKeep(k) }, label = { Text(k.label) })
+        }
+    }
+    Muted("Max size")
+    val presets = listOf(1f, 2f, 5f)
+    var custom by remember { mutableStateOf(vm.clipCacheGb !in presets) }
+    var customText by remember { mutableStateOf(if (vm.clipCacheGb in presets) "" else vm.clipCacheGb.toString().removeSuffix(".0")) }
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        presets.forEach { gb ->
+            FilterChip(
+                selected = !custom && vm.clipCacheGb == gb, enabled = !off,
+                onClick = { custom = false; vm.chooseClipCacheGb(gb) }, label = { Text("${gb.toInt()} GB") },
+            )
+        }
+        FilterChip(selected = custom, enabled = !off, onClick = { custom = true }, label = { Text("Custom") })
+    }
+    if (custom) {
+        OutlinedTextField(
+            value = customText,
+            onValueChange = { t ->
+                customText = t.filter { it.isDigit() || it == '.' }.take(6)
+                customText.toFloatOrNull()?.takeIf { it > 0f }?.let { vm.chooseClipCacheGb(it) }
+            },
+            enabled = !off,
+            singleLine = true,
+            label = { Text("Max size in GB") },
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    vm.clipCacheNote?.let { Muted(it) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Using " + formatBytes(vm.clipCacheUsed))
+            Muted(if (off) "Off: a loaded video is kept only until you close it in Clip." else "Android may also clear this when the phone runs low on space.")
+        }
+        TextButton(onClick = { vm.clearClipCache() }, enabled = vm.clipCacheUsed > 0) { Text("Clear") }
+    }
+}
+
+internal fun formatBytes(b: Long): String = when {
+    b >= 1_000_000_000L -> "%.1f GB".format(b / 1e9)
+    b >= 1_000_000L -> "%.0f MB".format(b / 1e6)
+    b > 0L -> "%.0f KB".format(b / 1e3)
+    else -> "0 MB"
 }
 
 /**

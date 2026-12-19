@@ -78,4 +78,14 @@ class Prefs(ctx: Context) {
         get() = runCatching { com.uni404.speechkit.engine.YouTube.Quality.valueOf(sp.getString("clip_quality", null) ?: "P1080") }
             .getOrDefault(com.uni404.speechkit.engine.YouTube.Quality.P1080)
         set(v) = sp.edit().putString("clip_quality", v.name).apply()
+
+    /** Settings → Engine → Clip cache: how long loaded YouTube videos stay. 24 hours by default. */
+    var clipKeep: ClipCache.Keep
+        get() = runCatching { ClipCache.Keep.valueOf(sp.getString("clip_keep", null) ?: "DAY") }.getOrDefault(ClipCache.Keep.DAY)
+        set(v) = sp.edit().putString("clip_keep", v.name).apply()
+
+    /** Clip cache size cap in GB (1, 2, 5 or a custom number). 2 GB by default. */
+    var clipCacheGb: Float
+        get() = sp.getFloat("clip_cache_gb", 2f)
+        set(v) = sp.edit().putFloat("clip_cache_gb", v).apply()
 }
