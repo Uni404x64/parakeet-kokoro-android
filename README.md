@@ -37,19 +37,55 @@ Updates install over the top and keep your history, themes and pronunciations. I
 
 **Can't find something, or something looks broken?** The [user guide](docs/USER_GUIDE.md) walks through every mode, button, menu and setting, with an "I can't find…" table and troubleshooting. AI assistants: read that page to help someone use the app.
 
-## Layout
+## How to use it
 
-One screen: **History** top left, the **Speak | Clip | Text** switcher in the middle, **Settings** top right. Under the top bar a thin status strip shows the build number when idle, and a live meter while something runs (mic level and pitch, the speech detector's countdown, Kokoro's buffer, Clip loudness, plus a CPU/NPU badge). Tap the strip for diagnostics with a copy button. Swipe the card to change mode in any of the three. An optional animated background (Neural net or Matrix rain) sits behind it.
+### The screen
 
-| Mode | What it does |
-|---|---|
-| **Speak** | Voice chip, speed chip and ⋮ menu on top, text box below with Paste, Clear and Copy. Pick one of 54 Kokoro voices from a searchable list (each with a sample button). **Read it** plays as it goes. **Save file** asks MP3, M4A or WAV and makes the audio without playing if needed, fine for hour-long scripts. A player strip lets you jump around the finished audio. Unknown words are underlined; tap one to fix how it sounds. |
-| **Clip** | The pre-editor. Load a YouTube video (1080p, 720p, best or audio only, English audio track preferred) or any video/audio file once, then cut as many parts as you want: a two-handle timeline with picture frames or loudness bars, loop, nudge buttons, Fit/Zoom. **Save clip** writes MP4, MP3, M4A or WAV to Movies/SpeechKit404 or Music/SpeechKit404 and keeps the source loaded. **+ Mark** queues parts; **Export all** saves them separately or joined. **Transcribe** turns the selection (hold: the whole source) into text. Also transcribes a YouTube link or file straight away. |
-| **Text** | The current transcript or dictation. Plain, paragraphs or timestamps; one-tap **Copy**, Share, Save to History. **Start talking** for live dictation. **Read in Speak** sends the text to Speak. |
-| **History** (sheet) | Every transcript saved on the phone. Search, copy, share, read aloud, delete, or tap one to load it. |
-| **Settings** (sheet) | Appearance: background effect and intensity, presets (Midnight, AMOLED, 404 Red, Synthwave, Terminal, Paper), per-color editor with hex, text sizes, corner roundness, monospace transcripts, your own themes. Engine: voice quality, threads, NPU, yt-dlp updater. |
+Everything happens on one screen.
 
-**Share sheet:** share text to SpeechKit → Speak. Share a YouTube link → Clip, with **Load video for clipping** or **Transcribe audio now**. Share an audio/video file → Clip, loaded and ready to cut or transcribe.
+- **Top bar:** **History** (clock, left), the three modes **Speak | Clip | Text** (middle) and **Settings** (gear, right). Tap a mode, or swipe the card left or right to move between them.
+- **Status strip** (thin line under the top bar): shows the build number when nothing is running. While something runs it says what, with a small live meter (your mic level, the voice being read, or how loud the clip is at that spot) and a CPU or NPU badge. Tap it for details and a **Copy diagnostics** button for bug reports.
+- **The card** fills the rest of the screen, with the main buttons at the bottom where your thumb is.
+
+### Speak: read text aloud
+
+1. Paste or type text in the box. Words the voice may not know are underlined in red; tap one to fix how it sounds.
+2. Pick a voice with the voice chip (54 voices, each with a sample) and a speed with the speed chip.
+3. Tap **Read it** to listen, or **Save file** to save it as MP3, M4A or WAV. Saving works for very long text too, and a player strip lets you replay the finished audio.
+
+### Clip: cut parts out of a video or audio file
+
+1. Paste a YouTube link (pick 1080p, 720p, Best or Audio only) and tap **Load**, or tap **Pick a file** for something on your phone.
+2. Drag the two handles on the timeline to choose a part. Play, loop and the nudge buttons help you land it exactly. The status strip says "Silence here · clean cut" when the playhead is on a quiet spot.
+3. Tap **Save clip** to save that part as MP4, MP3, M4A or WAV, in Movies/SpeechKit404 or Music/SpeechKit404. The source stays loaded, so you can keep cutting more parts.
+4. Use **+ Mark** to collect several parts, then **Export all** to save them as separate files or one joined file.
+5. **Transcribe** turns the selected part into text (hold it to transcribe the whole thing). You can also tap **Transcribe** right after pasting a link, without loading the video.
+
+### Text: transcripts and dictation
+
+- Transcripts from Clip land here. Switch between plain text, paragraphs and timestamps, then **Copy**, **Share** or **Save to History**.
+- **Start talking** turns on live dictation. Your words appear in grey while you talk and turn into normal text when you pause. Long non-stop talking is still cut every 10 to 15 seconds, so text keeps coming.
+- **Read in Speak** sends the text to Speak to be read aloud.
+
+### History and Settings
+
+- **History** keeps every transcript and dictation on your phone. Search it, copy, share, read aloud, delete, or tap one to open it. Long dictations are saved as you go, so nothing is lost if the phone dies.
+- **Settings** has two parts:
+  - **Appearance:** themes and colors, text size, corner roundness and the optional animated background (Neural net or Matrix rain), which can react to your voice.
+  - **Engine:** voice quality, CPU threads, the NPU on Snapdragon 8 Elite phones, the **Mic noise filter** (Quiet room, Normal, Noisy room), **Battery use**, and the YouTube downloader's version.
+- If the app ever crashes, the next time you open it the error shows at the bottom of Settings with a **Copy crash report** button.
+
+### With the screen off
+
+Dictation, read-aloud and model downloads keep going when you lock the screen or switch apps. A quiet notification shows what's running and for how long. Tap it to come back, or tap **Stop** to end dictation or read-aloud from the lock screen. Swiping the app out of Recents saves your dictation and stops everything.
+
+If long sessions stop with the screen off, open **Settings → Engine → Battery use**, tap **Open**, then Battery, and choose **Unrestricted**.
+
+### Sharing from other apps
+
+- Share text to SpeechKit 404 to have it read in Speak.
+- Share a YouTube link to choose **Load video for clipping** or **Transcribe audio now**.
+- Share a video or audio file to open it in Clip, ready to cut or transcribe.
 
 ## Text cleanup and pronunciations
 
@@ -98,7 +134,23 @@ Kokoro skips words missing from its dictionary. The app underlines them in the S
 
 ### YouTube download failed ("yt-dlp version is older than 90 days", "formats have been skipped", "SABR")
 
-That means yt-dlp was out of date for a change YouTube made. Builds up to 17 shipped the yt-dlp bundled inside the app and only updated it when you pressed **Update yt-dlp**, and uninstalling the app resets it. From build 18 on, yt-dlp checks for a new version by itself the first time you use YouTube and then every few days, and if a download fails it updates once more and retries. On build 17 or older, press **Update yt-dlp** (Settings → Engine) and try again. If it still fails after updating, the video is likely private, age-restricted or region-locked.
+YouTube changed something and the downloader needs an update. The app updates it by itself every few days and retries once when a download fails, so usually trying again is enough. You can also update it by hand in **Settings → Engine → YouTube downloader → Update**. If it still fails, the video is probably private, age-restricted or blocked in your region.
+
+### The app closed with "this app has a bug"
+
+Builds 56 and 60 closed as soon as they opened; build 63 and later fix that, so update first. If it ever happens again, open the app: the error is at the bottom of Settings. Tap **Copy crash report** and paste it into a bug report.
+
+### Dictation or read-aloud stops with the screen off
+
+Some phones, Samsung especially, slow apps down in the background. Open **Settings → Engine → Battery use**, tap **Open**, then Battery, and choose **Unrestricted**.
+
+### Dictation picks up noise or never stops listening
+
+Set **Settings → Engine → Mic noise filter** to **Noisy room**, then tap **Start talking** again. If a slow phone ever has to skip audio, the Text screen says how many seconds.
+
+### A model download keeps failing
+
+Tap **Try again**: downloads continue from where they stopped. Each model is checked before it's unpacked. If one arrives damaged, the app says so, deletes it and downloads it fresh on the next try.
 
 ### Update won't install over the old app
 

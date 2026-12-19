@@ -10,6 +10,8 @@ Key facts:
 - Speech to text: Parakeet TDT 0.6B v2 with Silero VAD; one-tap Copy, Share, plain / paragraphs / timestamps views
 - Voice quality: High quality (full-precision Kokoro, ~350 MB, for phones with 8 GB+ memory) or Lighter (int8, ~130 MB, for older phones; can sound slightly hissy). Chosen at first launch, changeable in Settings > Engine > Voice quality
 - Optional NPU acceleration for Parakeet on Snapdragon 8 Elite (Galaxy S25 Ultra), with automatic CPU fallback
+- Screen off: dictation, read-aloud and model downloads keep running with the screen locked; a notification shows them with a Stop button. Swiping the app away from Recents stops everything.
+- Diagnostics: tap the status strip under the top bar for details and Copy diagnostics; after a crash, Settings shows a Copy crash report button at the bottom
 - Everything is stored on the phone; only model downloads and YouTube use the internet
 
 ## Docs
@@ -23,6 +25,8 @@ Key facts:
 - Setup looks frozen: it's unpacking a model, which takes a minute or two each.
 - Where is Paste / Save / Pronunciations: Paste is under the Speak text box, Save file is at the bottom of Speak; Pronunciations is in Speak's three-dot menu.
 - Where did the Files, YouTube and Live tabs go: Files and YouTube are in Clip; Live is Start talking in Text.
+- The app closed with "this app has a bug": builds 56 and 60 did that on launch; update to build 63 or later. Later crashes leave a Copy crash report button at the bottom of Settings.
+- Dictation picks up noise or stops with the screen off: Settings > Engine > Mic noise filter > Noisy room; Settings > Engine > Battery use > Open > Battery > Unrestricted.
 - A YouTube transcript is empty: Parakeet only understands English; the message line shows which audio track was used (track: xx).
 
 ## Optional
