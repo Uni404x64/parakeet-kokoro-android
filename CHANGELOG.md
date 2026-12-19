@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-89] - 2026-12-19
+
 ### Added
 - **Edge Drawer** (Settings → Share): a slim tab on the screen edge, over any app. Tap it to dictate with Parakeet into the text box you're in, where the cursor is, or into a note that's saved to History and copied when no text box is focused. A pill shows the words as they come, with a grey preview of what you're still saying and a Field / Note switch. Swipe the tab out for the transcript shelf: search, + Clipboard, pin, copy, or insert into the text box. Tap to talk, Hold to talk or Continuous. Setup walks you through Android's Accessibility settings, including the one-time "Allow restricted settings" step for apps installed from a file.
 - Settings → Engine: **Mic for dictation** (Auto, Phone mic, Bluetooth) and **Music and videos while dictating** (lower, pause, leave alone), for Start talking and the Edge Drawer.
@@ -267,7 +269,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-87...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-89...main
+[build-89]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-89
 [build-87]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-87
 [build-84]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-84
 [build-82]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-82
