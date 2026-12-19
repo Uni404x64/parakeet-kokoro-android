@@ -84,6 +84,20 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
     private var asrKey = ""
     private val asrLock = Any()
 
+    /** Parakeet is in memory. Read-only peek, never blocks (the voice keyboard uses it). */
+    val asrLoaded: Boolean get() = asr != null
+    /** When Parakeet last read audio (elapsedRealtime), so an idle unload never cuts in on use. */
+    @Volatile var lastAsrUse = 0L
+        private set
+
+    /** Free Parakeet only (Kokoro stays). Waits for a running decode, so never on the main thread. */
+    fun releaseAsr() {
+        synchronized(asrLock) {
+            asr?.release(); asr = null; asrKey = ""
+            if (npuFirstDecodePending) { npuFirstDecodePending = false; prefs.npuStarting = false }
+        }
+    }
+
     /** The native build in this APK was compiled with Qualcomm QNN support. */
     fun apkHasQnn(): Boolean =
         File(ctx.applicationInfo.nativeLibraryDir, "libQnnHtp.so").exists()
@@ -195,6 +209,7 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
             Recognized(res.text.trim(), res.tokens, res.timestamps)
         } finally {
             decoding = false
+            lastAsrUse = android.os.SystemClock.elapsedRealtime()
             s.release()
         }
     }
@@ -214,6 +229,7 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
             r.getResult(s).text.trim()
         } finally {
             decoding = false
+            lastAsrUse = android.os.SystemClock.elapsedRealtime()
             s.release()
         }
     }
