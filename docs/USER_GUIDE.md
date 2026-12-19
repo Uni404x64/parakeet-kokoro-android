@@ -120,7 +120,7 @@ Clip is for grabbing parts of a YouTube video or a video/audio file on your phon
 
 ## Settings (top right)
 
-A sheet with two sections, **Appearance** and **Engine**, picked by the chips at its top. The build number and credits are at the bottom. If the app has crashed since you last cleared it, a **Last crash** box sits just above them, with **Copy crash report** and **Clear**.
+A sheet with three sections, **Appearance**, **Engine** and **Share**, picked by the chips at its top. The build number and credits are at the bottom. If the app has crashed since you last cleared it, a **Last crash** box sits just above them, with **Copy crash report** and **Clear**.
 
 ### Appearance
 
@@ -142,7 +142,21 @@ A sheet with two sections, **Appearance** and **Engine**, picked by the chips at
 - **NPU** (Snapdragon 8 Elite only): **NPU model pack** with **Download** / **Remove**, and **Use the NPU for transcription**. Shows the phone's chip. If the NPU fails, it says "NPU didn't start this session" and uses the CPU.
 - **Mic noise filter**: **Quiet room**, **Normal** or **Noisy room**, for how easily dictation's mic opens. Noisy room ignores fans, machinery and chatter. It applies from the next Start talking.
 - **Battery use**: says **Optimized** or **Unrestricted**. On Optimized, Android may slow long sessions with the screen off. **Open** takes you to the app's system page; tap Battery and pick Unrestricted.
+- **App updates**: **Check for updates** asks GitHub whether a newer build is out (only when you tap it). If one is, **Open release** opens its page in your browser; download the APK there and it installs over this one.
 - **YouTube downloader**: the installed yt-dlp version and an **Update** button. You rarely need it, because yt-dlp updates itself before YouTube downloads.
+
+### Share
+
+Optional entries for Android's share menu and the text-selection menu. All are off until you switch them on. A change can take a moment to show up; close and reopen the share menu.
+
+- **Transcribe**: share a YouTube link or an audio/video file. It's transcribed in the background while you stay in the other app. A notification shows progress with **Cancel**; when it's done, the transcript is in History and the notification has **Copy**, **Open** and **Share**.
+- **Save as MP3**: share a YouTube link or an audio/video file. The MP3 is saved to Music/SpeechKit404 in the background.
+- **Save video**: share a YouTube link. The video (up to 1080p) is saved to Movies/SpeechKit404 in the background.
+- **Open in Clip**: share a link or a file and it loads straight into Clip, with no question first.
+- **Read aloud**: share text and Speak opens and starts reading it.
+- **Read aloud (selected text)**: select text in another app and pick **Read aloud** from the menu.
+
+Background actions run one at a time, with up to 5 waiting; sharing a sixth says it's busy, and sharing the same link twice says it's already queued. They need notifications on (switching one on asks); with notifications off, the app opens instead. A shared file is copied into the app right away and deleted when the action finishes. Swiping the app out of Recents doesn't stop actions already running.
 
 ## "I can't find…"
 
@@ -176,6 +190,8 @@ A sheet with two sections, **Appearance** and **Engine**, picked by the chips at
 | Mic noise filter | Settings → **Engine** → **Mic noise filter** |
 | Battery use / Unrestricted | Settings → **Engine** → **Battery use** → **Open** |
 | Stop dictation from the lock screen | The SpeechKit 404 notification → **Stop** |
+| Check for updates | Settings → **Engine** → **App updates** |
+| Share actions (Transcribe, Save as MP3, Save video, Read aloud) | Settings → **Share** |
 
 ## Troubleshooting
 

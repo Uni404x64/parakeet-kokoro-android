@@ -4,6 +4,17 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+- Share actions (Settings → Share, all off until you switch them on):
+  - **Transcribe**, **Save as MP3** and **Save video** from the share menu run in the background, so you stay in YouTube or wherever you were. They run one at a time with up to 5 waiting, show progress with Cancel, and each result gets its own notification (transcripts: Copy, Open, Share; also saved to History).
+  - **Open in Clip** loads a shared link or file straight into Clip.
+  - **Read aloud** for shared text, and **Read aloud** in the text-selection menu of other apps.
+- Settings → Engine → **Check for updates**: asks GitHub (only when tapped) whether a newer build is out and opens its release page.
+
+### Changed
+- The screen and the share actions now share one speech engine and one History file, so Parakeet is never loaded twice.
+- Sharing a very long transcript no longer risks a crash; the app says it's too long and suggests Copy.
+
 ## [build-66] - 2026-12-19
 
 ### Changed

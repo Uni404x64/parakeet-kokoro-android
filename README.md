@@ -13,6 +13,7 @@ It's free and open source, with no account, no sign-in and no API keys. The voic
 **When it uses the internet:**
 - Once at first launch, to download the voice and transcription models (about 600 to 800 MB), plus the optional NPU pack (about 420 MB) on Snapdragon 8 Elite phones like the Galaxy S25. The same goes for switching voice quality or adding the NPU pack later in Settings.
 - When you fetch a YouTube link. The YouTube downloader also updates itself then, at most every few days.
+- When you tap **Check for updates** in Settings: it asks GitHub which build is newest. It never checks by itself and never installs anything.
 
 Everything else works in airplane mode.
 
@@ -70,9 +71,10 @@ Everything happens on one screen.
 ### History and Settings
 
 - **History** keeps every transcript and dictation on your phone. Search it, copy, share, read aloud, delete, or tap one to open it. Long dictations are saved as you go, so nothing is lost if the phone dies.
-- **Settings** has two parts:
+- **Settings** has three parts:
   - **Appearance:** themes and colors, text size, corner roundness and the optional animated background (Neural net or Matrix rain), which can react to your voice.
-  - **Engine:** voice quality, CPU threads, the NPU on Snapdragon 8 Elite phones, the **Mic noise filter** (Quiet room, Normal, Noisy room), **Battery use**, and the YouTube downloader's version.
+  - **Engine:** voice quality, CPU threads, the NPU on Snapdragon 8 Elite phones, the **Mic noise filter** (Quiet room, Normal, Noisy room), **Battery use**, **Check for updates**, and the YouTube downloader's version.
+  - **Share:** the optional share actions below.
 - If the app ever crashes, the next time you open it the error shows at the bottom of Settings with a **Copy crash report** button.
 
 ### With the screen off
@@ -86,6 +88,14 @@ If long sessions stop with the screen off, open **Settings → Engine → Batter
 - Share text to SpeechKit 404 to have it read in Speak.
 - Share a YouTube link to choose **Load video for clipping** or **Transcribe audio now**.
 - Share a video or audio file to open it in Clip, ready to cut or transcribe.
+
+**Share actions** (Settings → Share, all off until you switch them on) add shortcuts to the share menu:
+
+- **Transcribe**, **Save as MP3** and **Save video** run in the background, so you stay in YouTube or wherever you were. A notification shows progress with Cancel. Transcripts land in History, and the finished notification has **Copy**, **Open** and **Share**. MP3s go to Music/SpeechKit404 and videos to Movies/SpeechKit404. They run one at a time, with up to 5 waiting.
+- **Open in Clip** skips the question and loads the link or file straight into Clip.
+- **Read aloud** opens Speak and starts reading the shared text. **Read aloud (selected text)** adds "Read aloud" to the menu that appears when you select text in other apps.
+
+Background actions need notifications on; without them the app opens instead. A switch can take a moment to show up in the share menu: close and reopen the menu.
 
 ## Text cleanup and pronunciations
 
