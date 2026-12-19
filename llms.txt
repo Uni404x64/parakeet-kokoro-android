@@ -12,7 +12,9 @@ Key facts:
 - Optional NPU acceleration for Parakeet on Snapdragon 8 Elite (Galaxy S25 Ultra), with automatic CPU fallback
 - Screen off: dictation, read-aloud and model downloads keep running with the screen locked; a notification shows them with a Stop button. Swiping the app away from Recents stops everything.
 - Diagnostics: tap the status strip under the top bar for details and Copy diagnostics; after a crash, Settings shows a Copy crash report button at the bottom
-- Everything is stored on the phone; only model downloads and YouTube use the internet
+- Share actions (Settings > Share, off by default): Transcribe, Save as MP3 and Save video run in the background from the share menu with a notification (Copy/Open/Share for transcripts); Open in Clip; Read aloud for shared or selected text
+- Updates: Settings > Engine > Check for updates (tap only, opens the GitHub release page; no in-app install)
+- Everything is stored on the phone; only model downloads, YouTube and a tapped update check use the internet
 
 ## Docs
 
