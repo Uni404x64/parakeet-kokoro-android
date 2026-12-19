@@ -158,6 +158,27 @@ Optional entries for Android's share menu and the text-selection menu. All are o
 
 Background actions run one at a time, with up to 5 waiting; sharing a sixth says it's busy, and sharing the same link twice says it's already queued. They need notifications on (switching one on asks); with notifications off, the app opens instead. A shared file is copied into the app right away and deleted when the action finishes. Swiping the app out of Recents doesn't stop actions already running.
 
+### Voice keyboard (in Share)
+
+A keyboard for other apps that's just a big mic button. It's off until you switch it on.
+
+1. Settings → Share → **Voice keyboard**: switch it on.
+2. If it says **Mic permission missing**, tap **Allow mic**.
+3. If it says **Not enabled in Android yet**, tap **Open** and turn on **SpeechKit 404 voice** in Android's keyboard list.
+4. When it says **Ready**, go to any text box and switch keyboards with the keyboard icon in the nav bar.
+
+On the keyboard:
+
+- **Mic**: tap to talk. In **Tap to talk** mode, tap again and the text goes in. In **Continuous** mode, text goes in at each pause until you tap Stop.
+- **Status line** at the top: Ready, Listening, Transcribing, or what's wrong (mic held by another app, Parakeet busy with a share action, models not downloaded). When it says "Tap here", tapping opens the app.
+- **CPU / NPU** badge: where Parakeet runs.
+- Bottom row: **ABC** goes back to your other keyboard (hold it for the full list), **⌫** deletes (hold to repeat), **space**, **Undo** removes the last thing you dictated, and Enter matches the box (Send, Search, Go, Next or Done).
+- Spacing is automatic: no space at the start of a box or after a new line, one space after a word.
+
+Options under the switch: **Talk mode** (Tap to talk or Continuous) and **Return to previous keyboard after commit** (Tap to talk only). The keyboard uses Settings → Engine → Mic noise filter too.
+
+The mic is open only while the keyboard is on screen; hiding it stops and drops the current dictation. Parakeet stays loaded for about 2.5 minutes after you stop so the next dictation starts fast, then it's freed unless the app or a share action is using it.
+
 ## "I can't find…"
 
 | Looking for | Where it is |
