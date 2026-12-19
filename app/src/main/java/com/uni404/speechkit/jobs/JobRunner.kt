@@ -71,6 +71,8 @@ object JobRunner {
     private lateinit var app: Context
     @Volatile private var current: Job? = null
     @Volatile private var currentItem: Item? = null
+    /** A share-action job is running. Non-blocking peek for the voice keyboard. */
+    val busy: Boolean get() = currentItem != null
     @Volatile private var pct = -1
 
     /** From SpeechKitApp.onCreate: start the worker and drop staged files a killed run left behind. */
