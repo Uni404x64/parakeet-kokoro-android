@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-84] - 2026-12-19
+
 ### Added
 - **History → Media**: a second chip next to Transcripts. It lists your saved videos, MP3s and clips, read straight from Movies/SpeechKit404 and Music/SpeechKit404 (so files deleted in the gallery disappear here too), plus YouTube videos in the Clip cache. Tap one to open it in Clip; **Transcribe**, **Share** and **Delete** are on each row, and **Open folder** is at the top. Files from before a reinstall show after **Allow access**.
 - **Clip cache** (Settings → Engine): YouTube videos loaded in Clip stay for **24 hours** by default (also **Off**, **7 days** or **Until full**), up to **2 GB** (1, 5 or any number of GB; it always leaves 1 GB free). Loading the same video at the same quality again opens it at once. **Using** shows the size, with **Clear**. Saved files in Movies and Music are never touched. A cleared video stays in History → Media with **Download again**.
@@ -248,7 +250,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-82...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-84...main
+[build-84]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-84
 [build-82]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-82
 [build-78]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-78
 [build-75]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-75
