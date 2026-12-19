@@ -22,7 +22,7 @@ Everything else works in airplane mode.
 - **YouTube transcripts:** paste a link, get the full text, and copy it into an AI chat, your notes or a document.
 - **Clips and voiceovers for video editing:** grab and trim parts of a video one after another, type a script and save it as a voiceover, then drop both into CapCut or any other editor.
 - **Private dictation and transcription:** speak or open a recording and get text, without sending anything to a cloud service.
-- **Voice typing in any app:** the optional Voice keyboard types what you say with Parakeet, offline.
+- **Dictation in any app:** the optional Edge Drawer, a tab on the screen edge, types what you say with Parakeet into the text box you're in, or saves it as a note, offline.
 - **Listening instead of reading:** paste a long article, script or chapter and have it read aloud, or save it as an MP3 to play later.
 
 ## Get it
@@ -98,14 +98,15 @@ If long sessions stop with the screen off, open **Settings → Engine → Batter
 
 Background actions need notifications on; without them the app opens instead. A switch can take a moment to show up in the share menu: close and reopen the menu.
 
-### Voice keyboard
+### Edge Drawer
 
-An optional keyboard that's just a big mic button: talk, and Parakeet types it into whatever app you're in. Turn it on in Settings → Share → **Voice keyboard**; the panel walks you through the mic permission and Android's keyboard list. Then switch to **SpeechKit 404 voice** with the keyboard icon in the nav bar.
+An optional tab on the edge of the screen, over any app. **Tap** it to dictate with Parakeet into the focused text box (or into a note saved to History and copied, when no text box is focused). **Swipe it out** for your transcripts: search, pin, copy, or insert into the text box. **Drag** it up or down to move it. Turn it on in Settings → Share → **Edge Drawer**, which walks you through Android's Accessibility settings, including the one-time "Allow restricted settings" step Android 13 and later need for apps installed from a file.
 
-- **Tap to talk** (default): tap the mic, talk, tap again, and the text goes in. Optionally hop back to your normal keyboard afterwards.
-- **Continuous**: text goes in at each pause until you tap Stop.
-- The bottom row has **ABC** (back to your other keyboard; hold for the list), delete (hold to repeat), space, **Undo** (removes the last dictation) and Enter (or Send, Search, Go, matching the box you're typing in).
-- The mic is open only while the keyboard is on screen. If a share action is transcribing, the keyboard says Parakeet is busy instead of waiting. Parakeet is freed about 2.5 minutes after you stop, unless the app or a share action is using it.
+- Talk modes: **Tap to talk** (default), **Hold to talk**, **Continuous** (text goes in at each pause).
+- It reads only the focused text box, only to put your words in it, and never touches password boxes. Offline like everything else.
+- **Sideload only:** Android calls this an accessibility service. Using one this way is fine for an app you install from GitHub, but it wouldn't pass Google Play's accessibility policy, so a Play version would need a different design.
+
+It replaces the old Voice keyboard, which has been removed.
 
 ## Text cleanup and pronunciations
 
