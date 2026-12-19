@@ -17,6 +17,8 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -104,6 +106,11 @@ class SpeechForegroundService : Service() {
     private var startedFor = SessionWork.Work()
     /** onStartCommand has run, so startForeground() may be called and the service may stop. */
     private var started = false
+    /** startForeground() succeeded and stopForeground() hasn't run: only then is notification 404 ours to update. */
+    private var foreground = false
+    private var collector: Job? = null
+    private var lastStartId = 0
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -111,31 +118,58 @@ class SpeechForegroundService : Service() {
         super.onCreate()
         running = true
         channel()
-        scope.launch { SessionWork.state.collect { if (started) render(it) } }
+        ensureCollector()
+    }
+
+    /**
+     * Follows SessionWork.state. At most about two updates a second while a share job reports
+     * progress: Android drops a package's notification updates above ~5 a second.
+     */
+    private fun ensureCollector() {
+        if (collector?.isActive == true) return
+        collector = scope.launch {
+            SessionWork.state.collect { w ->
+                if (started) render(w)
+                if (w.jobs > 0 && w.any) delay(500)
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
         if (intent?.action == ACTION_STOP) {
             SessionWork.onStop?.invoke()
             return START_NOT_STICKY
         }
         if (intent?.action == ACTION_CANCEL_JOBS) {
-            com.uni404.speechkit.jobs.JobRunner.cancelAll()
+            // Older notifications' Cancel (build 71 and before). New ones use JobCancelReceiver.
+            com.uni404.speechkit.jobs.JobRunner.cancelAll("You cancelled it.")
+            if (!foreground) {
+                // Started just for the Cancel: nothing of ours is showing, so tidy up and go.
+                cancelNotification()
+                stopSelf(startId)
+            }
             return START_NOT_STICKY
         }
-        if (intent?.action == com.uni404.speechkit.jobs.JobRunner.ACTION_ENQUEUE) {
+        val enqueue = intent?.action == com.uni404.speechkit.jobs.JobRunner.ACTION_ENQUEUE
+        if (enqueue) {
             // From the share router: the intent carries the link or the file (with a read grant
             // that lasts while this service runs). JobRunner copies a file right away.
-            com.uni404.speechkit.jobs.JobRunner.enqueue(this, intent)
+            com.uni404.speechkit.jobs.JobRunner.enqueue(this, intent!!)
         }
         started = true
+        ensureCollector()
         val w = SessionWork.state.value
         if (w.any) {
             // Android kills the whole app if startForeground() never happens after
             // startForegroundService(). If the real types are refused, satisfy that rule with
-            // the least demanding type and step aside; the work itself carries on in the app.
-            if (!render(w, force = true)) {
-                goForeground(notification(w), dataSyncType())
+            // the least demanding type and step aside; the app's own work carries on in the app,
+            // and share jobs are told and stopped (they would hang without the service).
+            val wasForeground = foreground
+            val ok = render(w, force = true)
+            if (w.jobs > 0) com.uni404.speechkit.jobs.JobRunner.foregroundResult(ok || wasForeground, lastRefusal)
+            if (!ok && !wasForeground) {
+                if (typesFor(w) != dataSyncType()) goForeground(notification(w), dataSyncType())
                 shutdown()
             }
         } else {
@@ -157,11 +191,13 @@ class SpeechForegroundService : Service() {
         val t = typesFor(w)
         var ok = true
         if (force || t != types) {
-            // A new set of jobs: tell Android exactly which kinds of work are running.
-            if (!goForeground(n, t)) { notify(n); if (force) ok = false }
+            // A new set of jobs: tell Android exactly which kinds of work are running. If it
+            // refuses, post nothing ourselves: a plain notify() of 404 without the service
+            // behind it was build 71's stuck "Downloading video" notification.
+            if (!goForeground(n, t)) { if (foreground) notify(n); if (force) ok = false }
         } else notify(n)
         startedFor = w
-        if (ok) holdWakeLock()
+        if (ok || foreground) holdWakeLock()
         return ok
     }
 
@@ -184,19 +220,46 @@ class SpeechForegroundService : Service() {
     private fun dataSyncType(): Int =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
 
+    /** Why the last startForeground() was refused, for the share job's message and diagnostics. */
+    private var lastRefusal: String? = null
+
     private fun goForeground(n: Notification, t: Int): Boolean = try {
         ServiceCompat.startForeground(this, NOTIF_ID, n, t)
         types = t
+        foreground = true
+        foregroundNow = true
+        lastRefusal = null
+        lastEvent = "in the foreground as ${typeName(t)}"
         true
     } catch (e: Exception) {
         // e.g. Android refusing a type change while the app is in the background; the
-        // service keeps its current types, so the work carries on.
-        Log.w("SpeechKit", "startForeground($t) refused", e)
+        // service keeps its current types, so the work carries on. Logged for Copy diagnostics,
+        // since build 71 only logged it where nobody could see it.
+        lastRefusal = e.javaClass.simpleName + (e.message?.let { ": " + it.take(160) } ?: "")
+        lastEvent = "startForeground(${typeName(t)}) refused: $lastRefusal"
+        CrashLog.error(this, "Foreground service refused (${typeName(t)}, was foreground $foreground)", e)
         false
     }
 
+    /** Updates notification 404 only while it's the service's own foreground notification. */
     private fun notify(n: Notification) {
+        if (!foreground) return
         runCatching { getSystemService(NotificationManager::class.java).notify(NOTIF_ID, n) }
+    }
+
+    private fun cancelNotification() {
+        runCatching { getSystemService(NotificationManager::class.java).cancel(NOTIF_ID) }
+    }
+
+    private fun typeName(t: Int): String = when {
+        t == 0 -> "none"
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.Q -> "$t"
+        else -> buildList {
+            if (t and ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC != 0) add("dataSync")
+            if (t and ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK != 0) add("mediaPlayback")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && t and ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE != 0) add("microphone")
+            if (Build.VERSION.SDK_INT >= 35 && t and ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING != 0) add("mediaProcessing")
+        }.joinToString("|").ifEmpty { "$t" }
     }
 
     private fun holdWakeLock() {
@@ -214,30 +277,54 @@ class SpeechForegroundService : Service() {
         wakeLock = null
     }
 
+    /**
+     * Stop and take notification 404 down for good. Order matters: the state collector goes
+     * first, so no late update can re-post 404 after the service has left the foreground;
+     * then stopForeground and an explicit cancel; a second cancel shortly after is only a
+     * safety net for an update Android was still processing.
+     */
     private fun shutdown() {
+        collector?.cancel()
+        collector = null
         releaseWakeLock()
         runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
-        stopSelf()
+        foreground = false
+        foregroundNow = false
+        types = -1
+        cancelNotification()
+        val nm = getSystemService(NotificationManager::class.java)
+        main.postDelayed({ if (!foregroundNow) runCatching { nm?.cancel(NOTIF_ID) } }, 750)
+        // stopSelf(id): if another start came in meanwhile, the service stays for it.
+        if (!stopSelfResult(lastStartId)) ensureCollector()
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // Swiped out of Recents: save the transcript so far, stop everything, leave nothing running.
-        runCatching { SessionWork.onTaskRemoved?.invoke() }
-        // Share-action jobs were started from another app and don't belong to the swiped task:
-        // they finish, and the service stops by itself after them.
-        if (SessionWork.state.value.jobs == 0) shutdown()
+        // Only the app's own task. The share router's invisible task also ends right after a
+        // share, and Android reports that here too; treating it as a swipe-away would stop
+        // dictation or read-aloud running in the app.
+        val own = rootIntent?.component?.className == MainActivity::class.java.name
+        lastEvent = "task removed (${rootIntent?.component?.shortClassName ?: "?"}, app's own: $own)"
+        if (own) {
+            // Swiped out of Recents: save the transcript so far, stop everything, leave nothing running.
+            runCatching { SessionWork.onTaskRemoved?.invoke() }
+            // Share-action jobs were started from another app and don't belong to the swiped task:
+            // they finish, and the service stops by itself after them.
+            if (SessionWork.state.value.jobs == 0) shutdown()
+        }
         super.onTaskRemoved(rootIntent)
     }
 
     /** Android 15 time limit (dataSync only, since that's the only time-limited type here). */
     override fun onTimeout(startId: Int, fgsType: Int) {
-        Log.w("SpeechKit", "foreground service timed out for type $fgsType")
+        lastEvent = "Android's time limit for ${typeName(fgsType)}"
+        CrashLog.error(this, "Foreground service timeout", IllegalStateException("type ${typeName(fgsType)}"))
         com.uni404.speechkit.jobs.JobRunner.cancelAll("Android's daily background time limit was reached")
         shutdown()
     }
 
     override fun onDestroy() {
         running = false
+        foregroundNow = false
         releaseWakeLock()
         scope.cancel()
         super.onDestroy()
@@ -307,8 +394,10 @@ class SpeechForegroundService : Service() {
             b.addAction(0, "Stop", stop)
         }
         if (w.jobs > 0) {
-            val cancel = PendingIntent.getService(
-                this, 3, Intent(this, SpeechForegroundService::class.java).setAction(ACTION_CANCEL_JOBS),
+            // A broadcast: it works even if this service is gone (build 71's Cancel didn't).
+            val cancel = PendingIntent.getBroadcast(
+                this, 3,
+                Intent(this, com.uni404.speechkit.jobs.JobCancelReceiver::class.java).setAction(com.uni404.speechkit.jobs.JobCancelReceiver.ACTION),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             b.addAction(0, if (w.jobs > 1) "Cancel all" else "Cancel", cancel)
@@ -318,6 +407,13 @@ class SpeechForegroundService : Service() {
 
     companion object {
         @Volatile var running = false; private set
+        /** The service is in the foreground right now (owns notification 404). */
+        @Volatile var foregroundNow = false; private set
+        /** The last notable service event, for Copy diagnostics. */
+        @Volatile var lastEvent: String = "none"
+
+        fun status(): String = "Foreground service: ${if (running) "running" else "stopped"}, " +
+            "${if (foregroundNow) "in the foreground" else "not in the foreground"}; last event: $lastEvent"
         const val CHANNEL = "sessions"
         const val NOTIF_ID = 404
         const val ACTION_STOP = "com.uni404.speechkit.STOP_SESSION"

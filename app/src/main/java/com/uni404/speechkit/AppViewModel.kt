@@ -147,6 +147,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             appendLine("Phone: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT}), SoC ${if (android.os.Build.VERSION.SDK_INT >= 31) android.os.Build.SOC_MODEL else "?"}")
             lastCrash?.lineSequence()?.firstOrNull()?.let { appendLine("Last crash: $it (full trace in Settings)") }
             CrashLog.recentErrors(ctx).takeIf { it.isNotEmpty() }?.let { e -> appendLine("Recent handled errors:"); e.forEach { appendLine("  $it") } }
+            appendLine(SpeechForegroundService.status())
+            appendLine(com.uni404.speechkit.jobs.JobRunner.status())
             appendLine("Mode: ${mode.label}; source: ${t.source.value}")
             appendLine("Input: %.1f dBFS, pitch %s".format(t.db.floatValue, if (t.pitchHz.floatValue > 0f) "%.0f Hz".format(t.pitchHz.floatValue) else "none"))
             appendLine("Mic: ${t.micName ?: "not recording"}")
@@ -1365,6 +1367,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
             }
+            com.uni404.speechkit.jobs.JobRunner.ACTION_OPEN_MEDIA -> {
+                // A "Video saved" / "MP3 saved" notification: open that file in Clip.
+                val uri = intent.data ?: return
+                val title = intent.getStringExtra(com.uni404.speechkit.jobs.JobRunner.EXTRA_TITLE).orEmpty()
+                mode = Mode.CLIP
+                scope.launch(Dispatchers.IO) {
+                    val readable = runCatching { ctx.contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false }.getOrDefault(false)
+                    withContext(Dispatchers.Main) {
+                        if (!readable) { toast = "That file isn't there any more."; return@withContext }
+                        if (clipBusy) { toast = "Clip is busy. Try again when it's done."; return@withContext }
+                        loadClip(uri, title.ifBlank { uri.lastPathSegment.orEmpty().substringBeforeLast('.') }, downloaded = false)
+                    }
+                }
+            }
             Intent.ACTION_SEND -> {
                 val type = intent.type ?: ""
                 val direct = intent.getStringExtra(MainActivity.EXTRA_DIRECT)
@@ -1428,7 +1444,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var clipNudgeIn by mutableStateOf(true)
     var clipLoop by mutableStateOf(false)
     var clipOutFormat by mutableStateOf(ClipOut.MP4)
-    var clipQuality by mutableStateOf(YouTube.Quality.P1080)
+    // Saved, so it survives a restart and Share > Save video uses the same choice (build 71 reset it every launch).
+    private var clipQualityState by mutableStateOf(prefs.clipQuality)
+    var clipQuality: YouTube.Quality
+        get() = clipQualityState
+        set(v) { clipQualityState = v; prefs.clipQuality = v }
     val clipMarks = mutableStateListOf<ClipPart>()
     var clipFrames by mutableStateOf<List<androidx.compose.ui.graphics.ImageBitmap>>(emptyList())
         private set
@@ -1510,7 +1530,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.Main) { unloadClip(deleteCache = false) }
                 dir.deleteRecursively()
                 var lastPct = -2
-                val res = YouTube.downloadMedia(ctx, url, q, File(dir, "src")) { p, _ ->
+                // Video and audio download one after the other; this keeps one bar that only goes up.
+                val yt = com.uni404.speechkit.jobs.YtProgress()
+                val res = YouTube.downloadMedia(ctx, url, q, File(dir, "src")) { _, line ->
+                    yt.feed(line)
+                    val p = yt.fraction
                     val pct = if (p <= 0f) -1 else (p * 100).toInt()
                     if (pct != lastPct) { lastPct = pct; ui { clipLoadProgress = if (pct < 0) -1f else pct / 100f } }
                 }
@@ -1652,7 +1676,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 groups.forEachIndexed { i, g ->
                     clipExportLabel = if (groups.size > 1) "Exporting clip ${i + 1}/${groups.size}" else "Exporting clip"
                     val file = ClipTools.render(ctx, src, g, fmt) { f -> clipExportProgress = (i + f) / groups.size }
-                    val where = withContext(Dispatchers.IO) { ClipTools.publish(ctx, file, names[i], fmt).also { file.delete() } }
+                    val where = withContext(Dispatchers.IO) { ClipTools.publish(ctx, file, names[i], fmt).also { file.delete() } }.where
                     saved.add(where)
                 }
                 val last = saved.last()

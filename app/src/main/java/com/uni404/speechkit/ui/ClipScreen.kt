@@ -277,8 +277,15 @@ private fun ClipEditor(vm: AppViewModel) {
                     tint = if (vm.clipLoop) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            OutlinedButton(onClick = { vm.moveClipIn(pos) }, modifier = Modifier.weight(1f)) { Text("Set In", maxLines = 1) }
-            OutlinedButton(onClick = { vm.moveClipOut(pos) }, modifier = Modifier.weight(1f)) { Text("Set Out", maxLines = 1) }
+            // Slim padding and no word wrap: with the default 24 dp padding "Set Out" wrapped and
+            // only "Set" showed (build 71).
+            val trimPad = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)
+            OutlinedButton(onClick = { vm.moveClipIn(pos) }, modifier = Modifier.weight(1f), contentPadding = trimPad) {
+                Text("Set In", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            }
+            OutlinedButton(onClick = { vm.moveClipOut(pos) }, modifier = Modifier.weight(1f), contentPadding = trimPad) {
+                Text("Set Out", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            }
             IconButton(onClick = { zoomed = !zoomed }) { Icon(if (zoomed) Icons.Filled.ZoomOut else Icons.Filled.ZoomIn, if (zoomed) "Fit" else "Zoom") }
         }
 
