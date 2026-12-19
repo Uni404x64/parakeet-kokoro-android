@@ -72,6 +72,13 @@ import com.uni404.speechkit.ui.TextScreen
 import com.uni404.speechkit.ui.c
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        /** From the share router: what to do with the shared item without asking. */
+        const val EXTRA_DIRECT = "com.uni404.speechkit.DIRECT"
+        const val DIRECT_CLIP = "clip"
+        const val DIRECT_READ = "read"
+    }
+
     private val vm: AppViewModel by viewModels()
     private var askedNotifications = false
     // Android 13+: the running-session notification needs this. A "no" changes nothing else:
@@ -112,7 +119,7 @@ class MainActivity : ComponentActivity() {
     }
 
     // The HUD meter only runs while the app is on screen; audio work doesn't depend on it.
-    override fun onStart() { super.onStart(); vm.telemetry.visible = true; SessionWork.appVisible = true }
+    override fun onStart() { super.onStart(); vm.telemetry.visible = true; SessionWork.appVisible = true; vm.refreshHistory() }
     override fun onStop() { vm.telemetry.visible = false; SessionWork.appVisible = false; super.onStop() }
 
     override fun onNewIntent(intent: Intent) {
@@ -126,6 +133,13 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Root(vm: AppViewModel) {
     val snack = remember { SnackbarHostState() }
+    val shareCtx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(vm.shareRequest) {
+        // A finished share-action notification's Share button: hand the text to Android's share sheet.
+        val t = vm.shareRequest ?: return@LaunchedEffect
+        vm.shareRequest = null
+        com.uni404.speechkit.ui.shareText(shareCtx, t)
+    }
     LaunchedEffect(vm.toast) {
         vm.toast?.let { snack.showSnackbar(it); vm.toast = null }
     }

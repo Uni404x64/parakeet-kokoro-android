@@ -8,6 +8,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
@@ -59,7 +60,101 @@
         <service
             android:name=".SpeechForegroundService"
             android:exported="false"
-            android:foregroundServiceType="microphone|mediaPlayback|dataSync" />
+            android:foregroundServiceType="microphone|mediaPlayback|dataSync|mediaProcessing" />
+
+        <!-- Share actions (Settings → Share). An invisible router outside the app's task:
+             no Recents card, no history, never brings an open SpeechKit 404 to the front. -->
+        <activity
+            android:name=".jobs.ShareRouterActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- Each alias is off until switched on in Settings. Never rename one. -->
+        <activity-alias
+            android:name=".share.Transcribe"
+            android:targetActivity=".jobs.ShareRouterActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="Transcribe">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".share.SaveMp3"
+            android:targetActivity=".jobs.ShareRouterActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="Save as MP3">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".share.SaveVideo"
+            android:targetActivity=".jobs.ShareRouterActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="Save video">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".share.OpenInClip"
+            android:targetActivity=".jobs.ShareRouterActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="Open in Clip">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".share.ReadAloud"
+            android:targetActivity=".jobs.ShareRouterActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="Read aloud">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".share.ReadSelection"
+            android:targetActivity=".jobs.ShareRouterActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="Read aloud">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+
+        <receiver
+            android:name=".jobs.CopyReceiver"
+            android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

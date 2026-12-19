@@ -93,9 +93,14 @@ object YouTube {
 
     class Result(val file: File, val title: String, val track: Track? = null)
 
-    fun cancel() = runCatching { YoutubeDL.getInstance().destroyProcessById(PROC) }
+    fun cancel(proc: String = PROC) = runCatching { YoutubeDL.getInstance().destroyProcessById(proc) }
 
     private const val PROC = "speechkit-yt"
+    /**
+     * Process id and cache folder for share-action jobs, so a background download never
+     * shares a process (or a Cancel) or a temp folder with one started in the app.
+     */
+    const val BG_PROC = "speechkit-yt-bg"
 
     /**
      * English first, because Parakeet only understands English: an original English
@@ -110,23 +115,26 @@ object YouTube {
     private const val ALT_CLIENTS = "youtube:player_client=default,web_safari,mweb,tv"
 
     /** Downloads just the audio stream. [progress] gets 0..1 and the raw yt-dlp line. */
-    fun downloadAudio(ctx: Context, url: String, progress: (Float, String) -> Unit): Result {
+    fun downloadAudio(ctx: Context, url: String, progress: (Float, String) -> Unit): Result =
+        downloadAudio(ctx, url, PROC, File(ctx.cacheDir, "yt"), progress)
+
+    fun downloadAudio(ctx: Context, url: String, proc: String, cache: File, progress: (Float, String) -> Unit): Result {
         init(ctx)
-        val dir = File(ctx.cacheDir, "yt").apply { deleteRecursively(); mkdirs() }
-        val first = fetchAudio(url, File(dir, "a"), null, progress)
+        val dir = cache.apply { deleteRecursively(); mkdirs() }
+        val first = fetchAudio(url, File(dir, "a"), null, proc, progress)
         val t = first.track ?: return first
         if (t.english || t.offered.any { it.lowercase().startsWith("en") }) return first
         // The default clients listed no English track. Some YouTube clients leave the
         // dubbed tracks out of their format list, so ask a wider set once before settling.
-        val more = runCatching { probeLanguages(url, ALT_CLIENTS) }.getOrDefault(emptyList())
+        val more = runCatching { probeLanguages(url, ALT_CLIENTS, proc) }.getOrDefault(emptyList())
         if (more.none { it.lowercase().startsWith("en") }) return first
-        return runCatching { fetchAudio(url, File(dir, "b"), ALT_CLIENTS, progress) }
+        return runCatching { fetchAudio(url, File(dir, "b"), ALT_CLIENTS, proc, progress) }
             .getOrNull()?.takeIf { it.track?.english == true }
             ?.also { first.file.delete() }
             ?: first
     }
 
-    private fun fetchAudio(url: String, dir: File, clients: String?, progress: (Float, String) -> Unit): Result {
+    private fun fetchAudio(url: String, dir: File, clients: String?, proc: String, progress: (Float, String) -> Unit): Result {
         dir.mkdirs()
         val req = YoutubeDLRequest(url.trim())
             .addOption("-f", AUDIO_FORMAT)
@@ -140,7 +148,7 @@ object YouTube {
             .addOption("--print", "before_dl:LANGS=%(formats.:.language)j")
             .addOption("--print", "after_move:FILE=%(filepath)s")
         if (clients != null) req.addOption("--extractor-args", clients)
-        val resp = YoutubeDL.getInstance().execute(req, PROC, false) { p, _, line ->
+        val resp = YoutubeDL.getInstance().execute(req, proc, false) { p, _, line ->
             progress((p / 100f).coerceIn(0f, 1f), line)
         }
         val lines = resp.out.lines()
@@ -175,7 +183,10 @@ object YouTube {
      * Downloads a video (or just its audio) into [dir] for the Clip editor. ffmpeg, bundled
      * with youtubedl-android, merges separate video and audio streams into one MP4.
      */
-    fun downloadMedia(ctx: Context, url: String, q: Quality, dir: File, progress: (Float, String) -> Unit): Result {
+    fun downloadMedia(ctx: Context, url: String, q: Quality, dir: File, progress: (Float, String) -> Unit): Result =
+        downloadMedia(ctx, url, q, dir, PROC, progress)
+
+    fun downloadMedia(ctx: Context, url: String, q: Quality, dir: File, proc: String, progress: (Float, String) -> Unit): Result {
         init(ctx)
         com.uni404.speechkit.audio.Exporter.init(ctx)
         dir.mkdirs()
@@ -189,7 +200,7 @@ object YouTube {
             .addOption("--print", "before_dl:TITLE=%(title)s")
             .addOption("--print", "after_move:FILE=%(filepath)s")
         if (q != Quality.AUDIO) req.addOption("--merge-output-format", "mp4")
-        val resp = YoutubeDL.getInstance().execute(req, PROC, false) { p, _, line ->
+        val resp = YoutubeDL.getInstance().execute(req, proc, false) { p, _, line ->
             progress((p / 100f).coerceIn(0f, 1f), line)
         }
         val lines = resp.out.lines()
@@ -201,13 +212,13 @@ object YouTube {
         return Result(file, title)
     }
     /** Lists the audio languages a video offers, without downloading anything. */
-    private fun probeLanguages(url: String, clients: String): List<String> {
+    private fun probeLanguages(url: String, clients: String, proc: String): List<String> {
         val req = YoutubeDLRequest(url.trim())
             .addOption("--no-playlist")
             .addOption("--simulate")
             .addOption("--extractor-args", clients)
             .addOption("--print", "LANGS=%(formats.:.language)j")
-        val resp = YoutubeDL.getInstance().execute(req, PROC)
+        val resp = YoutubeDL.getInstance().execute(req, proc)
         return parseLangs(resp.out.lines().firstOrNull { it.startsWith("LANGS=") })
     }
 
