@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -1455,6 +1456,62 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var clipWave by mutableStateOf<FloatArray?>(null)
         private set
+    /**
+     * Sharper frames for a zoomed-in Clip timeline, made on demand for the part on screen.
+     * Keyed by (level, index) from TimelineMath; [clipTileVersion] changes when new ones land.
+     */
+    private val clipTiles = object : LinkedHashMap<Long, androidx.compose.ui.graphics.ImageBitmap>(64, 0.75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, androidx.compose.ui.graphics.ImageBitmap>?) = size > 160
+    }
+    var clipTileVersion by mutableIntStateOf(0)
+        private set
+    private var clipTileJob: Job? = null
+    // One retriever per source, only ever touched on this one thread.
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val clipTileThread = Dispatchers.IO.limitedParallelism(1)
+    private var clipTileRetriever: android.media.MediaMetadataRetriever? = null
+    private var clipTileUri: Uri? = null
+
+    fun clipTile(level: Int, index: Int): androidx.compose.ui.graphics.ImageBitmap? =
+        synchronized(clipTiles) { clipTiles[(level.toLong() shl 32) or index.toLong()] }
+
+    /** Makes the frames for [indexes] at [level] that aren't made yet. A newer request replaces this one. */
+    fun requestClipTiles(level: Int, indexes: IntRange) {
+        val uri = clipSource ?: return
+        if (!clipHasVideo || level <= 0 || indexes.isEmpty()) return
+        val dur = clipDurationMs
+        clipTileJob?.cancel()
+        clipTileJob = scope.launch(clipTileThread + kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
+            reportError("Clip zoom frames", e, quiet = true)
+        }) {
+            if (clipTileUri != uri) {
+                runCatching { clipTileRetriever?.release() }
+                clipTileRetriever = android.media.MediaMetadataRetriever().also { it.setDataSource(ctx, uri) }
+                clipTileUri = uri
+                synchronized(clipTiles) { clipTiles.clear() }
+            }
+            val r = clipTileRetriever ?: return@launch
+            for (i in indexes) {
+                if (!kotlinx.coroutines.currentCoroutineContext().isActive) return@launch
+                val key = (level.toLong() shl 32) or i.toLong()
+                if (synchronized(clipTiles) { clipTiles.containsKey(key) }) continue
+                val tUs = com.uni404.speechkit.clip.TimelineMath.tileFrameMs(dur, level, i) * 1000L
+                val bmp = ClipTools.frameAt(r, tUs, 96) ?: continue
+                synchronized(clipTiles) { clipTiles[key] = bmp }
+                withContext(Dispatchers.Main) { if (clipSource == uri) clipTileVersion++ }
+            }
+        }
+    }
+
+    private fun dropClipTiles() {
+        clipTileJob?.cancel()
+        synchronized(clipTiles) { clipTiles.clear() }
+        scope.launch(clipTileThread) {
+            runCatching { clipTileRetriever?.release() }
+            clipTileRetriever = null
+            clipTileUri = null
+        }
+    }
     /** Fine loudness of the loaded source, for the HUD's silence meter (not drawn directly). */
     @Volatile private var clipEnv: ClipTools.Loudness? = null
 
@@ -1769,6 +1826,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         clipMarks.clear()
         clipFrames = emptyList()
         clipWave = null
+        dropClipTiles()
         scope.launch(Dispatchers.IO) {
             val info = runCatching { ClipTools.probe(ctx, uri) }.getOrNull()
             withContext(Dispatchers.Main) {
@@ -1834,6 +1892,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         clipFrames = emptyList()
         clipWave = null
         clipEnv = null
+        dropClipTiles()
         if (deleteCache && was?.scheme == "file") scope.launch(Dispatchers.IO) { ClipTools.cacheDir(ctx).deleteRecursively() }
     }
 

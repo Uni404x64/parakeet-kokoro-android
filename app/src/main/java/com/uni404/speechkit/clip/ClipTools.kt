@@ -88,6 +88,16 @@ object ClipTools {
         return out
     }
 
+    /** One frame [heightPx] tall at [tUs], from an open retriever; null if the phone can't decode it. */
+    fun frameAt(r: MediaMetadataRetriever, tUs: Long, heightPx: Int): ImageBitmap? = runCatching {
+        val bmp: Bitmap? = if (Build.VERSION.SDK_INT >= 27)
+            r.getScaledFrameAtTime(tUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, heightPx * 16 / 9, heightPx)
+        else r.getFrameAtTime(tUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let { f ->
+            Bitmap.createScaledBitmap(f, (heightPx * f.width / f.height.coerceAtLeast(1)).coerceAtLeast(1), heightPx, true)
+        }
+        bmp?.asImageBitmap()
+    }.getOrNull()
+
     /** Loudness bars for an audio source: [bars] values in 0..1. */
     fun waveform(ctx: Context, uri: Uri, durationMs: Long, bars: Int, isCancelled: () -> Boolean): FloatArray {
         val out = FloatArray(bars)

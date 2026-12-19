@@ -4,6 +4,10 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+- **Clip's timeline works like a phone video editor.** The playhead stays in the middle and the strip slides under it: drag to scrub (with a glide when you let go), pinch to zoom around the playhead, tap to jump. A ruler with times sits on top, frames get sharper as you zoom in, and holding a trim handle near an edge slides the strip so you can drag it past the screen. Swipes on the timeline never switch tabs.
+- The zoom button jumps between the selection and the whole source; the nudge buttons moved under **Fine adjust**, closed until you need them.
+
 ## [build-84] - 2026-12-19
 
 ### Added
