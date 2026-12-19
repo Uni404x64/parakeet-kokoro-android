@@ -9,7 +9,7 @@ SpeechKit 404 is a free Android app that does two things fully on the phone, wit
 
 ## The layout in one minute
 
-- **Top bar:** **History** (clock icon, top left), the **Speak | Clip | Text** switcher in the middle, **Settings** (gear, top right). Tap a mode, or swipe the card left or right in any mode. The lit pill slides along with your swipe. In Clip, dragging on the trim strip moves the handles and playhead, not the page.
+- **Top bar:** **History** (clock icon, top left), the **Speak | Clip | Text** switcher in the middle, **Settings** (gear, top right). Tap a mode, or swipe the card left or right in any mode. The lit pill slides along with your swipe. In Clip, swiping on the timeline scrubs, zooms or moves the handles, never the page.
 - **Status strip** (thin line under the top bar): when nothing is running it shows "SpeechKit 404 · build N". While something runs it shows what, like "NPU · 42%", "Downloading 63%" or "Exporting clip 2/3… 40%", with a short "· bN" build tag at the end, so a screenshot always shows the build. While sound is live it also shows a small meter:
   - **Dictation:** the bar is your mic level, and its color shifts with your voice pitch. It flashes red if the mic clips (too loud). A line under the bar stays full while you talk and shrinks during a pause; when it runs out, that sentence is sent to Parakeet and the meter blinks. The card's edge glows with your voice too.
   - **Speak:** the bar follows the voice as you hear it. The line under it shows how many seconds are already made ahead of playback (full line = 10 s).
@@ -86,10 +86,15 @@ Clip is for grabbing parts of a YouTube video or a video/audio file on your phon
 
 - **Top**: the title, the length, and **×** (Close). Close takes you back to the empty Clip screen. A YouTube video stays in the Clip cache if that's on (Settings → Engine → Clip cache), otherwise its downloaded copy is deleted. A file from your phone is only closed, never deleted. If you marked parts, it asks first.
 - **Preview**: the video (or a music note for audio). Tap it to play or pause.
-- **Timeline**: picture frames (video) or loudness bars (audio). The bright part between the two handles is the selection; the rest is dimmed. **Drag a handle** to move In or Out. Tap or drag anywhere else to move the white playhead.
+- **Timeline**: a ruler with times on top, then picture frames (video) or loudness bars (audio). The white line in the middle is the playhead and stays put; the strip slides under it, like phone video editors. The time above the timeline is where the playhead is.
+  - **Drag the strip** (or the ruler) left or right to scrub. Let go mid-swipe and it keeps gliding, then stops. If it was playing, it carries on from where you stop.
+  - **Pinch** to zoom in or out around the playhead. Zoomed in, the frames get sharper as they load.
+  - **Tap** anywhere on it to jump there.
+  - **Drag a handle** (the bright bars with a grip line) to move In or Out. A touch that starts on a handle moves the handle, not the strip. Hold a handle near either edge and the strip slides that way, so you can drag it past what's on screen.
+  - The bright part between the handles is the selection; the rest is dimmed. Swiping on the timeline never switches tabs.
 - Under it: the In time, **Selection: 0:14.3**, and the Out time.
-- **Controls**: **Play/Pause** (plays the selection), **Loop** (repeats the selection), **Set In** and **Set Out** (at the playhead), and **Zoom** (zooms the timeline to the selection; tap again to fit the whole thing).
-- **Nudge row**: pick **In** or **Out**, then −0.5, −0.1, +0.1, +0.5 seconds.
+- **Controls**: **Play/Pause** (plays the selection), **Loop** (repeats the selection), **Set In** and **Set Out** (at the playhead), and the zoom button: **Zoom to the selection**, or **Show the whole source** when you're zoomed in.
+- **Fine adjust ▾**: opens the nudge row. Pick **In** or **Out**, then −0.5, −0.1, +0.1, +0.5 seconds. It's closed until you need it.
 - **Output**: **Video MP4**, **Audio MP3**, **M4A** or **WAV** (MP4 is hidden for audio-only sources).
 - **Save clip**: saves the selection as `<title>_clip01.mp4`, then `_clip02`, and so on. Video goes to **Movies/SpeechKit404**, audio to **Music/SpeechKit404**. The source stays loaded, so move the handles and save again.
 - **+ Mark**: adds the selection to a list of chips like `#1 0:12–0:24 ×`. Tap a chip to jump back to it, **×** to remove it. **Export all (N)** saves every mark, either as **Separate files** or **One joined file** in order.
@@ -207,6 +212,7 @@ The mic is open only while the keyboard is on screen; hiding it stops and drops 
 | Transcribe a file | Clip → **Pick a file** → the subtitles button (hold for the whole file), or share the file to SpeechKit |
 | Transcribe a YouTube link | Clip → paste the link → **Transcribe** |
 | Cut a clip out of a video | Clip → load a link or file → drag the handles → **Save clip** |
+| Zoom the Clip timeline | Pinch on it, or the zoom button next to **Set Out** |
 | Where saved clips go | Movies/SpeechKit404 (video) and Music/SpeechKit404 (audio); History → **Media** lists them |
 | Saved videos, MP3s and clips | History → **Media** (tap to open in Clip; Transcribe, Share, Delete) |
 | Open the saved-files folder | History → **Media** → **Open folder**, or **Open folder** on a "Video saved" notification |

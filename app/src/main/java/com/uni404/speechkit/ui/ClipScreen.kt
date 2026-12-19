@@ -9,7 +9,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -84,11 +85,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.ui.compose.ContentFrame
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import com.uni404.speechkit.AppViewModel
 import com.uni404.speechkit.clip.ClipOut
 import com.uni404.speechkit.clip.ClipTools
+import com.uni404.speechkit.clip.TimelineMath
+import androidx.compose.ui.text.drawText
+import kotlinx.coroutines.launch
 import com.uni404.speechkit.engine.YouTube
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -209,7 +214,9 @@ private fun ClipEditor(vm: AppViewModel) {
     val player = vm.clipPlayer
     var pos by remember { mutableLongStateOf(0L) }
     var playing by remember { mutableStateOf(false) }
-    var zoomed by remember { mutableStateOf(false) }
+    // How much time the timeline shows across; starts at the whole source.
+    var span by remember(vm.clipSource, vm.clipDurationMs) { mutableLongStateOf(TimelineMath.maxSpan(vm.clipDurationMs)) }
+    var fine by remember { mutableStateOf(false) }
     var askExport by remember { mutableStateOf(false) }
     var askClose by remember { mutableStateOf(false) }
     val inMs by rememberUpdatedState(vm.clipIn)
@@ -271,7 +278,24 @@ private fun ClipEditor(vm: AppViewModel) {
             if (!playing) Icon(Icons.Filled.PlayArrow, "Play", tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(48.dp))
         }
 
-        Timeline(vm, pos, zoomed) { ms -> player?.seekTo(ms); pos = ms; vm.clipProbe(ms) }
+        Text(
+            ClipTools.clock(pos), style = MaterialTheme.typography.labelLarge, fontFamily = FontFamily.Monospace,
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        )
+        Timeline(
+            vm, pos, span,
+            onSpan = { span = it },
+            onSeek = { ms, fast ->
+                player?.let { p ->
+                    // Nearest keyframe while the finger moves (fast on long files), exact once it stops.
+                    p.setSeekParameters(if (fast) SeekParameters.CLOSEST_SYNC else SeekParameters.EXACT)
+                    p.seekTo(ms)
+                }
+                pos = ms; vm.clipProbe(ms)
+            },
+            onScrubStart = { val p = player; val was = p?.isPlaying == true; if (was) p?.pause(); was },
+            onScrubEnd = { was -> if (was) player?.play() },
+        )
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(ClipTools.clock(vm.clipIn), style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace)
@@ -298,10 +322,22 @@ private fun ClipEditor(vm: AppViewModel) {
             OutlinedButton(onClick = { vm.moveClipOut(pos) }, modifier = Modifier.weight(1f), contentPadding = trimPad) {
                 Text("Set Out", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
-            IconButton(onClick = { zoomed = !zoomed }) { Icon(if (zoomed) Icons.Filled.ZoomOut else Icons.Filled.ZoomIn, if (zoomed) "Fit" else "Zoom") }
+            // Pinch zooms; this button jumps between the whole source and the selection.
+            val whole = span >= TimelineMath.maxSpan(vm.clipDurationMs)
+            IconButton(onClick = {
+                if (!whole) span = TimelineMath.maxSpan(vm.clipDurationMs)
+                else {
+                    span = TimelineMath.clampSpan((vm.clipOut - vm.clipIn) * 3 / 2, vm.clipDurationMs)
+                    val mid = (vm.clipIn + vm.clipOut) / 2
+                    player?.seekTo(mid); pos = mid
+                }
+            }) { Icon(if (whole) Icons.Filled.ZoomIn else Icons.Filled.ZoomOut, if (whole) "Zoom to the selection" else "Show the whole source") }
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        TextButton(onClick = { fine = !fine }) {
+            Text(if (fine) "Fine adjust ▴" else "Fine adjust ▾", style = MaterialTheme.typography.labelLarge)
+        }
+        if (fine) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             FilterChip(selected = vm.clipNudgeIn, onClick = { vm.clipNudgeIn = true }, label = { Text("In") })
             FilterChip(selected = !vm.clipNudgeIn, onClick = { vm.clipNudgeIn = false }, label = { Text("Out") })
             Spacer(Modifier.weight(1f))
@@ -386,109 +422,261 @@ private fun ClipEditor(vm: AppViewModel) {
 }
 
 /**
- * The trim strip: frames (video) or loudness bars (audio), the selection between two
- * handles, dimmed outside, and the playhead. Drag a handle to move it; drag or tap
- * anywhere else to move the playhead.
+ * The trim timeline. The playhead is the fixed white line in the middle and the strip slides
+ * under it, like phone video editors:
+ * - drag the strip (or the ruler) to scrub, and let go mid-swipe to fling;
+ * - pinch to zoom in or out around the playhead;
+ * - tap anywhere to jump there;
+ * - drag a trim handle to move In or Out (it wins over scrubbing when the touch starts on it);
+ *   holding it near either edge slides the strip that way.
+ * Every touch here is consumed, so it never swipes to another tab.
  */
 @Composable
-private fun Timeline(vm: AppViewModel, pos: Long, zoomed: Boolean, onSeek: (Long) -> Unit) {
+private fun Timeline(
+    vm: AppViewModel,
+    pos: Long,
+    span: Long,
+    onSpan: (Long) -> Unit,
+    onSeek: (Long, Boolean) -> Unit,
+    onScrubStart: () -> Boolean,
+    onScrubEnd: (Boolean) -> Unit,
+) {
     val dur = vm.clipDurationMs.coerceAtLeast(1L)
-    // The visible window: everything, or the selection with some room either side.
-    val window = remember(zoomed, dur) {
-        if (!zoomed) 0L to dur else {
-            val pad = maxOf(1000L, (vm.clipOut - vm.clipIn) / 4)
-            (vm.clipIn - pad).coerceAtLeast(0L) to (vm.clipOut + pad).coerceAtMost(dur)
-        }
-    }
-    val viewStart = window.first
-    val span = (window.second - window.first).coerceAtLeast(1L)
     val accent = MaterialTheme.colorScheme.primary
-    val strip = MaterialTheme.colorScheme.surfaceVariant
-    val handleGrab = with(LocalDensity.current) { 28.dp.toPx() }
+    val stripBg = MaterialTheme.colorScheme.surfaceVariant
+    val rulerInk = MaterialTheme.colorScheme.onSurfaceVariant
+    val density = LocalDensity.current
+    val handleGrab = with(density) { 28.dp.toPx() }
+    val rulerH = with(density) { 22.dp.toPx() }
+    val minLabelPx = with(density) { 64.dp.toPx() }
+    val tilePx = with(density) { 84.dp.toPx() }
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(color = rulerInk)
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val frames = vm.clipFrames
     val wave = vm.clipWave
-    val seek by rememberUpdatedState(onSeek)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
-    BoxWithConstraints(Modifier.fillMaxWidth().height(64.dp)) {
+    // While a finger (or a fling) moves the strip, this is the time under the playhead; null = follow the player.
+    var held by remember { mutableStateOf<Long?>(null) }
+    var flingJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    // Whether the player was playing before the fling that a new touch interrupts.
+    var flingWasPlaying by remember { mutableStateOf(false) }
+    val posNow by rememberUpdatedState(pos)
+    val centre = (held ?: pos).coerceIn(0L, dur)
+    val seek by rememberUpdatedState(onSeek)
+    val spanNow by rememberUpdatedState(span)
+    val setSpan by rememberUpdatedState(onSpan)
+    val startScrub by rememberUpdatedState(onScrubStart)
+    val endScrub by rememberUpdatedState(onScrubEnd)
+
+    BoxWithConstraints(Modifier.fillMaxWidth().height(106.dp)) {
         val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-        fun xOf(ms: Long) = ((ms - viewStart).toFloat() / span) * widthPx
-        fun msOf(x: Float) = (viewStart + (x / widthPx * span).toLong()).coerceIn(0L, dur)
-        val xIn by rememberUpdatedState(xOf(vm.clipIn))
-        val xOut by rememberUpdatedState(xOf(vm.clipOut))
-        // 0 = playhead, 1 = In, 2 = Out
-        var dragging by remember { mutableIntStateOf(0) }
+        val heightPx = constraints.maxHeight.toFloat()
+
+        // Sharper frames for what's on screen once the zoom settles.
+        val level = TimelineMath.tileLevel(dur, span, widthPx, tilePx)
+        val wanted = TimelineMath.visibleTiles(dur, level, centre, span, extra = 3)
+        LaunchedEffect(level, wanted.first, wanted.last, vm.clipSource) {
+            if (level > 0 && vm.clipHasVideo) { delay(250); vm.requestClipTiles(level, wanted) }
+        }
 
         Canvas(
-            Modifier.fillMaxSize()
-                .pointerInput(viewStart, span, widthPx) {
-                    detectTapGestures { o -> seek(msOf(o.x)) }
-                }
-                .pointerInput(viewStart, span, widthPx) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { o ->
-                            val dIn = abs(o.x - xIn)
-                            val dOut = abs(o.x - xOut)
-                            dragging = when {
-                                dIn <= handleGrab && dIn <= dOut -> 1
-                                dOut <= handleGrab -> 2
-                                else -> 0
+            Modifier.fillMaxSize().pointerInput(dur, widthPx) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    down.consume()
+                    val fling = flingJob
+                    val caughtFling = fling?.isActive == true
+                    fling?.cancel()
+                    var c = held ?: posNow.coerceIn(0L, dur)
+                    held = c
+                    // Catching a fling carries on its scrub; the player is already paused by it.
+                    val wasPlaying = if (caughtFling) flingWasPlaying else startScrub()
+                    val xIn = TimelineMath.xOf(vm.clipIn, widthPx, c, spanNow)
+                    val xOut = TimelineMath.xOf(vm.clipOut, widthPx, c, spanNow)
+                    val dIn = abs(down.position.x - xIn)
+                    val dOut = abs(down.position.x - xOut)
+                    // 0 = strip, 1 = In handle, 2 = Out handle. Handles only in the strip, not on the ruler.
+                    val target = when {
+                        down.position.y < rulerH -> 0
+                        dIn <= handleGrab && (dIn < dOut || (dIn == dOut && down.position.x < xIn)) -> 1
+                        dOut <= handleGrab -> 2
+                        else -> 0
+                    }
+                    val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                    tracker.addPosition(down.uptimeMillis, down.position)
+                    var moved = false
+                    var pinched = false
+                    var lastX = down.position.x
+                    var lastSeekAt = 0L
+                    var pinchDist = 0f
+                    fun seekThrottled(ms: Long, now: Long) {
+                        if (now - lastSeekAt >= 60) { seek(ms, true); lastSeekAt = now }
+                    }
+                    fun moveHandle(x: Float) {
+                        val ms = TimelineMath.msAt(x, widthPx, c, spanNow).coerceIn(0L, dur)
+                        if (target == 1) vm.moveClipIn(ms) else vm.moveClipOut(ms)
+                    }
+                    while (true) {
+                        val ev = withTimeoutOrNull(16L) { awaitPointerEvent() }
+                        if (ev == null) {
+                            // No movement this frame: keep sliding if a handle is held at an edge.
+                            if (target != 0 && moved && !pinched) {
+                                val step = TimelineMath.edgePan(lastX, widthPx, spanNow)
+                                if (step != 0L) {
+                                    c = (c + step).coerceIn(0L, dur); held = c
+                                    moveHandle(lastX)
+                                }
                             }
-                            if (dragging == 0) seek(msOf(o.x))
-                        },
-                        onDragEnd = { dragging = 0 },
-                        onDragCancel = { dragging = 0 },
-                    ) { change, _ ->
-                        val ms = msOf(change.position.x)
-                        when (dragging) {
-                            1 -> { vm.moveClipIn(ms); seek(vm.clipIn) }
-                            2 -> { vm.moveClipOut(ms); seek(vm.clipOut) }
-                            else -> seek(ms)
+                            continue
                         }
-                        change.consume()
+                        ev.changes.forEach { it.consume() }
+                        val pressed = ev.changes.filter { it.pressed }
+                        if (pressed.isEmpty()) break
+                        if (pressed.size >= 2) {
+                            // Pinch: the span shrinks as the fingers spread, around the playhead.
+                            val d = (pressed[0].position - pressed[1].position).getDistance()
+                            if (!pinched || pinchDist <= 0f) { pinched = true; pinchDist = d; continue }
+                            if (d > 0f) { setSpan(TimelineMath.zoom(spanNow, d / pinchDist, dur)); pinchDist = d }
+                            continue
+                        }
+                        if (pinched) continue // one finger left after a pinch: wait for it to lift
+                        val ch = pressed[0]
+                        tracker.addPosition(ch.uptimeMillis, ch.position)
+                        val dx = ch.position.x - ch.previousPosition.x
+                        if (!moved && abs(ch.position.x - down.position.x) < viewConfiguration.touchSlop) continue
+                        moved = true
+                        lastX = ch.position.x
+                        if (target == 0) {
+                            c = TimelineMath.scrub(c, dx, widthPx, spanNow, dur); held = c
+                            seekThrottled(c, ch.uptimeMillis)
+                        } else {
+                            moveHandle(ch.position.x)
+                            // Show the frame at the handle while it moves.
+                            seekThrottled(if (target == 1) vm.clipIn else vm.clipOut, ch.uptimeMillis)
+                        }
+                    }
+                    when {
+                        pinched -> { seek(c, false); held = null; endScrub(wasPlaying) }
+                        !moved -> {
+                            // A tap: jump to the time under the finger.
+                            val ms = TimelineMath.msAt(down.position.x, widthPx, c, spanNow).coerceIn(0L, dur)
+                            seek(ms, false); held = null; endScrub(wasPlaying)
+                        }
+                        target != 0 -> {
+                            // The strip stays where it is; the player goes back under the playhead.
+                            seek(c, false); held = null; endScrub(wasPlaying)
+                        }
+                        else -> {
+                            val v = TimelineMath.flingMsPerSec(tracker.calculateVelocity().x, widthPx, spanNow)
+                            if (abs(v) < spanNow * 0.3f) { seek(c, false); held = null; endScrub(wasPlaying) }
+                            else {
+                                flingWasPlaying = wasPlaying
+                                flingJob = scope.launch {
+                                    var vel = v
+                                    var at = c.toFloat()
+                                    var last = 0L
+                                    while (abs(vel) > spanNow * 0.05f) {
+                                        delay(16)
+                                        at = (at + vel * 0.016f).coerceIn(0f, dur.toFloat())
+                                        vel *= 0.92f
+                                        held = at.toLong()
+                                        last += 16
+                                        if (last >= 60) { seek(at.toLong(), true); last = 0 }
+                                        if (at <= 0f || at >= dur) break
+                                    }
+                                    // Only reached when the fling runs out; a new touch cancels it and takes over.
+                                    seek(at.toLong(), false); held = null; endScrub(wasPlaying)
+                                }
+                            }
+                        }
                     }
                 }
+            }
         ) {
-            val h = size.height
-            drawRect(strip, size = size)
-            clipRect {
-                if (frames.isNotEmpty()) {
-                    val n = frames.size
-                    for (i in 0 until n) {
-                        val x0 = xOf(dur * i / n)
-                        val x1 = xOf(dur * (i + 1) / n)
-                        if (x1 < 0f || x0 > size.width) continue
+            @Suppress("UNUSED_VARIABLE") val tiles = vm.clipTileVersion // read here so new frames redraw the strip
+            val stripTop = rulerH
+            val h = heightPx - stripTop
+            fun x(ms: Long) = TimelineMath.xOf(ms, size.width, centre, span)
+            val x0 = x(0L).coerceIn(0f, size.width)
+            val x1 = x(dur).coerceIn(0f, size.width)
+
+            // Ruler: ticks and times that adapt to the zoom.
+            val step = TimelineMath.rulerStep(span, size.width, minLabelPx)
+            val minor = if (step / 5 * size.width / span >= 8f) step / 5 else step / 2
+            val viewStart = TimelineMath.startOf(centre, span)
+            var t = (viewStart.coerceAtLeast(0L) / minor) * minor
+            while (t <= minOf(dur, viewStart + span)) {
+                val tx = x(t)
+                val major = t % step == 0L
+                drawRect(rulerInk.copy(alpha = if (major) 0.8f else 0.4f), Offset(tx, stripTop - if (major) 10f * density.density else 5f * density.density), Size(1.5f, if (major) 10f * density.density else 5f * density.density))
+                if (major) {
+                    val label = ClipTools.clock(t, tenths = step < 1000)
+                    val m = measurer.measure(label, labelStyle)
+                    drawText(m, topLeft = Offset(tx - m.size.width / 2f, 0f))
+                }
+                t += minor
+            }
+
+            // The strip: frames (video, sharper ones layered on as they land) or loudness bars.
+            drawRect(stripBg.copy(alpha = 0.35f), Offset(0f, stripTop), Size(size.width, h))
+            drawRect(stripBg, Offset(x0, stripTop), Size(x1 - x0, h))
+            clipRect(left = 0f, top = stripTop, right = size.width, bottom = heightPx) {
+                if (vm.clipHasVideo) {
+                    fun tile(img: androidx.compose.ui.graphics.ImageBitmap, fromMs: Long, toMs: Long) {
+                        val a = x(fromMs); val b = x(minOf(toMs, dur))
+                        if (b < 0f || a > size.width || b - a < 1f) return
+                        // Centre-crop the frame to the tile's shape instead of squashing it.
+                        val dstW = (b - a); val aspect = dstW / h
+                        val srcW = minOf(img.width.toFloat(), img.height * aspect)
+                        val srcH = minOf(img.height.toFloat(), img.width / aspect)
                         drawImage(
-                            frames[i],
-                            dstOffset = IntOffset(x0.toInt(), 0),
-                            dstSize = IntSize((x1 - x0).toInt().coerceAtLeast(1), h.toInt()),
+                            img,
+                            srcOffset = IntOffset(((img.width - srcW) / 2).toInt(), ((img.height - srcH) / 2).toInt()),
+                            srcSize = IntSize(srcW.toInt().coerceAtLeast(1), srcH.toInt().coerceAtLeast(1)),
+                            dstOffset = IntOffset(a.toInt(), stripTop.toInt()),
+                            dstSize = IntSize(dstW.toInt().coerceAtLeast(1), h.toInt()),
                         )
+                    }
+                    val n = frames.size
+                    for (i in 0 until n) tile(frames[i], dur * i / n, dur * (i + 1) / n)
+                    for (l in 1..level) {
+                        val tm = TimelineMath.tileMs(dur, l)
+                        for (i in TimelineMath.visibleTiles(dur, l, centre, span)) {
+                            vm.clipTile(l, i)?.let { tile(it, i * tm, (i + 1) * tm) }
+                        }
                     }
                 } else if (wave != null) {
                     val n = wave.size
                     for (i in 0 until n) {
-                        val x0 = xOf(dur * i / n)
-                        val x1 = xOf(dur * (i + 1) / n)
-                        if (x1 < 0f || x0 > size.width) continue
+                        val a = x(dur * i / n); val b = x(dur * (i + 1) / n)
+                        if (b < 0f || a > size.width) continue
                         val bh = (wave[i] * 0.9f + 0.05f) * h
-                        drawRect(accent.copy(alpha = 0.55f), Offset(x0, (h - bh) / 2f), Size((x1 - x0) * 0.75f, bh))
+                        drawRect(accent.copy(alpha = 0.55f), Offset(a, stripTop + (h - bh) / 2f), Size((b - a) * 0.75f, bh))
                     }
                 }
             }
-            // Dim what's outside the selection.
+
+            // Dim what's outside the selection, then its edges and the two handles.
             val dim = Color.Black.copy(alpha = 0.55f)
-            val a = xOf(vm.clipIn).coerceIn(0f, size.width)
-            val b = xOf(vm.clipOut).coerceIn(0f, size.width)
-            drawRect(dim, Offset.Zero, Size(a, h))
-            drawRect(dim, Offset(b, 0f), Size(size.width - b, h))
-            // Selection edges and the two handles.
-            drawRect(accent, Offset(a, 0f), Size(b - a, 3f))
-            drawRect(accent, Offset(a, h - 3f), Size(b - a, 3f))
-            val hw = 10f
-            drawRect(accent, Offset(a - hw / 2, 0f), Size(hw, h))
-            drawRect(accent, Offset(b - hw / 2, 0f), Size(hw, h))
-            // Playhead.
-            val px = xOf(pos)
-            if (px in 0f..size.width) drawRect(Color.White, Offset(px - 1.5f, 0f), Size(3f, h))
+            val a = x(vm.clipIn).coerceIn(x0, x1)
+            val b = x(vm.clipOut).coerceIn(x0, x1)
+            drawRect(dim, Offset(x0, stripTop), Size(a - x0, h))
+            drawRect(dim, Offset(b, stripTop), Size(x1 - b, h))
+            drawRect(accent, Offset(a, stripTop), Size(b - a, 3f))
+            drawRect(accent, Offset(a, heightPx - 3f), Size(b - a, 3f))
+            val hw = 12f
+            drawRect(accent, Offset(x(vm.clipIn) - hw / 2, stripTop), Size(hw, h))
+            drawRect(accent, Offset(x(vm.clipOut) - hw / 2, stripTop), Size(hw, h))
+            // Grip marks so the handles read as draggable.
+            for (hx in listOf(x(vm.clipIn), x(vm.clipOut))) {
+                drawRect(Color.White.copy(alpha = 0.9f), Offset(hx - 1f, stripTop + h * 0.35f), Size(2f, h * 0.3f))
+            }
+
+            // The playhead: fixed in the middle, over the ruler and the strip.
+            val px = size.width / 2f
+            drawRect(Color.White, Offset(px - 1.5f, stripTop - 4f), Size(3f, h + 4f))
+            drawCircle(Color.White, radius = 4f * density.density, center = Offset(px, stripTop - 4f))
         }
     }
 }
