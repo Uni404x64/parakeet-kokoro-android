@@ -116,7 +116,7 @@ fun SettingsSheet(vm: AppViewModel, onDismiss: () -> Unit) {
                 when (section) {
                     Section.LOOK -> AppearanceSection(vm)
                     Section.ENGINE -> EngineSection(vm)
-                    Section.SHARE -> { ShareSection(); com.uni404.speechkit.ime.VoiceKeyboardSettings() }
+                    Section.SHARE -> { ShareSection(); com.uni404.speechkit.edge.EdgeDrawerSettings() }
                 }
                 Muted("Word pronunciations live in Speak: tap an underlined word, or open ⋮ > Pronunciations.")
                 Muted("You're on " + com.uni404.speechkit.buildLabel() + ". Release tags on GitHub use the same number (build-N).")
@@ -336,6 +336,7 @@ private fun EngineSection(vm: AppViewModel) {
 
         KokoroQuality(vm, locked)
         MicNoiseFilter(vm)
+        com.uni404.speechkit.edge.MicAndMediaSettings()
         BatteryRow()
         UpdateRow()
         if (vm.downloading) DownloadRows(vm)

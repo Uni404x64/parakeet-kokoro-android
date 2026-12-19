@@ -73,6 +73,21 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("mic_noise", 1)
         set(v) = sp.edit().putInt("mic_noise", v).apply()
 
+    /** Which mic dictation records from: 0 Auto, 1 phone mic only, 2 Bluetooth headset. */
+    var micSource: Int
+        get() = sp.getInt("mic_source", 0)
+        set(v) = sp.edit().putInt("mic_source", v).apply()
+
+    /** Music and videos while dictating: 0 lower their volume, 1 pause them, 2 leave them alone. */
+    var mediaWhileDictating: Int
+        get() = sp.getInt("media_dictating", 0)
+        set(v) = sp.edit().putInt("media_dictating", v).apply()
+
+    /** Unpinned transcripts History keeps; 0 = no limit (the default). */
+    var historyCap: Int
+        get() = sp.getInt("history_cap", 0)
+        set(v) = sp.edit().putInt("history_cap", v).apply()
+
     /** Video quality for YouTube downloads: Clip's picker and Share > Save video both use it. */
     var clipQuality: com.uni404.speechkit.engine.YouTube.Quality
         get() = runCatching { com.uni404.speechkit.engine.YouTube.Quality.valueOf(sp.getString("clip_quality", null) ?: "P1080") }

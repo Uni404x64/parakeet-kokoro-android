@@ -184,20 +184,32 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
-        <!-- Voice keyboard (Settings → Share). Off until switched on there. Never rename the class:
-             Android keys the user's keyboard choice to it. No foreground service: the mic is open
-             only while the keyboard is on screen. -->
+        <!-- Edge Drawer (Settings → Share). Off until the user turns it on in Android's
+             Accessibility settings. It reads the focused text box only to put dictation in it.
+             Sideloaded (GitHub) builds only: Google Play wouldn't accept this use. -->
         <service
-            android:name=".ime.SpeechKitVoiceImeService"
-            android:label="@string/ime_label"
-            android:enabled="false"
+            android:name=".edge.SpeechKitEdgeService"
+            android:label="@string/edge_label"
             android:exported="true"
-            android:permission="android.permission.BIND_INPUT_METHOD">
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
-                <action android:name="android.view.InputMethod" />
+                <action android:name="android.accessibilityservice.AccessibilityService" />
             </intent-filter>
-            <meta-data android:name="android.view.im" android:resource="@xml/method" />
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/edge_drawer" />
         </service>
+        <!-- Holds the mic while the Edge Drawer dictates (started from the tap). -->
+        <service
+            android:name=".edge.EdgeMicService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+        <!-- Invisible for a moment: only if Android won't give the mic to the edge tab directly. -->
+        <activity
+            android:name=".edge.EdgeMicActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
     </application>
 </manifest>
