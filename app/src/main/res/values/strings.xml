@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ime_label">SpeechKit 404 voice</string>
-    <string name="ime_subtype">Voice (English)</string>
+    <string name="edge_label">SpeechKit 404 Edge Drawer</string>
+    <string name="edge_description">Adds a small tab on the edge of the screen. Tap it to dictate with Parakeet into the text box you\'re in (or into a note if there isn\'t one); swipe it out for your saved transcripts. It reads only the focused text box, only to put your words in it, never password boxes. Everything stays on this phone.</string>
 </resources>

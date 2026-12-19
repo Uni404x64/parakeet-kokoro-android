@@ -41,7 +41,10 @@ class SpeechKitApp : Application() {
 
         fun history(ctx: Context): com.uni404.speechkit.data.History =
             history ?: synchronized(this) {
-                history ?: com.uni404.speechkit.data.History(ctx.applicationContext).also { history = it }
+                history ?: com.uni404.speechkit.data.History(ctx.applicationContext).also {
+                    it.cap = com.uni404.speechkit.data.Prefs(ctx.applicationContext).historyCap
+                    history = it
+                }
             }
     }
 }
