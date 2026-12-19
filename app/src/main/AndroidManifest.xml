@@ -165,5 +165,20 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <!-- Voice keyboard (Settings → Share). Off until switched on there. Never rename the class:
+             Android keys the user's keyboard choice to it. No foreground service: the mic is open
+             only while the keyboard is on screen. -->
+        <service
+            android:name=".ime.SpeechKitVoiceImeService"
+            android:label="@string/ime_label"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/method" />
+        </service>
+
     </application>
 </manifest>

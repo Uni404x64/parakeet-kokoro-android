@@ -4,6 +4,14 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+- **Voice keyboard** (Settings → Share, off until you switch it on): a keyboard for any app that's just a big mic button. Parakeet types what you say, offline.
+  - **Tap to talk** (tap, talk, tap again) or **Continuous** (text goes in at each pause until Stop).
+  - Status line with mic level, a CPU/NPU badge, and plain messages when the mic is held by another app, Parakeet is busy with a share action, or models aren't downloaded.
+  - Bottom row: back to your other keyboard (hold for the list), delete with hold-to-repeat, space, Undo last dictation, and an Enter key that matches the box (Send, Search, Go…).
+  - Automatic spacing, and an option to hop back to your normal keyboard after each dictation.
+  - The mic is open only while the keyboard is on screen. Parakeet is freed about 2.5 minutes after you stop, unless the app or a share action is using it.
+
 ## [build-71] - 2026-12-19
 
 ### Added

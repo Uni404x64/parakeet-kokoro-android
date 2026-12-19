@@ -13,6 +13,7 @@ Key facts:
 - Screen off: dictation, read-aloud and model downloads keep running with the screen locked; a notification shows them with a Stop button. Swiping the app away from Recents stops everything.
 - Diagnostics: tap the status strip under the top bar for details and Copy diagnostics; after a crash, Settings shows a Copy crash report button at the bottom
 - Share actions (Settings > Share, off by default): Transcribe, Save as MP3 and Save video run in the background from the share menu with a notification (Copy/Open/Share for transcripts); Open in Clip; Read aloud for shared or selected text
+- Voice keyboard (Settings > Share, off by default): an Android input method (SpeechKit 404 voice) that is just a mic button; Parakeet + Silero VAD type into any app, Tap to talk or Continuous, switch back, delete, space, undo, Enter; mic only while shown, no foreground service; Parakeet freed ~2.5 min after use unless the app or a share job holds it
 - Updates: Settings > Engine > Check for updates (tap only, opens the GitHub release page; no in-app install)
 - Everything is stored on the phone; only model downloads, YouTube and a tapped update check use the internet
 

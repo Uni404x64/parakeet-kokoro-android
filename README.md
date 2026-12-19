@@ -22,6 +22,7 @@ Everything else works in airplane mode.
 - **YouTube transcripts:** paste a link, get the full text, and copy it into an AI chat, your notes or a document.
 - **Clips and voiceovers for video editing:** grab and trim parts of a video one after another, type a script and save it as a voiceover, then drop both into CapCut or any other editor.
 - **Private dictation and transcription:** speak or open a recording and get text, without sending anything to a cloud service.
+- **Voice typing in any app:** the optional Voice keyboard types what you say with Parakeet, offline.
 - **Listening instead of reading:** paste a long article, script or chapter and have it read aloud, or save it as an MP3 to play later.
 
 ## Get it
@@ -96,6 +97,15 @@ If long sessions stop with the screen off, open **Settings → Engine → Batter
 - **Read aloud** opens Speak and starts reading the shared text. **Read aloud (selected text)** adds "Read aloud" to the menu that appears when you select text in other apps.
 
 Background actions need notifications on; without them the app opens instead. A switch can take a moment to show up in the share menu: close and reopen the menu.
+
+### Voice keyboard
+
+An optional keyboard that's just a big mic button: talk, and Parakeet types it into whatever app you're in. Turn it on in Settings → Share → **Voice keyboard**; the panel walks you through the mic permission and Android's keyboard list. Then switch to **SpeechKit 404 voice** with the keyboard icon in the nav bar.
+
+- **Tap to talk** (default): tap the mic, talk, tap again, and the text goes in. Optionally hop back to your normal keyboard afterwards.
+- **Continuous**: text goes in at each pause until you tap Stop.
+- The bottom row has **ABC** (back to your other keyboard; hold for the list), delete (hold to repeat), space, **Undo** (removes the last dictation) and Enter (or Send, Search, Go, matching the box you're typing in).
+- The mic is open only while the keyboard is on screen. If a share action is transcribing, the keyboard says Parakeet is busy instead of waiting. Parakeet is freed about 2.5 minutes after you stop, unless the app or a share action is using it.
 
 ## Text cleanup and pronunciations
 
