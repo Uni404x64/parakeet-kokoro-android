@@ -67,3 +67,20 @@ class LinksTest {
         assertEquals(84, Links.fileName("x".repeat(200), "mp3").length)
     }
 }
+
+class UpdateCheckTest {
+    @Test fun readsBuildTags() {
+        assertEquals(66, UpdateCheck.buildOf("build-66"))
+        assertNull(UpdateCheck.buildOf("v1.0"))
+        assertNull(UpdateCheck.buildOf(null))
+    }
+
+    @Test fun comparesAndOnlyOpensOwnReleasePages() {
+        assertEquals(UpdateCheck.Result.UpToDate(66), UpdateCheck.compare(66, "build-66", null))
+        assertEquals(UpdateCheck.Result.UpToDate(70), UpdateCheck.compare(70, "build-66", null))
+        val newer = UpdateCheck.compare(66, "build-70", "https://evil.example/apk") as UpdateCheck.Result.Newer
+        assertEquals("https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-70", newer.url)
+        val ok = UpdateCheck.compare(66, "build-70", "https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-70")
+        assertEquals(70, (ok as UpdateCheck.Result.Newer).build)
+    }
+}
