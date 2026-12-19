@@ -23,7 +23,7 @@ class TimelineMathTest {
         val centre = 1_234_567L
         for (span in listOf(dur, 600_000L, 20_000L)) {
             val z = TimelineMath.zoom(span, 1.7f, dur)
-            assertEquals(centre, TimelineMath.msAt(w / 2, w, centre, z), 1L)
+            assertTrue(abs(TimelineMath.msAt(w / 2, w, centre, z) - centre) <= 1L)
         }
     }
 
