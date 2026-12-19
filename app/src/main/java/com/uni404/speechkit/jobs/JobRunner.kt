@@ -32,8 +32,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.concurrent.atomic.AtomicLong
 
@@ -59,7 +62,16 @@ object JobRunner {
     class Item(val id: Long, val kind: Kind, val url: String?, val source: Uri?, @Volatile var title: String) {
         /** The shared file, copied into the cache as soon as it arrives (the grant can lapse later). */
         val staged = CompletableDeferred<File>()
+        /** The foreground service confirmed it's protecting this item (or refused). Nothing runs before that. */
+        val protectedRun = CompletableDeferred<Boolean>()
         val key get() = "${kind.name}:${url ?: source}"
+        /** Set when the watchdog (or a space check) stops the item, so the user is told why. */
+        @Volatile var failReason: String? = null
+        @Volatile var lastActivity = android.os.SystemClock.elapsedRealtime()
+        @Volatile var phase = YtProgress.Phase.DOWNLOAD
+        @Volatile var downloading = false
+        @Volatile var lastLine = ""
+        fun touch() { lastActivity = android.os.SystemClock.elapsedRealtime() }
     }
 
     private val ids = AtomicLong(System.currentTimeMillis())
@@ -72,15 +84,57 @@ object JobRunner {
     @Volatile private var current: Job? = null
     @Volatile private var currentItem: Item? = null
     /** A share-action job is running. Non-blocking peek for the voice keyboard. */
-    val busy: Boolean get() = currentItem != null
+    val busy: Boolean get() = currentItem?.kind == Kind.TRANSCRIBE // only Transcribe uses Parakeet
     @Volatile private var pct = -1
 
     /** From SpeechKitApp.onCreate: start the worker and drop staged files a killed run left behind. */
     fun init(ctx: Context) {
         app = ctx.applicationContext
+        // A new process means nothing from before is still running: a progress notification
+        // left in the shade by the old process is a leftover, and so is any job marker.
+        if (!com.uni404.speechkit.SpeechForegroundService.running) {
+            runCatching { app.getSystemService(NotificationManager::class.java)?.cancel(com.uni404.speechkit.SpeechForegroundService.NOTIF_ID) }
+        }
+        val lost = runCatching { JobMarkers.leftOver(File(app.cacheDir, "jobs")) }.getOrDefault(emptyList())
         runCatching { stagedDir(app).deleteRecursively() }
         runCatching { File(app.cacheDir, "jobs").deleteRecursively() }
+        lost.forEach {
+            CrashLog.error(app, "Share action lost", IllegalStateException("${it.kind} '${it.title}' was still running when the app closed"))
+            notifyDone(it.id, "Stopped: ${it.title}", "Android closed SpeechKit 404 before this finished. Share it again to retry.", null)
+        }
         scope.launch { for (item in channel) run(item) }
+    }
+
+    /**
+     * From the service, after each start: whether it got its foreground status. Waiting items
+     * are released (true) or failed with a message (false); a share job never runs unprotected,
+     * because without the service Android freezes the app and the job hangs silently.
+     */
+    fun foregroundResult(ok: Boolean, why: String?) {
+        if (ok) {
+            queue.snapshot().forEach { it.protectedRun.complete(true) }
+            return
+        }
+        val msg = "Android didn't allow SpeechKit 404 to work in the background just now" +
+            (why?.let { " ($it)" } ?: "") + ". Open the app once, then share it again."
+        // Only items that were never protected; one already running keeps its protection.
+        queue.snapshot().filter { !it.protectedRun.isCompleted }.forEach {
+            it.failReason = msg
+            it.protectedRun.complete(false)
+            it.staged.cancel()
+            queue.done(it)
+            CrashLog.error(app, "Share action not started", IllegalStateException(msg))
+            notifyDone(it.id, "Couldn't start: ${it.title}", msg, null)
+        }
+        publish()
+    }
+
+    /** One line for Copy diagnostics. */
+    fun status(): String {
+        val it = currentItem ?: return "Share jobs: none running, ${queue.size} waiting"
+        val idle = (android.os.SystemClock.elapsedRealtime() - it.lastActivity) / 1000
+        return "Share job: ${it.kind.name.lowercase()} \"${it.title}\", phase ${it.phase.name.lowercase()}, " +
+            "${if (pct >= 0) "$pct%" else "no %"}, last output ${idle}s ago: ${it.lastLine.take(120)}; ${queue.size} in queue"
     }
 
     private fun stagedDir(ctx: Context) = File(ctx.cacheDir, "staged")
@@ -112,20 +166,41 @@ object JobRunner {
     /** The notification's Cancel: stop the running item and drop the rest. */
     fun cancelAll(reason: String? = null) {
         val dropped = queue.clear()
-        dropped.forEach { it.staged.cancel() }
+        dropped.forEach { it.staged.cancel(); it.protectedRun.complete(false) }
         YouTube.cancel(YouTube.BG_PROC)
         current?.cancel()
         runCatching { stagedDir(app).deleteRecursively() }
         publish()
-        if (reason != null && dropped.isNotEmpty()) notifyDone(dropped.first().id, "Stopped", reason, null)
+        if (reason != null && dropped.isNotEmpty()) {
+            val first = dropped.first()
+            val more = if (dropped.size > 1) " ${dropped.size - 1} more waiting were dropped too." else ""
+            notifyDone(first.id, "Stopped: ${first.title}", reason + more, null)
+        }
     }
 
     private suspend fun run(item: Item) {
         // Cancelled while waiting: skip.
         if (queue.snapshot().none { it === item }) return
+        // Start only once the foreground service is protecting the work (see foregroundResult).
+        val ok = withTimeoutOrNull(20_000) { item.protectedRun.await() }
+        if (ok != true) {
+            // foregroundResult already told the user when it was refused; this is the timeout.
+            if (queue.snapshot().any { it === item }) {
+                queue.done(item)
+                val why = item.failReason ?: "Android didn't start the background service in time. Open SpeechKit 404 once, then share it again."
+                CrashLog.error(app, "Share action not started", IllegalStateException(why))
+                notifyDone(item.id, "Couldn't start: ${item.title}", why, null)
+                publish()
+            }
+            return
+        }
         currentItem = item
         pct = -1
+        item.touch()
+        val dir = File(app.cacheDir, "jobs/${item.id}")
+        JobMarkers.write(dir, item.id, item.kind.name, item.title, item.url)
         publish()
+        val started = android.os.SystemClock.elapsedRealtime()
         val job = scope.launch {
             try {
                 when (item.kind) {
@@ -134,17 +209,41 @@ object JobRunner {
                     Kind.VIDEO -> video(item)
                 }
             } catch (t: Throwable) {
-                if (t is CancellationException) return@launch
-                CrashLog.error(app, "Share action ${item.kind.name.lowercase()}", t)
-                val why = if (item.url != null) YouTube.explain(t) else (t.message ?: t.javaClass.simpleName)
-                notifyDone(item.id, "Couldn't finish: ${item.title}", why.take(300), null)
+                val reason = item.failReason
+                when {
+                    reason != null -> {
+                        CrashLog.error(app, "Share action ${item.kind.name.lowercase()} stopped", IllegalStateException(reason, t))
+                        notifyDone(item.id, "Couldn't finish: ${item.title}", reason, null)
+                    }
+                    // Cancelled by the user (Cancel kills yt-dlp, which throws its own exception).
+                    t is CancellationException || !currentCoroutineContext().isActive -> Unit
+                    else -> {
+                        CrashLog.error(app, "Share action ${item.kind.name.lowercase()}", t)
+                        val why = if (item.url != null) YouTube.explain(t) else (t.message ?: t.javaClass.simpleName)
+                        notifyDone(item.id, "Couldn't finish: ${item.title}", why.take(300), null)
+                    }
+                }
             } finally {
                 runCatching { File(stagedDir(app), "${item.id}").deleteRecursively() }
-                runCatching { File(app.cacheDir, "jobs/${item.id}").deleteRecursively() }
+                runCatching { dir.deleteRecursively() }
             }
         }
         current = job
+        // Watchdog: a download that goes quiet, or a job that runs for hours, is stopped and reported.
+        val watch = scope.launch {
+            while (isActive && job.isActive) {
+                delay(10_000)
+                val why = Watchdog.verdict(android.os.SystemClock.elapsedRealtime(), started, item.lastActivity, item.phase, item.downloading)
+                if (why != null && job.isActive) {
+                    item.failReason = why
+                    YouTube.cancel(YouTube.BG_PROC)
+                    job.cancel()
+                    break
+                }
+            }
+        }
         job.join()
+        watch.cancel()
         current = null
         currentItem = null
         queue.done(item)
@@ -156,15 +255,57 @@ object JobRunner {
     private suspend fun source(item: Item, audioOnly: Boolean, share: Float): File {
         val url = item.url ?: return item.staged.await()
         if (!YouTube.isReady) YouTube.init(app)
+        item.touch()
         val checked = YouTube.updateIfStale(app)
-        val dir = File(app.cacheDir, "jobs/${item.id}")
-        val progress: (Float, String) -> Unit = { p, _ -> setPct(if (p <= 0f) -1 else (p * share * 100).toInt()) }
-        fun once() = if (audioOnly) YouTube.downloadAudio(app, url, YouTube.BG_PROC, dir, progress)
-        else YouTube.downloadMedia(app, url, YouTube.Quality.P1080, dir, YouTube.BG_PROC, progress)
+        item.touch()
+        // The jobs folder also holds the job marker, so downloads go one level down.
+        val dir = File(app.cacheDir, "jobs/${item.id}/dl")
+        // Save video follows Clip's quality picker; "Audio only" there makes no sense for a video file.
+        val q = com.uni404.speechkit.data.Prefs(app).clipQuality.let { if (it == YouTube.Quality.AUDIO) YouTube.Quality.P1080 else it }
+        fun once(): YouTube.Result {
+            val yt = YtProgress()
+            var spaceChecked = false
+            val progress: (Float, String) -> Unit = { _, line ->
+                item.touch()
+                item.lastLine = line
+                val changed = yt.feed(line)
+                var relabel = false
+                if (item.phase != yt.phase) { item.phase = yt.phase; relabel = true }
+                yt.title?.let { t ->
+                    if (t != item.title) {
+                        // The real title, as soon as yt-dlp prints it (build 71 waited for the end).
+                        item.title = t; relabel = true
+                        JobMarkers.updateTitle(File(app.cacheDir, "jobs/${item.id}"), t)
+                    }
+                }
+                if (relabel) publish()
+                if (!audioOnly && !spaceChecked && yt.sizeKnownOrNa && line.startsWith("SIZES=")) {
+                    spaceChecked = true
+                    val need = Watchdog.spaceNeeded(yt.sizeBytes)
+                    val free = runCatching { android.os.StatFs(app.cacheDir.absolutePath).availableBytes }.getOrDefault(Long.MAX_VALUE)
+                    if (free < need) {
+                        item.failReason = "Not enough free space: this video needs about %.1f GB free and the phone has %.1f GB. Try 720p in Clip's quality picker, or free up space."
+                            .format(need / 1e9, free / 1e9)
+                        YouTube.cancel(YouTube.BG_PROC)
+                    }
+                }
+                if (changed) setPct(if (yt.fraction < 0f) -1 else (yt.fraction * share * 100).toInt())
+            }
+            item.downloading = true
+            try {
+                return if (audioOnly) YouTube.downloadAudio(app, url, YouTube.BG_PROC, dir, progress)
+                else YouTube.downloadMedia(app, url, q, dir, YouTube.BG_PROC, progress)
+            } finally {
+                item.downloading = false
+                item.phase = YtProgress.Phase.POST
+                item.touch()
+            }
+        }
         val res = try { once() } catch (first: Throwable) {
             // As in the app: YouTube may have changed; update yt-dlp once and retry.
-            if (first is CancellationException || checked) throw first
+            if (first is CancellationException || checked || item.failReason != null || !currentCoroutineContext().isActive) throw first
             runCatching { YouTube.update(app) }
+            item.phase = YtProgress.Phase.DOWNLOAD
             once()
         }
         item.title = res.title
@@ -180,13 +321,13 @@ object JobRunner {
         val engine = SpeechKitApp.engine(app)
         val segs = ArrayList<Segment>()
         val job = currentCoroutineContext()[Job]
-        val tr = Transcriber(engine) { synchronized(segs) { segs.add(it) } }
+        val tr = Transcriber(engine) { synchronized(segs) { segs.add(it) }; item.touch() }
         try {
             val base = if (item.url != null) 30 else 0
             AudioDecoder.decodePath(
                 input.absolutePath,
                 isCancelled = { job?.isActive == false },
-                onProgress = { f -> setPct(base + (f * (100 - base)).toInt()) },
+                onProgress = { f -> item.touch(); setPct(base + (f * (100 - base)).toInt()) },
             ) { tr.accept(it) }
             if (job?.isActive == false) throw CancellationException()
             tr.finish()
@@ -208,14 +349,17 @@ object JobRunner {
         withContext(Dispatchers.IO) {
             Exporter.ffmpeg(app, listOf("-i", input.absolutePath, "-vn", "-codec:a", "libmp3lame", "-b:a", "192k", out.absolutePath))
         }
-        val where = withContext(Dispatchers.IO) { ClipTools.publish(app, out, Links.fileName(item.title, "mp3"), ClipOut.MP3) }
-        notifyDone(item.id, "MP3 saved: ${item.title}", "Saved to $where", null)
+        item.touch()
+        val saved = withContext(Dispatchers.IO) { ClipTools.publish(app, out, Links.fileName(item.title, "mp3"), ClipOut.MP3) }
+        notifyDone(item.id, "MP3 saved: ${item.title}", "Saved to ${saved.where}. Tap to open it in Clip.", null, saved)
     }
 
     private suspend fun video(item: Item) {
         val input = source(item, audioOnly = false, share = 0.95f)
-        val where = withContext(Dispatchers.IO) { ClipTools.publish(app, input, Links.fileName(item.title, "mp4"), ClipOut.MP4) }
-        notifyDone(item.id, "Video saved: ${item.title}", "Saved to $where", null)
+        setPct(97)
+        item.touch()
+        val saved = withContext(Dispatchers.IO) { ClipTools.publish(app, input, Links.fileName(item.title, "mp4"), ClipOut.MP4) }
+        notifyDone(item.id, "Video saved: ${item.title}", "Saved to ${saved.where}. Tap to open it in Clip.", null, saved)
     }
 
     // ---------------------------------------------------------------- helpers
@@ -231,10 +375,16 @@ object JobRunner {
         val label = when {
             n == 0 -> null
             running == null -> "Starting…"
-            queue.batchTotal > 1 -> "${running.kind.verb} ${queue.runningNumber} of ${queue.batchTotal} · ${running.title}"
-            else -> "${running.kind.verb} · ${running.title}"
+            queue.batchTotal > 1 -> "${verb(running)} ${queue.runningNumber} of ${queue.batchTotal} · ${running.title}"
+            else -> "${verb(running)} · ${running.title}"
         }
         SessionWork.updateJobs(n, label, if (running == null) -1 else pct, running?.kind?.processing ?: true)
+    }
+
+    private fun verb(i: Item) = when {
+        i.kind == Kind.VIDEO && i.phase == YtProgress.Phase.POST -> "Finishing video"
+        i.kind == Kind.MP3 && i.phase == YtProgress.Phase.POST && i.url != null -> "Converting to MP3"
+        else -> i.kind.verb
     }
 
     private fun stage(ctx: Context, uri: Uri, item: Item): File {
@@ -273,17 +423,21 @@ object JobRunner {
      * text, which can be far too big for a notification), with request codes keyed off it so
      * several finished notifications never overwrite each other's buttons.
      */
-    private fun notifyDone(itemId: Long, title: String, text: String, historyId: Long?) {
+    private fun notifyDone(itemId: Long, title: String, text: String, historyId: Long?, media: ClipTools.Published? = null) {
         val nm = app.getSystemService(NotificationManager::class.java) ?: return
         channel(nm)
         val rc = ((historyId ?: itemId) % 1_000_000).toInt()
-        val open = PendingIntent.getActivity(
-            app, rc * 4,
-            Intent(app, MainActivity::class.java).setAction(if (historyId != null) ACTION_OPEN_HISTORY else Intent.ACTION_MAIN)
-                .putExtra(EXTRA_HISTORY_ID, historyId ?: -1L)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        val body = Intent(app, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        when {
+            historyId != null -> body.setAction(ACTION_OPEN_HISTORY).putExtra(EXTRA_HISTORY_ID, historyId)
+            // A saved video or MP3: tapping opens that file in Clip.
+            media != null -> body.setAction(ACTION_OPEN_MEDIA).setDataAndType(media.uri, media.mime)
+                .putExtra(EXTRA_TITLE, title.substringAfter(": ", title))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            else -> body.setAction(Intent.ACTION_MAIN)
+        }
+        val open = PendingIntent.getActivity(app, rc * 4, body, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val b = NotificationCompat.Builder(app, CHANNEL_DONE)
             .setSmallIcon(R.drawable.ic_stat_session)
             .setContentTitle(title.take(120))
@@ -305,12 +459,30 @@ object JobRunner {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             b.addAction(0, "Copy", copy).addAction(0, "Open", open).addAction(0, "Share", share)
+        } else if (media != null) {
+            val folder = PendingIntent.getActivity(
+                app, rc * 4 + 3,
+                Intent(app, OpenFolderActivity::class.java).putExtra(OpenFolderActivity.EXTRA_VIDEO, media.video)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            val send = Intent(Intent.ACTION_SEND).setType(media.mime).putExtra(Intent.EXTRA_STREAM, media.uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            send.clipData = android.content.ClipData.newRawUri("", media.uri)
+            val share = PendingIntent.getActivity(
+                app, rc * 4 + 2,
+                Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            b.addAction(0, "Open folder", folder).addAction(0, "Share", share)
         }
         runCatching { nm.notify(NOTIF_BASE + rc, b.build()) }
     }
 
     const val ACTION_OPEN_HISTORY = "com.uni404.speechkit.OPEN_HISTORY"
     const val ACTION_SHARE_HISTORY = "com.uni404.speechkit.SHARE_HISTORY"
+    const val ACTION_OPEN_MEDIA = "com.uni404.speechkit.OPEN_MEDIA"
+    const val EXTRA_TITLE = "title"
     const val EXTRA_HISTORY_ID = "history_id"
     const val NOTIF_BASE = 10_000
 }

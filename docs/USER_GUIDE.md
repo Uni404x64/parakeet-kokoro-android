@@ -77,7 +77,7 @@ Clip is for grabbing parts of a YouTube video or a video/audio file on your phon
 
 **Picking a source** (when nothing is loaded):
 
-- **YouTube**: the link box (with a **Paste** icon), a quality choice (**1080p**, **720p**, **Best**, **Audio only**), then **Load** to load it for cutting, or **Transcribe** to transcribe the audio straight away. Loading downloads the video into the app's cache with yt-dlp (progress shows, with an **×** to cancel). The English audio track is preferred when the video has several.
+- **YouTube**: the link box (with a **Paste** icon), a quality choice (**1080p**, **720p**, **Best**, **Audio only**), then **Load** to load it for cutting, or **Transcribe** to transcribe the audio straight away. Loading downloads the video into the app's cache with yt-dlp (a percentage shows, with an **×** to cancel). The quality you pick is remembered, and Share → Save video uses it too. The English audio track is preferred when the video has several.
 - **Your files**: **Pick a file** opens Android's file picker. Any video or audio works.
 - **Shared from another app**: share a YouTube link to SpeechKit and Clip shows **Load video for clipping** and **Transcribe audio now**. Share a video or audio file and it opens in Clip, ready to cut.
 - If a download fails, a red message shows the reason and an **Update yt-dlp** button.
@@ -149,14 +149,16 @@ A sheet with three sections, **Appearance**, **Engine** and **Share**, picked by
 
 Optional entries for Android's share menu and the text-selection menu. All are off until you switch them on. A change can take a moment to show up; close and reopen the share menu.
 
-- **Transcribe**: share a YouTube link or an audio/video file. It's transcribed in the background while you stay in the other app. A notification shows progress with **Cancel**; when it's done, the transcript is in History and the notification has **Copy**, **Open** and **Share**.
-- **Save as MP3**: share a YouTube link or an audio/video file. The MP3 is saved to Music/SpeechKit404 in the background.
-- **Save video**: share a YouTube link. The video (up to 1080p) is saved to Movies/SpeechKit404 in the background.
+- **Transcribe**: share a YouTube link or an audio/video file. It's transcribed in the background while you stay in the other app. A notification shows the video's title, progress and **Cancel**; when it's done, the transcript is in History and the notification has **Copy**, **Open** and **Share**.
+- **Save as MP3**: share a YouTube link or an audio/video file. The MP3 is saved to Music/SpeechKit404 in the background. Tap the **MP3 saved** notification to open it in Clip; its buttons are **Open folder** and **Share**.
+- **Save video**: share a YouTube link. The video is saved to Movies/SpeechKit404 in the background, at the quality picked in Clip (**1080p**, **720p** or **Best**; 1080p until you change it, and **Audio only** there counts as 1080p here). Tap the **Video saved** notification to open the video in Clip; its buttons are **Open folder** (opens your file manager at that folder) and **Share**.
 - **Open in Clip**: share a link or a file and it loads straight into Clip, with no question first.
 - **Read aloud**: share text and Speak opens and starts reading it.
 - **Read aloud (selected text)**: select text in another app and pick **Read aloud** from the menu.
 
 Background actions run one at a time, with up to 5 waiting; sharing a sixth says it's busy, and sharing the same link twice says it's already queued. They need notifications on (switching one on asks); with notifications off, the app opens instead. A shared file is copied into the app right away and deleted when the action finishes. Swiping the app out of Recents doesn't stop actions already running.
+
+If something goes wrong, an action always ends with a notification that says why, instead of a progress bar that never finishes: a download that gets no data from YouTube for 2 minutes (5 minutes while the video is being finished) is stopped, anything running over 3 hours is stopped, a video too big for the free space is refused before it starts, and an action Android closed along with the app is reported the next time the app starts. **Cancel** on the progress notification stops it at once.
 
 ### Voice keyboard (in Share)
 

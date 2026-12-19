@@ -72,4 +72,10 @@ class Prefs(ctx: Context) {
     var micNoise: Int
         get() = sp.getInt("mic_noise", 1)
         set(v) = sp.edit().putInt("mic_noise", v).apply()
+
+    /** Video quality for YouTube downloads: Clip's picker and Share > Save video both use it. */
+    var clipQuality: com.uni404.speechkit.engine.YouTube.Quality
+        get() = runCatching { com.uni404.speechkit.engine.YouTube.Quality.valueOf(sp.getString("clip_quality", null) ?: "P1080") }
+            .getOrDefault(com.uni404.speechkit.engine.YouTube.Quality.P1080)
+        set(v) = sp.edit().putString("clip_quality", v.name).apply()
 }
