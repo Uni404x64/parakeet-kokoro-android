@@ -149,6 +149,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             CrashLog.recentErrors(ctx).takeIf { it.isNotEmpty() }?.let { e -> appendLine("Recent handled errors:"); e.forEach { appendLine("  $it") } }
             appendLine(SpeechForegroundService.status())
             appendLine(com.uni404.speechkit.jobs.JobRunner.status())
+            appendLine("Clip cache: keep ${clipKeep.label}, cap %.1f GB, using %.0f MB".format(clipCacheGb, clipCacheUsed / 1e6))
             appendLine("Mode: ${mode.label}; source: ${t.source.value}")
             appendLine("Input: %.1f dBFS, pitch %s".format(t.db.floatValue, if (t.pitchHz.floatValue > 0f) "%.0f Hz".format(t.pitchHz.floatValue) else "none"))
             appendLine("Mic: ${t.micName ?: "not recording"}")
@@ -822,11 +823,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val files = TranscriptState()
     private var filesJob: Job? = null
 
-    fun transcribeUri(uri: Uri) {
+    fun transcribeUri(uri: Uri, title: String? = null) {
         if (files.running) return
         files.reset()
         files.running = true
-        files.title = displayName(uri)
+        files.title = title ?: displayName(uri)
         startSource(TextSource.FILE)
         files.phase = "Loading Parakeet…"
         filesJob = scope.launch(Dispatchers.Default) {
@@ -1490,6 +1491,187 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val clipBusy: Boolean get() = clipLoading || clipExportLabel != null
 
+    // ------------------------------------------------------------ clip cache + History → Media
+    /** Settings → Engine → Clip cache: YouTube videos loaded in Clip, kept so they reopen at once. */
+    val clipCache = com.uni404.speechkit.data.ClipCache(File(app.cacheDir, "clip_cache"))
+    private val mediaIndex = SpeechKitApp.mediaIndex(app)
+    var clipKeep by mutableStateOf(prefs.clipKeep)
+        private set
+    var clipCacheGb by mutableStateOf(prefs.clipCacheGb)
+        private set
+    var clipCacheUsed by mutableStateOf(0L)
+        private set
+    /** Set when free space holds the cap below what's chosen, e.g. "Limited to 1.4 GB by free space". */
+    var clipCacheNote by mutableStateOf<String?>(null)
+        private set
+    var mediaItems by mutableStateOf<List<com.uni404.speechkit.data.MediaLibrary.Item>>(emptyList())
+        private set
+    var mediaLoaded by mutableStateOf(false)
+        private set
+    /** Android's own "allow delete?" prompt for a file this install didn't save (Android 10+). */
+    var mediaDeleteAsk by mutableStateOf<android.content.IntentSender?>(null)
+    private var mediaDeletePending: com.uni404.speechkit.data.MediaLibrary.Item? = null
+
+    fun setClipKeep(k: com.uni404.speechkit.data.ClipCache.Keep) {
+        clipKeep = k; prefs.clipKeep = k
+        refreshClipCache()
+    }
+
+    fun setClipCacheGb(gb: Float) {
+        val v = gb.coerceIn(0.25f, 1000f)
+        clipCacheGb = v; prefs.clipCacheGb = v
+        refreshClipCache()
+    }
+
+    fun refreshClipCache() {
+        scope.launch(Dispatchers.IO) {
+            pruneClipCache()
+            val used = clipCache.usedBytes()
+            ui { clipCacheUsed = used }
+        }
+    }
+
+    fun clearClipCache() {
+        scope.launch(Dispatchers.IO) {
+            val gone = clipCache.clear(protect = loadedCacheId())
+            gone.forEach { rememberGone(it) }
+            val used = clipCache.usedBytes()
+            ui { clipCacheUsed = used; toast = if (gone.isEmpty()) "Nothing to clear" else "Cleared ${gone.size} cached video${if (gone.size == 1) "" else "s"}" }
+            refreshMediaNow()
+        }
+    }
+
+    /** The cache entry loaded in Clip right now, which pruning must never remove. */
+    private fun loadedCacheId(): String? =
+        clipSource?.takeIf { it.scheme == "file" }?.path?.let { clipCache.idOf(File(it)) }
+
+    private fun rememberGone(e: com.uni404.speechkit.data.ClipCache.Entry) {
+        mediaIndex.addGone(com.uni404.speechkit.data.MediaIndex.Gone(e.url, e.title, e.quality, System.currentTimeMillis()))
+    }
+
+    /** Applies the retention and size settings. Call on IO. */
+    private fun pruneClipCache() {
+        runCatching {
+            val keep = prefs.clipKeep
+            val chosen = (prefs.clipCacheGb * 1_000_000_000.0).toLong()
+            val used = clipCache.usedBytes()
+            val free = runCatching { android.os.StatFs(ctx.cacheDir.absolutePath).availableBytes }.getOrDefault(Long.MAX_VALUE / 4)
+            val max = com.uni404.speechkit.data.ClipCache.effectiveMax(chosen, used, free)
+            val note = if (keep != com.uni404.speechkit.data.ClipCache.Keep.OFF && max < chosen)
+                "Limited to %.1f GB to leave 1 GB free on the phone.".format(max / 1e9) else null
+            ui { clipCacheNote = note }
+            clipCache.prune(System.currentTimeMillis(), keep, max, loadedCacheId()).forEach { rememberGone(it) }
+        }.onFailure { CrashLog.error(ctx, "Clip cache", it) }
+    }
+
+    /** History → Media: re-read Movies/SpeechKit404, Music/SpeechKit404 and the Clip cache. */
+    fun refreshMedia() { scope.launch(Dispatchers.IO) { refreshMediaNow() } }
+
+    private suspend fun refreshMediaNow() {
+        pruneClipCache()
+        val list = runCatching {
+            com.uni404.speechkit.data.MediaLibrary.list(ctx, clipCache, mediaIndex, prefs.clipKeep)
+        }.onFailure { CrashLog.error(ctx, "History media list", it) }.getOrDefault(emptyList())
+        val used = clipCache.usedBytes()
+        withContext(Dispatchers.Main) { mediaItems = list; mediaLoaded = true; clipCacheUsed = used }
+    }
+
+    /** Tap on a Media row: open it in Clip (a cleared one downloads again). */
+    fun openMedia(item: com.uni404.speechkit.data.MediaLibrary.Item) {
+        val uri = item.uri
+        if (item.state == com.uni404.speechkit.data.MediaLibrary.State.GONE || uri == null) { downloadMediaAgain(item); return }
+        if (clipBusy) { toast = "Clip is busy. Try again when it's done."; return }
+        mode = Mode.CLIP
+        if (item.state == com.uni404.speechkit.data.MediaLibrary.State.CACHED) {
+            item.cacheId?.let { id -> scope.launch(Dispatchers.IO) { clipCache.touch(id) } }
+            if (item.url != null) ytUrl = item.url
+            unloadClip(deleteCache = true)
+            loadClip(uri, item.title, downloaded = true)
+        } else {
+            loadClip(uri, item.title, downloaded = false)
+        }
+    }
+
+    fun downloadMediaAgain(item: com.uni404.speechkit.data.MediaLibrary.Item) {
+        val url = item.url ?: return
+        if (clipBusy) { toast = "Clip is busy. Try again when it's done."; return }
+        item.quality?.let { q -> runCatching { YouTube.Quality.valueOf(q) }.getOrNull()?.let { clipQuality = it } }
+        ytUrl = url
+        mode = Mode.CLIP
+        loadYouTubeClip()
+    }
+
+    fun transcribeMedia(item: com.uni404.speechkit.data.MediaLibrary.Item) {
+        val uri = item.uri ?: return
+        if (files.running) { toast = "A file is already being transcribed."; return }
+        transcribeUri(uri, item.title)
+    }
+
+    fun deleteMedia(item: com.uni404.speechkit.data.MediaLibrary.Item) {
+        val uri = item.uri
+        if (uri != null && clipSource == uri) unloadClip(deleteCache = false)
+        scope.launch(Dispatchers.IO) {
+            when (item.state) {
+                com.uni404.speechkit.data.MediaLibrary.State.GONE ->
+                    item.url?.let { mediaIndex.removeGone(it, item.quality.orEmpty()) }
+                com.uni404.speechkit.data.MediaLibrary.State.CACHED ->
+                    item.cacheId?.let { clipCache.remove(it) }
+                com.uni404.speechkit.data.MediaLibrary.State.SAVED -> if (uri != null) deleteSaved(item, uri)
+            }
+            refreshMediaNow()
+        }
+    }
+
+    private suspend fun deleteSaved(item: com.uni404.speechkit.data.MediaLibrary.Item, uri: Uri) {
+        try {
+            val n = ctx.contentResolver.delete(uri, null, null)
+            if (n > 0) {
+                item.mediaId?.let { mediaIndex.removeSaved(it) }
+                withContext(Dispatchers.Main) { toast = "Deleted ${item.title}" }
+            } else withContext(Dispatchers.Main) { toast = "That file was already gone." }
+        } catch (e: SecurityException) {
+            // Not saved by this install (from before a reinstall): Android asks you itself.
+            val ask = when {
+                android.os.Build.VERSION.SDK_INT >= 30 ->
+                    runCatching { android.provider.MediaStore.createDeleteRequest(ctx.contentResolver, listOf(uri)).intentSender }.getOrNull()
+                android.os.Build.VERSION.SDK_INT == 29 && e is android.app.RecoverableSecurityException -> e.userAction.actionIntent.intentSender
+                else -> null
+            }
+            withContext(Dispatchers.Main) {
+                if (ask != null) { mediaDeletePending = item; mediaDeleteAsk = ask }
+                else { CrashLog.error(ctx, "Delete media", e); toast = "Android didn't allow deleting that file." }
+            }
+        } catch (t: Throwable) {
+            CrashLog.error(ctx, "Delete media", t)
+            withContext(Dispatchers.Main) { toast = "Couldn't delete: ${t.message}" }
+        }
+    }
+
+    /** The answer to Android's delete prompt. */
+    fun mediaDeleteAnswered(allowed: Boolean) {
+        val item = mediaDeletePending
+        mediaDeletePending = null
+        mediaDeleteAsk = null
+        if (!allowed || item == null) return
+        scope.launch(Dispatchers.IO) {
+            // Android 11+ deleted it already; Android 10 granted access, so delete now.
+            if (android.os.Build.VERSION.SDK_INT == 29) item.uri?.let { runCatching { ctx.contentResolver.delete(it, null, null) } }
+            item.mediaId?.let { mediaIndex.removeSaved(it) }
+            withContext(Dispatchers.Main) { toast = "Deleted ${item.title}" }
+            refreshMediaNow()
+        }
+    }
+
+    /**
+     * Clip's × : back to the empty Clip screen. A temporary YouTube copy is deleted; a cached
+     * one stays for the Clip cache; a file from the phone is only closed.
+     */
+    fun closeClip() {
+        if (clipBusy) return
+        unloadClip(deleteCache = true)
+        refreshClipCache()
+    }
+
     private fun openSharedFile(uri: Uri) {
         mode = Mode.CLIP
         loadClip(uri, displayName(uri).substringBeforeLast('.'), downloaded = false)
@@ -1522,13 +1704,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         clipLoading = true
         clipLoadProgress = -1f
         val q = clipQuality
+        val keep = prefs.clipKeep
         clipJob = scope.launch(Dispatchers.IO) {
             try {
-                YouTube.updateIfStale(ctx)
                 val dir = ClipTools.cacheDir(ctx)
-                // A new source replaces the old download.
+                // A new source replaces the old one (a temporary download is deleted).
                 withContext(Dispatchers.Main) { unloadClip(deleteCache = false) }
                 dir.deleteRecursively()
+                // Already in the Clip cache at this quality: open it straight away.
+                if (keep != com.uni404.speechkit.data.ClipCache.Keep.OFF) {
+                    clipCache.find(url, q.name)?.let { e ->
+                        clipCache.touch(e.id)
+                        withContext(Dispatchers.Main) {
+                            clipLoading = false
+                            loadClip(Uri.fromFile(e.file), e.title, downloaded = true)
+                        }
+                        return@launch
+                    }
+                }
+                YouTube.updateIfStale(ctx)
                 var lastPct = -2
                 // Video and audio download one after the other; this keeps one bar that only goes up.
                 val yt = com.uni404.speechkit.jobs.YtProgress()
@@ -1538,10 +1732,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     val pct = if (p <= 0f) -1 else (p * 100).toInt()
                     if (pct != lastPct) { lastPct = pct; ui { clipLoadProgress = if (pct < 0) -1f else pct / 100f } }
                 }
+                var file = res.file
+                if (keep != com.uni404.speechkit.data.ClipCache.Keep.OFF) {
+                    // Keep it for the Clip cache (a rename within the cache folder, no copy).
+                    runCatching { clipCache.put(url, res.title, q.name, res.file) }
+                        .onSuccess { e -> file = e.file; mediaIndex.removeGone(url, q.name) }
+                        .onFailure { CrashLog.error(ctx, "Clip cache", it) }
+                }
                 withContext(Dispatchers.Main) {
                     clipLoading = false
-                    loadClip(Uri.fromFile(res.file), res.title, downloaded = true)
+                    loadClip(Uri.fromFile(file), res.title, downloaded = true)
                 }
+                pruneClipCache()
             } catch (t: Throwable) {
                 if (t !is CancellationException) CrashLog.error(ctx, "YouTube download for Clip", t)
                 withContext(Dispatchers.Main + NonCancellable) {
@@ -1676,7 +1878,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 groups.forEachIndexed { i, g ->
                     clipExportLabel = if (groups.size > 1) "Exporting clip ${i + 1}/${groups.size}" else "Exporting clip"
                     val file = ClipTools.render(ctx, src, g, fmt) { f -> clipExportProgress = (i + f) / groups.size }
-                    val where = withContext(Dispatchers.IO) { ClipTools.publish(ctx, file, names[i], fmt).also { file.delete() } }.where
+                    val pub = withContext(Dispatchers.IO) { ClipTools.publish(ctx, file, names[i], fmt).also { file.delete() } }
+                    com.uni404.speechkit.data.MediaLibrary.mediaIdOf(pub.uri)?.let { id ->
+                        runCatching {
+                            mediaIndex.putSaved(com.uni404.speechkit.data.MediaIndex.Saved(
+                                id, ytUrl.trim().takeIf { clipSource?.scheme == "file" && it.isNotEmpty() }, names[i].substringBeforeLast('.'),
+                                null, "clip", System.currentTimeMillis(),
+                            ))
+                        }
+                    }
+                    val where = pub.where
                     saved.add(where)
                 }
                 val last = saved.last()

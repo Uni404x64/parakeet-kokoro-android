@@ -4,6 +4,13 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+- **History → Media**: a second chip next to Transcripts. It lists your saved videos, MP3s and clips, read straight from Movies/SpeechKit404 and Music/SpeechKit404 (so files deleted in the gallery disappear here too), plus YouTube videos in the Clip cache. Tap one to open it in Clip; **Transcribe**, **Share** and **Delete** are on each row, and **Open folder** is at the top. Files from before a reinstall show after **Allow access**.
+- **Clip cache** (Settings → Engine): YouTube videos loaded in Clip stay for **24 hours** by default (also **Off**, **7 days** or **Until full**), up to **2 GB** (1, 5 or any number of GB; it always leaves 1 GB free). Loading the same video at the same quality again opens it at once. **Using** shows the size, with **Clear**. Saved files in Movies and Music are never touched. A cleared video stays in History → Media with **Download again**.
+
+### Changed
+- Clip's **New source** is now an **×** (Close) next to the title. It goes back to the empty Clip screen; it asks first if you marked parts.
+
 ## [build-78] - 2026-12-19
 
 ### Fixed
