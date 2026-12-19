@@ -46,6 +46,30 @@ object CrashLog {
         }
     }
 
+    private fun errorFile(ctx: Context) = File(ctx.filesDir, "errors.txt")
+
+    /**
+     * Something outside the app failed but was handled (a file, the mic, the network, a model):
+     * keep a short record for Copy diagnostics. Newest last, about the last 30 KB.
+     */
+    @Synchronized
+    fun error(ctx: Context, where: String, e: Throwable) {
+        runCatching {
+            val f = errorFile(ctx.applicationContext)
+            val stamp = SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date())
+            val cause = generateSequence(e) { it.cause }.take(3).joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message}" }
+            val line = "$stamp $where: $cause\n    at ${e.stackTrace.take(3).joinToString(" / ")}\n"
+            val old = if (f.exists()) f.readText() else ""
+            f.writeText((old + line).takeLast(30_000))
+        }
+        android.util.Log.w("SpeechKit", "handled: $where", e)
+    }
+
+    /** The last few handled errors, newest last, for diagnostics. */
+    fun recentErrors(ctx: Context, max: Int = 5): List<String> = runCatching {
+        errorFile(ctx).readLines().filter { it.isNotBlank() && !it.startsWith("    at ") }.takeLast(max)
+    }.getOrDefault(emptyList())
+
     fun read(ctx: Context): String? = runCatching { file(ctx).takeIf { it.exists() }?.readText() }.getOrNull()
 
     fun clear(ctx: Context) { runCatching { file(ctx).delete() } }
