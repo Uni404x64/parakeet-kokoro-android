@@ -211,6 +211,7 @@ private fun ClipEditor(vm: AppViewModel) {
     var playing by remember { mutableStateOf(false) }
     var zoomed by remember { mutableStateOf(false) }
     var askExport by remember { mutableStateOf(false) }
+    var askClose by remember { mutableStateOf(false) }
     val inMs by rememberUpdatedState(vm.clipIn)
     val outMs by rememberUpdatedState(vm.clipOut)
     val loop by rememberUpdatedState(vm.clipLoop)
@@ -244,8 +245,19 @@ private fun ClipEditor(vm: AppViewModel) {
                 Text(vm.clipTitle, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Muted(ClipTools.clock(vm.clipDurationMs, false) + if (vm.clipHasVideo) " · video" else " · audio")
             }
-            TextButton(onClick = { vm.unloadClip() }, enabled = !vm.clipBusy) { Text("New source") }
+            // × closes the source (the same icon Speak uses to dismiss its player strip).
+            IconButton(
+                onClick = { if (vm.clipMarks.isNotEmpty()) askClose = true else vm.closeClip() },
+                enabled = !vm.clipBusy,
+            ) { Icon(Icons.Filled.Close, "Close") }
         }
+        if (askClose) androidx.compose.material3.AlertDialog(
+            onDismissRequest = { askClose = false },
+            title = { Text("Close this source?") },
+            text = { Text("Your ${vm.clipMarks.size} marked part${if (vm.clipMarks.size == 1) "" else "s"} will be dropped.") },
+            confirmButton = { TextButton(onClick = { askClose = false; vm.closeClip() }) { Text("Close") } },
+            dismissButton = { TextButton(onClick = { askClose = false }) { Text("Keep") } },
+        )
 
         // Preview: the video, capped at 16:9, or a plain strip for audio.
         Box(

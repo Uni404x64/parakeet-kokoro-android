@@ -84,7 +84,7 @@ Clip is for grabbing parts of a YouTube video or a video/audio file on your phon
 
 **The editor** (once something is loaded):
 
-- **Top**: the title, the length, and **New source**, which closes it and deletes the downloaded copy.
+- **Top**: the title, the length, and **×** (Close). Close takes you back to the empty Clip screen. A YouTube video stays in the Clip cache if that's on (Settings → Engine → Clip cache), otherwise its downloaded copy is deleted. A file from your phone is only closed, never deleted. If you marked parts, it asks first.
 - **Preview**: the video (or a music note for audio). Tap it to play or pause.
 - **Timeline**: picture frames (video) or loudness bars (audio). The bright part between the two handles is the selection; the rest is dimmed. **Drag a handle** to move In or Out. Tap or drag anywhere else to move the white playhead.
 - Under it: the In time, **Selection: 0:14.3**, and the Out time.
@@ -114,9 +114,19 @@ Clip is for grabbing parts of a YouTube video or a video/audio file on your phon
 
 ## History (top left)
 
-- A sheet with every saved transcript, newest first. **Search history** and **Clear all** (asks first; can't be undone) are at the top, with the **Save new** switch (turn it off to stop saving new transcripts automatically).
+Two chips at the top, like Settings: **Transcripts** and **Media**.
+
+**Transcripts**
+- Every saved transcript, newest first. **Search history** and **Clear all** (asks first; can't be undone) are at the top, with the **Save new** switch (turn it off to stop saving new transcripts automatically).
 - Tap an entry to load its text into Speak and Text. The arrow shows the whole text. Each entry has **Copy**, **Share**, **Read aloud** and **Delete**.
-- History is only on this phone.
+
+**Media**
+- Your saved videos and audio: everything in Movies/SpeechKit404 and Music/SpeechKit404 (Save video, Save as MP3 and Clip's own saved clips), read straight from the phone, so files you delete in the gallery disappear here too. Also the YouTube videos in the Clip cache, and ones the cache already cleared (title and link only).
+- Tap a row to open it in Clip. The icons are **Transcribe** (the transcript lands in Text and in Transcripts), **Share** and **Delete** (asks first; deleting a saved file can't be undone). A cleared video has a **Download again** icon instead; tapping it downloads it at the same quality.
+- **Open folder** at the top opens your file manager at Movies/SpeechKit404 (it asks which folder when you have both videos and audio).
+- Without extra permission, Media shows the files this install of the app saved. Files from before a reinstall need **Allow access** at the bottom of the list.
+
+History is only on this phone.
 
 ## Settings (top right)
 
@@ -144,6 +154,7 @@ A sheet with three sections, **Appearance**, **Engine** and **Share**, picked by
 - **Battery use**: says **Optimized** or **Unrestricted**. On Optimized, Android may slow long sessions with the screen off. **Open** takes you to the app's system page; tap Battery and pick Unrestricted.
 - **App updates**: **Check for updates** asks GitHub whether a newer build is out (only when you tap it). If one is, **Open release** opens its page in your browser; download the APK there and it installs over this one.
 - **YouTube downloader**: the installed yt-dlp version and an **Update** button. You rarely need it, because yt-dlp updates itself before YouTube downloads.
+- **Clip cache**: keeps YouTube videos you loaded in Clip, so they reopen from History → Media without downloading again. **Keep loaded videos**: **Off**, **24 hours** (the default; counted from when you last opened the video), **7 days** or **Until full**. **Max size**: **1 GB**, **2 GB** (default), **5 GB** or **Custom** (type any number of GB); it always leaves 1 GB free on the phone. **Using** shows how much it takes, with **Clear**. Saved files in Movies and Music are never cleared. It lives in the app's cache, so Android's own "Clear cache" empties it too, and Android may clear it when the phone runs low on space. With **Off**, a loaded video is kept only until you close it. A cleared video stays in History → Media as its title and link, with **Download again**.
 
 ### Share
 
@@ -196,7 +207,11 @@ The mic is open only while the keyboard is on screen; hiding it stops and drops 
 | Transcribe a file | Clip → **Pick a file** → the subtitles button (hold for the whole file), or share the file to SpeechKit |
 | Transcribe a YouTube link | Clip → paste the link → **Transcribe** |
 | Cut a clip out of a video | Clip → load a link or file → drag the handles → **Save clip** |
-| Where saved clips go | Movies/SpeechKit404 (video) and Music/SpeechKit404 (audio) |
+| Where saved clips go | Movies/SpeechKit404 (video) and Music/SpeechKit404 (audio); History → **Media** lists them |
+| Saved videos, MP3s and clips | History → **Media** (tap to open in Clip; Transcribe, Share, Delete) |
+| Open the saved-files folder | History → **Media** → **Open folder**, or **Open folder** on a "Video saved" notification |
+| Close a video in Clip | The **×** next to its title |
+| Keep YouTube videos to reopen later | Settings → **Engine** → **Clip cache** |
 | Dictation / live mic | Text → **Start talking** |
 | Copy a transcript | Text → **Copy** (top right of the card), or the copy icon on a History entry |
 | The old tabs (Files, YouTube, Live) | Files and YouTube are now in Clip; Live is **Start talking** in Text |

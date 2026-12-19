@@ -32,6 +32,13 @@ class SpeechKitApp : Application() {
             }
 
         /** One History, so its file is only ever written under one lock. */
+        @Volatile private var mediaIndex: com.uni404.speechkit.data.MediaIndex? = null
+        /** The small metadata file for History → Media (links, quality, cleared cache videos). */
+        fun mediaIndex(ctx: Context): com.uni404.speechkit.data.MediaIndex =
+            mediaIndex ?: synchronized(this) {
+                mediaIndex ?: com.uni404.speechkit.data.MediaIndex(java.io.File(ctx.applicationContext.filesDir, "media-meta.json")).also { mediaIndex = it }
+            }
+
         fun history(ctx: Context): com.uni404.speechkit.data.History =
             history ?: synchronized(this) {
                 history ?: com.uni404.speechkit.data.History(ctx.applicationContext).also { history = it }

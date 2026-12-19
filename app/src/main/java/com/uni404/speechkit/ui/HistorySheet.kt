@@ -31,6 +31,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -67,6 +69,17 @@ fun HistorySheet(vm: AppViewModel, onDismiss: () -> Unit) {
         contentWindowInsets = { WindowInsets(0.dp) },
     ) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).padding(horizontal = 12.dp)) {
+            // Same chip bar as Settings: transcripts, or saved videos and audio.
+            var tab by rememberSaveable { mutableStateOf(0) }
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Transcripts", "Media").forEachIndexed { i, label ->
+                    FilterChip(selected = tab == i, onClick = { tab = i }, label = { Text(label) }, modifier = Modifier.weight(1f))
+                }
+            }
+            if (tab == 1) {
+                MediaView(vm, onDismiss)
+                return@Column
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = query, onValueChange = { query = it }, singleLine = true,

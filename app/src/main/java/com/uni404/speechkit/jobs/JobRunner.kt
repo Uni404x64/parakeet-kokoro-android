@@ -71,6 +71,8 @@ object JobRunner {
         @Volatile var phase = YtProgress.Phase.DOWNLOAD
         @Volatile var downloading = false
         @Volatile var lastLine = ""
+        /** The quality the video was downloaded at, for History → Media. */
+        @Volatile var quality: String? = null
         fun touch() { lastActivity = android.os.SystemClock.elapsedRealtime() }
     }
 
@@ -262,6 +264,7 @@ object JobRunner {
         val dir = File(app.cacheDir, "jobs/${item.id}/dl")
         // Save video follows Clip's quality picker; "Audio only" there makes no sense for a video file.
         val q = com.uni404.speechkit.data.Prefs(app).clipQuality.let { if (it == YouTube.Quality.AUDIO) YouTube.Quality.P1080 else it }
+        if (!audioOnly) item.quality = q.name
         fun once(): YouTube.Result {
             val yt = YtProgress()
             var spaceChecked = false
@@ -351,6 +354,7 @@ object JobRunner {
         }
         item.touch()
         val saved = withContext(Dispatchers.IO) { ClipTools.publish(app, out, Links.fileName(item.title, "mp3"), ClipOut.MP3) }
+        remember(item, saved)
         notifyDone(item.id, "MP3 saved: ${item.title}", "Saved to ${saved.where}. Tap to open it in Clip.", null, saved)
     }
 
@@ -359,6 +363,7 @@ object JobRunner {
         setPct(97)
         item.touch()
         val saved = withContext(Dispatchers.IO) { ClipTools.publish(app, input, Links.fileName(item.title, "mp4"), ClipOut.MP4) }
+        remember(item, saved)
         notifyDone(item.id, "Video saved: ${item.title}", "Saved to ${saved.where}. Tap to open it in Clip.", null, saved)
     }
 
@@ -379,6 +384,16 @@ object JobRunner {
             else -> "${verb(running)} · ${running.title}"
         }
         SessionWork.updateJobs(n, label, if (running == null) -1 else pct, running?.kind?.processing ?: true)
+    }
+
+    /** The link and quality, which the phone's media library doesn't keep, for History → Media. */
+    private fun remember(item: Item, saved: ClipTools.Published) {
+        val id = com.uni404.speechkit.data.MediaLibrary.mediaIdOf(saved.uri) ?: return
+        runCatching {
+            SpeechKitApp.mediaIndex(app).putSaved(
+                com.uni404.speechkit.data.MediaIndex.Saved(id, item.url, item.title, item.quality, "share", System.currentTimeMillis())
+            )
+        }
     }
 
     private fun verb(i: Item) = when {

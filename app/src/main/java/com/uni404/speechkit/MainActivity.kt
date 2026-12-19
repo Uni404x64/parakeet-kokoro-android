@@ -119,7 +119,7 @@ class MainActivity : ComponentActivity() {
     }
 
     // The HUD meter only runs while the app is on screen; audio work doesn't depend on it.
-    override fun onStart() { super.onStart(); vm.telemetry.visible = true; SessionWork.appVisible = true; vm.refreshHistory() }
+    override fun onStart() { super.onStart(); vm.telemetry.visible = true; SessionWork.appVisible = true; vm.refreshHistory(); vm.refreshClipCache() }
     override fun onStop() { vm.telemetry.visible = false; SessionWork.appVisible = false; super.onStop() }
 
     override fun onNewIntent(intent: Intent) {
