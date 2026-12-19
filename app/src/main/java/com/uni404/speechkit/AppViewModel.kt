@@ -1530,7 +1530,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.Main) { unloadClip(deleteCache = false) }
                 dir.deleteRecursively()
                 var lastPct = -2
-                val res = YouTube.downloadMedia(ctx, url, q, File(dir, "src")) { p, _ ->
+                // Video and audio download one after the other; this keeps one bar that only goes up.
+                val yt = com.uni404.speechkit.jobs.YtProgress()
+                val res = YouTube.downloadMedia(ctx, url, q, File(dir, "src")) { _, line ->
+                    yt.feed(line)
+                    val p = yt.fraction
                     val pct = if (p <= 0f) -1 else (p * 100).toInt()
                     if (pct != lastPct) { lastPct = pct; ui { clipLoadProgress = if (pct < 0) -1f else pct / 100f } }
                 }
