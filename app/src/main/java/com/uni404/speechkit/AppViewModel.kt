@@ -1512,12 +1512,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var mediaDeleteAsk by mutableStateOf<android.content.IntentSender?>(null)
     private var mediaDeletePending: com.uni404.speechkit.data.MediaLibrary.Item? = null
 
-    fun setClipKeep(k: com.uni404.speechkit.data.ClipCache.Keep) {
+    fun chooseClipKeep(k: com.uni404.speechkit.data.ClipCache.Keep) {
         clipKeep = k; prefs.clipKeep = k
         refreshClipCache()
     }
 
-    fun setClipCacheGb(gb: Float) {
+    fun chooseClipCacheGb(gb: Float) {
         val v = gb.coerceIn(0.25f, 1000f)
         clipCacheGb = v; prefs.clipCacheGb = v
         refreshClipCache()

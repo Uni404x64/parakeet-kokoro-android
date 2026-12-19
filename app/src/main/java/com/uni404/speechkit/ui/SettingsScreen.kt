@@ -397,7 +397,7 @@ private fun ClipCacheSettings(vm: AppViewModel) {
     Muted("Keep loaded videos")
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         com.uni404.speechkit.data.ClipCache.Keep.entries.forEach { k ->
-            FilterChip(selected = vm.clipKeep == k, onClick = { vm.setClipKeep(k) }, label = { Text(k.label) })
+            FilterChip(selected = vm.clipKeep == k, onClick = { vm.chooseClipKeep(k) }, label = { Text(k.label) })
         }
     }
     Muted("Max size")
@@ -408,7 +408,7 @@ private fun ClipCacheSettings(vm: AppViewModel) {
         presets.forEach { gb ->
             FilterChip(
                 selected = !custom && vm.clipCacheGb == gb, enabled = !off,
-                onClick = { custom = false; vm.setClipCacheGb(gb) }, label = { Text("${gb.toInt()} GB") },
+                onClick = { custom = false; vm.chooseClipCacheGb(gb) }, label = { Text("${gb.toInt()} GB") },
             )
         }
         FilterChip(selected = custom, enabled = !off, onClick = { custom = true }, label = { Text("Custom") })
@@ -418,7 +418,7 @@ private fun ClipCacheSettings(vm: AppViewModel) {
             value = customText,
             onValueChange = { t ->
                 customText = t.filter { it.isDigit() || it == '.' }.take(6)
-                customText.toFloatOrNull()?.takeIf { it > 0f }?.let { vm.setClipCacheGb(it) }
+                customText.toFloatOrNull()?.takeIf { it > 0f }?.let { vm.chooseClipCacheGb(it) }
             },
             enabled = !off,
             singleLine = true,
