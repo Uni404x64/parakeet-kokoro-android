@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-87] - 2026-12-19
+
 ### Changed
 - **Clip's timeline works like a phone video editor.** The playhead stays in the middle and the strip slides under it: drag to scrub (with a glide when you let go), pinch to zoom around the playhead, tap to jump. A ruler with times sits on top, frames get sharper as you zoom in, and holding a trim handle near an edge slides the strip so you can drag it past the screen. Swipes on the timeline never switch tabs.
 - The zoom button jumps between the selection and the whole source; the nudge buttons moved under **Fine adjust**, closed until you need them.
@@ -254,7 +256,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-84...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-87...main
+[build-87]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-87
 [build-84]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-84
 [build-82]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-82
 [build-78]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-78
