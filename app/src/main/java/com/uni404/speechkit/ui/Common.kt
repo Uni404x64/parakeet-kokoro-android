@@ -65,9 +65,15 @@ fun pasteText(ctx: Context): String? {
 }
 
 fun shareText(ctx: Context, text: String) {
-    ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text)
-    }, "Share transcript"))
+    // A very long transcript can be too big for Android to pass to another app.
+    runCatching {
+        ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text)
+        }, "Share transcript"))
+    }.onFailure {
+        com.uni404.speechkit.CrashLog.error(ctx, "Share", it)
+        android.widget.Toast.makeText(ctx, "Too long to share this way. Copy it instead.", android.widget.Toast.LENGTH_LONG).show()
+    }
 }
 
 @Composable

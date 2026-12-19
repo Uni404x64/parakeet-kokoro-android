@@ -18,6 +18,24 @@ class SpeechKitApp : Application() {
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
+        com.uni404.speechkit.jobs.JobRunner.init(this)
+    }
+
+    companion object {
+        @Volatile private var engine: com.uni404.speechkit.engine.Engine? = null
+        @Volatile private var history: com.uni404.speechkit.data.History? = null
+
+        /** One Engine for the whole app, so the screen and background share actions never load Parakeet twice. */
+        fun engine(ctx: Context): com.uni404.speechkit.engine.Engine =
+            engine ?: synchronized(this) {
+                engine ?: com.uni404.speechkit.engine.Engine(ctx.applicationContext, com.uni404.speechkit.data.Prefs(ctx.applicationContext)).also { engine = it }
+            }
+
+        /** One History, so its file is only ever written under one lock. */
+        fun history(ctx: Context): com.uni404.speechkit.data.History =
+            history ?: synchronized(this) {
+                history ?: com.uni404.speechkit.data.History(ctx.applicationContext).also { history = it }
+            }
     }
 }
 

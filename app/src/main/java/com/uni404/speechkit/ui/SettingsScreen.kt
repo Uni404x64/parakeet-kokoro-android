@@ -34,6 +34,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -87,7 +88,7 @@ private fun parseHex(s: String): Long? {
     return if (t.length == 6) 0xFF000000L or n else n
 }
 
-private enum class Section(val label: String) { LOOK("Appearance"), ENGINE("Engine") }
+private enum class Section(val label: String) { LOOK("Appearance"), ENGINE("Engine"), SHARE("Share") }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,6 +116,7 @@ fun SettingsSheet(vm: AppViewModel, onDismiss: () -> Unit) {
                 when (section) {
                     Section.LOOK -> AppearanceSection(vm)
                     Section.ENGINE -> EngineSection(vm)
+                    Section.SHARE -> ShareSection()
                 }
                 Muted("Word pronunciations live in Speak: tap an underlined word, or open ⋮ > Pronunciations.")
                 Muted("You're on " + com.uni404.speechkit.buildLabel() + ". Release tags on GitHub use the same number (build-N).")
@@ -335,6 +337,7 @@ private fun EngineSection(vm: AppViewModel) {
         KokoroQuality(vm, locked)
         MicNoiseFilter(vm)
         BatteryRow()
+        UpdateRow()
         if (vm.downloading) DownloadRows(vm)
         vm.downloadError?.let { Text("Download stopped: $it", color = MaterialTheme.colorScheme.error) }
 
@@ -492,6 +495,99 @@ private fun LastCrash(vm: AppViewModel) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             androidx.compose.material3.TextButton(onClick = { copyText(ctx, trace); vm.toast = "Crash report copied" }) { Text("Copy crash report") }
             androidx.compose.material3.TextButton(onClick = { vm.clearLastCrash() }) { Text("Clear") }
+        }
+    }
+}
+
+/**
+ * Settings → Share: optional entries in Android's share sheet and text-selection menu. Each
+ * switch turns one entry on or off; all start off so the share sheet stays short.
+ */
+@Composable
+private fun ShareSection() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val states = remember {
+        androidx.compose.runtime.mutableStateMapOf<com.uni404.speechkit.jobs.ShareActions.Action, Boolean>().apply {
+            com.uni404.speechkit.jobs.ShareActions.Action.entries.forEach { put(it, com.uni404.speechkit.jobs.ShareActions.isOn(ctx, it)) }
+        }
+    }
+    // Background actions report through notifications, so ask for them when one is switched on.
+    val askNotifications = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) android.widget.Toast.makeText(ctx, "Without notifications, background actions open the app instead.", android.widget.Toast.LENGTH_LONG).show()
+    }
+    Panel {
+        SectionTitle("Share actions")
+        Muted("Extra entries for Android's share menu and the menu that appears when you select text. Switch on only the ones you use. A change can take a moment to show up in the share menu; close and reopen it if it doesn't.")
+        com.uni404.speechkit.jobs.ShareActions.Action.entries.forEach { a ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(a.title)
+                    Muted(a.description)
+                }
+                Switch(
+                    checked = states[a] == true,
+                    onCheckedChange = { on ->
+                        runCatching { com.uni404.speechkit.jobs.ShareActions.set(ctx, a, on) }
+                            .onSuccess { states[a] = on }
+                            .onFailure { e -> android.widget.Toast.makeText(ctx, "Couldn't change that: ${e.message}", android.widget.Toast.LENGTH_LONG).show() }
+                        if (on && a.background && android.os.Build.VERSION.SDK_INT >= 33 &&
+                            androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) !=
+                            android.content.pm.PackageManager.PERMISSION_GRANTED
+                        ) askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    },
+                )
+            }
+        }
+        Muted("Background actions run one at a time, up to 5 waiting. A notification shows progress with Cancel, and each result: transcripts go to History with Copy, Open and Share; MP3s go to Music/SpeechKit404, videos to Movies/SpeechKit404.")
+    }
+}
+
+/** Tap to ask GitHub whether a newer build is out. Never automatic, never installs. */
+@Composable
+private fun UpdateRow() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("You're on build ${com.uni404.speechkit.BuildConfig.BUILD_NUMBER}.") }
+    var page by remember { mutableStateOf<String?>(null) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("App updates")
+            Muted(status)
+        }
+        val url = page
+        if (url != null) {
+            androidx.compose.material3.TextButton(onClick = {
+                runCatching {
+                    ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                }.onFailure { status = "Couldn't open the browser." }
+            }) { Text("Open release") }
+        } else {
+            androidx.compose.material3.TextButton(enabled = !busy, onClick = {
+                busy = true
+                status = "Checking GitHub…"
+                scope.launch {
+                    val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching { com.uni404.speechkit.jobs.UpdateCheck.check(com.uni404.speechkit.BuildConfig.BUILD_NUMBER) }
+                    }
+                    busy = false
+                    r.onSuccess {
+                        when (it) {
+                            is com.uni404.speechkit.jobs.UpdateCheck.Result.UpToDate -> status = "Up to date (build ${it.build})."
+                            is com.uni404.speechkit.jobs.UpdateCheck.Result.Newer -> {
+                                status = "Build ${it.build} is out. Download the APK from its release page; it installs over this one."
+                                page = it.url
+                            }
+                        }
+                    }.onFailure {
+                        com.uni404.speechkit.CrashLog.error(ctx, "Update check", it)
+                        status = "Couldn't check: " + (if (it is java.io.IOException) "no connection to GitHub." else (it.message ?: "unknown error"))
+                    }
+                }
+            }) { Text(if (busy) "Checking…" else "Check for updates") }
         }
     }
 }

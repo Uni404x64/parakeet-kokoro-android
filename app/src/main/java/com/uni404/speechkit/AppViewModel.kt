@@ -102,9 +102,9 @@ private const val LIVE_QUEUE_SEC = 30
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val ctx get() = getApplication<Application>()
     val prefs = Prefs(app)
-    val history = History(app)
+    val history = SpeechKitApp.history(app)
     private val themeStore = ThemeStore(app)
-    val engine = Engine(app, prefs)
+    val engine = SpeechKitApp.engine(app)
 
     /**
      * Last line of defence for background work: anything a job didn't handle itself is logged
@@ -1266,6 +1266,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Re-read History (share actions add to it while the app is closed). */
+    fun refreshHistory() {
+        scope.launch(Dispatchers.IO) {
+            val items = runCatching { history.all() }.getOrNull() ?: return@launch
+            withContext(Dispatchers.Main) { historyItems = items }
+        }
+    }
+
+    /** A History entry to hand to Android's share sheet (from a notification's Share button). */
+    var shareRequest by mutableStateOf<String?>(null)
+
     fun deleteHistory(item: HistoryItem) = historyOp { history.delete(item.id) }
     fun clearHistory() = historyOp { history.clear() }
 
@@ -1337,8 +1348,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 intent.getStringExtra(SpeechForegroundService.EXTRA_MODE)
                     ?.let { m -> Mode.entries.firstOrNull { it.name == m } }?.let { mode = it }
             }
+            com.uni404.speechkit.jobs.JobRunner.ACTION_OPEN_HISTORY, com.uni404.speechkit.jobs.JobRunner.ACTION_SHARE_HISTORY -> {
+                // From a finished share-action notification: it carries only the History id.
+                val id = intent.getLongExtra(com.uni404.speechkit.jobs.JobRunner.EXTRA_HISTORY_ID, -1L)
+                val share = intent.action == com.uni404.speechkit.jobs.JobRunner.ACTION_SHARE_HISTORY
+                scope.launch(Dispatchers.IO) {
+                    val item = runCatching { history.all().firstOrNull { it.id == id } }.getOrNull()
+                    val items = runCatching { history.all() }.getOrDefault(emptyList())
+                    withContext(Dispatchers.Main) {
+                        historyItems = items
+                        when {
+                            item == null -> toast = "That transcript isn't in History any more."
+                            share -> shareRequest = item.text
+                            else -> loadHistoryText(item.text)
+                        }
+                    }
+                }
+            }
             Intent.ACTION_SEND -> {
                 val type = intent.type ?: ""
+                val direct = intent.getStringExtra(MainActivity.EXTRA_DIRECT)
+                if (direct == MainActivity.DIRECT_READ) {
+                    // Share action "Read aloud": into Speak and straight to reading.
+                    val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() } ?: return
+                    editStage(text)
+                    mode = Mode.SPEAK
+                    if (modelsReady) { if (speakState != SpeakState.IDLE) stopSpeak(); speak() }
+                    return
+                }
+                if (direct == MainActivity.DIRECT_CLIP && type.startsWith("text/")) {
+                    // Share action "Open in Clip": skip the Load / Transcribe question.
+                    val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
+                    ytUrl = com.uni404.speechkit.jobs.Links.youTubeUrl(text) ?: extractUrl(text)
+                    sharedLink = null
+                    mode = Mode.CLIP
+                    loadYouTubeClip()
+                    return
+                }
                 if (type.startsWith("text/")) {
                     val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
                     if (looksLikeYouTube(text)) {
@@ -1653,8 +1699,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun looksLikeYouTube(s: String) = Regex("(youtube\\.com|youtu\\.be)/", RegexOption.IGNORE_CASE).containsMatchIn(s)
-    private fun extractUrl(s: String) = Regex("https?://\\S+").find(s)?.value ?: s.trim()
+    private fun looksLikeYouTube(s: String) = com.uni404.speechkit.jobs.Links.looksLikeYouTube(s)
+    private fun extractUrl(s: String) = com.uni404.speechkit.jobs.Links.extractUrl(s)
 
     private fun displayName(uri: Uri): String = runCatching {
         ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
