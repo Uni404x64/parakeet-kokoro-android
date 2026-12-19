@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-63] - 2026-12-19
+
 ### Fixed
 - Builds 56 and 60 crashed as soon as they opened ("SpeechKit 404 closed because this app has a bug"). The new screen-off support checked what was running before the app had finished setting itself up. It now waits until setup is done, and a unit test keeps it that way.
 
@@ -189,7 +191,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-60...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-63...main
+[build-63]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-63
 [build-60]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-60
 [build-56]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-56
 [build-52]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-52
