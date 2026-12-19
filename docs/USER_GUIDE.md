@@ -156,6 +156,7 @@ A sheet with three sections, **Appearance**, **Engine** and **Share**, picked by
 - **CPU threads**: 1 to 8. 4 is a good default. More isn't always faster.
 - **NPU** (Snapdragon 8 Elite only): **NPU model pack** with **Download** / **Remove**, and **Use the NPU for transcription**. Shows the phone's chip. If the NPU fails, it says "NPU didn't start this session" and uses the CPU.
 - **Mic noise filter**: **Quiet room**, **Normal** or **Noisy room**, for how easily dictation's mic opens. Noisy room ignores fans, machinery and chatter. It applies from the next Start talking.
+- **Mic for dictation**: **Auto**, **Phone mic** (always the phone's own, even with a headset or USB-C hub plugged in) or **Bluetooth** (a connected headset's mic, at call quality). **Music and videos while dictating**: **Lower volume** (default), **Pause** or **Leave alone**. Both apply to Start talking and the Edge Drawer.
 - **Battery use**: says **Optimized** or **Unrestricted**. On Optimized, Android may slow long sessions with the screen off. **Open** takes you to the app's system page; tap Battery and pick Unrestricted.
 - **App updates**: **Check for updates** asks GitHub whether a newer build is out (only when you tap it). If one is, **Open release** opens its page in your browser; download the APK there and it installs over this one.
 - **YouTube downloader**: the installed yt-dlp version and an **Update** button. You rarely need it, because yt-dlp updates itself before YouTube downloads.
@@ -176,26 +177,36 @@ Background actions run one at a time, with up to 5 waiting; sharing a sixth says
 
 If something goes wrong, an action always ends with a notification that says why, instead of a progress bar that never finishes: a download that gets no data from YouTube for 2 minutes (5 minutes while the video is being finished) is stopped, anything running over 3 hours is stopped, a video too big for the free space is refused before it starts, and an action Android closed along with the app is reported the next time the app starts. **Cancel** on the progress notification stops it at once.
 
-### Voice keyboard (in Share)
+### Edge Drawer (in Share)
 
-A keyboard for other apps that's just a big mic button. It's off until you switch it on.
+A slim tab on the edge of the screen that sits over any app. It replaces the old voice keyboard, which is gone (if it was your keyboard, Android switches back to your normal one).
 
-1. Settings → Share → **Voice keyboard**: switch it on.
-2. If it says **Mic permission missing**, tap **Allow mic**.
-3. If it says **Not enabled in Android yet**, tap **Open** and turn on **SpeechKit 404 voice** in Android's keyboard list.
-4. When it says **Ready**, go to any text box and switch keyboards with the keyboard icon in the nav bar.
+**Turning it on** (once):
 
-On the keyboard:
+1. Settings → Share → **Edge Drawer** → **Open Accessibility**. Find **SpeechKit 404 Edge Drawer** (under Installed apps or Downloaded apps) and turn it on.
+2. Android 13 and later block this the first time for apps installed from a file, with "Restricted setting". Tap the switch once anyway, then go back to SpeechKit and tap **Open App info** → **⋮** (top right) → **Allow restricted settings**, confirm, and turn it on again in Accessibility.
+3. If it says **Mic permission missing**, tap **Allow mic**. The panel shows **On and running** when it's ready.
 
-- **Mic**: tap to talk. In **Tap to talk** mode, tap again and the text goes in. In **Continuous** mode, text goes in at each pause until you tap Stop.
-- **Status line** at the top: Ready, Listening, Transcribing, or what's wrong (mic held by another app, Parakeet busy with a share action, models not downloaded). When it says "Tap here", tapping opens the app.
-- **CPU / NPU** badge: where Parakeet runs.
-- Bottom row: **ABC** goes back to your other keyboard (hold it for the full list), **⌫** deletes (hold to repeat), **space**, **Undo** removes the last thing you dictated, and Enter matches the box (Send, Search, Go, Next or Done).
-- Spacing is automatic: no space at the start of a box or after a new line, one space after a word.
+**Tap the tab** to dictate. It lights up blue while a text box has focus and turns red while listening.
 
-Options under the switch: **Talk mode** (Tap to talk or Continuous) and **Return to previous keyboard after commit** (Tap to talk only). The keyboard uses Settings → Engine → Mic noise filter too.
+- If a normal text box is focused, the words go into it where the cursor is (a selection is replaced), with spaces added. Otherwise it's a **note**: when you stop, it's saved to History and copied (switch that off with **Copy notes when done**), and a **Copy | Continue | ×** strip shows; **Continue** adds more to the same note.
+- Where the words go is decided when you start and stays put, so tapping around other apps mid-note never moves it. The **Field / Note** chip on the pill flips it.
+- A small pill next to the tab shows what's been heard and a grey preview of what you're still saying, plus **Stop**.
+- If the text box goes away before the words get in, nothing is lost: they're saved as a note with Copy.
+- Password boxes are never touched.
+- Talk mode: **Tap to talk** (tap, talk, tap again; the text goes in when you stop and pauses to think never end it), **Hold to talk** (talk while holding the tab) or **Continuous** (the text goes in at each pause).
+- A "SpeechKit 404 is listening" notification with **Stop** shows while it listens.
 
-The mic is open only while the keyboard is on screen; hiding it stops and drops the current dictation. Parakeet stays loaded for about 2.5 minutes after you stop so the next dictation starts fast, then it's freed unless the app or a share action is using it.
+**Swipe the tab out** (toward the middle of the screen) for the transcript shelf, over the app you're in:
+
+- Top: **Mic** (dictates a note right in the drawer), **+ Clipboard** (adds what's on the clipboard to the shelf) and **×**. **Search** filters the list.
+- Cards are your History transcripts, pinned first then newest. Each shows a preview, when, how many words, and **Copy**. Tap a card to see all of it, then **Copy** (copies and closes), **Insert** (puts it in the text box that was focused when you opened the drawer), **Pin** and **Delete** (tap twice).
+
+**Drag the tab up or down** to move it. Settings → Share → Edge Drawer also sets the side, size and how visible it is when idle. **History keeps** sets how many transcripts History holds: **500**, **2,000** or **No limit** (the default); pinned ones are always kept.
+
+Things Android does that the app can't change: putting text in some web pages and custom boxes needs a paste, and Android 13 and later show their own "Copied" popup each time. + Clipboard briefly gives the drawer focus so Android lets it read the clipboard, which closes the other app's keyboard for a moment. If Android won't give the mic to the tab, SpeechKit opens an invisible screen for a split second to get it; if that fails too, the pill says so.
+
+Parakeet stays loaded for about 2.5 minutes after you stop so the next dictation starts fast, then it's freed unless the app or a share action is using it.
 
 ## "I can't find…"
 
@@ -203,6 +214,7 @@ The mic is open only while the keyboard is on screen; hiding it stops and drops 
 |---|---|
 | Paste button (Speak) | Under the Speak text box, the clipboard icon |
 | Paste button (YouTube) | Clip → the clipboard icon inside the YouTube link box |
+| Dictate into any app | The Edge Drawer tab (turn it on in Settings → Share → Edge Drawer) |
 | Voice picker | Speak → the voice chip, top left of the card |
 | Speed | Speak → the speed chip ("1.00x") next to the voice |
 | Save as MP3 / M4A / WAV | Speak → **Save file** → pick the format |
