@@ -609,10 +609,10 @@ class SpeechKitEdgeService : AccessibilityService() {
             return super.dispatchKeyEvent(event)
         }
 
-        @SuppressLint("ClickableViewAccessibility")
-        override fun onTouchEvent(event: MotionEvent): Boolean {
+        // Caught before the content sees it: an outside tap carries no position, so it could land on the cards.
+        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
             if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) { closeDrawer(); return true }
-            return super.onTouchEvent(event)
+            return super.dispatchTouchEvent(event)
         }
     }
 

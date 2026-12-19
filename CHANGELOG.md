@@ -4,6 +4,17 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+- **Edge Drawer** (Settings → Share): a slim tab on the screen edge, over any app. Tap it to dictate with Parakeet into the text box you're in, where the cursor is, or into a note that's saved to History and copied when no text box is focused. A pill shows the words as they come, with a grey preview of what you're still saying and a Field / Note switch. Swipe the tab out for the transcript shelf: search, + Clipboard, pin, copy, or insert into the text box. Tap to talk, Hold to talk or Continuous. Setup walks you through Android's Accessibility settings, including the one-time "Allow restricted settings" step for apps installed from a file.
+- Settings → Engine: **Mic for dictation** (Auto, Phone mic, Bluetooth) and **Music and videos while dictating** (lower, pause, leave alone), for Start talking and the Edge Drawer.
+- History entries can be pinned (from the Edge Drawer). Pinned ones stay through Clear all and the limit.
+
+### Changed
+- History no longer stops at 500 transcripts; set a limit in Settings → Share → Edge Drawer → History keeps.
+
+### Removed
+- The Voice keyboard. If it was your keyboard, Android switches back to your normal one. The Edge Drawer replaces it.
+
 ## [build-87] - 2026-12-19
 
 ### Changed
