@@ -58,7 +58,7 @@ Everything happens on one screen.
 ### Clip: cut parts out of a video or audio file
 
 1. Paste a YouTube link (pick 1080p, 720p, Best or Audio only) and tap **Load**, or tap **Pick a file** for something on your phone.
-2. Drag the two handles on the timeline to choose a part. Play, loop and the nudge buttons help you land it exactly. The status strip says "Silence here · clean cut" when the playhead is on a quiet spot.
+2. Drag the two handles on the timeline to choose a part. Drag the strip to scrub and pinch to zoom; Play, Loop and **Fine adjust** help you land it exactly. The status strip says "Silence here · clean cut" when the playhead is on a quiet spot.
 3. Tap **Save clip** to save that part as MP4, MP3, M4A or WAV, in Movies/SpeechKit404 or Music/SpeechKit404. The source stays loaded, so you can keep cutting more parts.
 4. Use **+ Mark** to collect several parts, then **Export all** to save them as separate files or one joined file.
 5. **Transcribe** turns the selected part into text (hold it to transcribe the whole thing). You can also tap **Transcribe** right after pasting a link, without loading the video.
