@@ -87,7 +87,7 @@ private fun parseHex(s: String): Long? {
     return if (t.length == 6) 0xFF000000L or n else n
 }
 
-private enum class Section(val label: String) { LOOK("Appearance"), ENGINE("Engine") }
+private enum class Section(val label: String) { LOOK("Appearance"), ENGINE("Engine"), SHARE("Share") }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,6 +115,7 @@ fun SettingsSheet(vm: AppViewModel, onDismiss: () -> Unit) {
                 when (section) {
                     Section.LOOK -> AppearanceSection(vm)
                     Section.ENGINE -> EngineSection(vm)
+                    Section.SHARE -> ShareSection()
                 }
                 Muted("Word pronunciations live in Speak: tap an underlined word, or open ⋮ > Pronunciations.")
                 Muted("You're on " + com.uni404.speechkit.buildLabel() + ". Release tags on GitHub use the same number (build-N).")
@@ -493,6 +494,51 @@ private fun LastCrash(vm: AppViewModel) {
             androidx.compose.material3.TextButton(onClick = { copyText(ctx, trace); vm.toast = "Crash report copied" }) { Text("Copy crash report") }
             androidx.compose.material3.TextButton(onClick = { vm.clearLastCrash() }) { Text("Clear") }
         }
+    }
+}
+
+/**
+ * Settings → Share: optional entries in Android's share sheet and text-selection menu. Each
+ * switch turns one entry on or off; all start off so the share sheet stays short.
+ */
+@Composable
+private fun ShareSection() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val states = remember {
+        androidx.compose.runtime.mutableStateMapOf<com.uni404.speechkit.jobs.ShareActions.Action, Boolean>().apply {
+            com.uni404.speechkit.jobs.ShareActions.Action.entries.forEach { put(it, com.uni404.speechkit.jobs.ShareActions.isOn(ctx, it)) }
+        }
+    }
+    // Background actions report through notifications, so ask for them when one is switched on.
+    val askNotifications = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) android.widget.Toast.makeText(ctx, "Without notifications, background actions open the app instead.", android.widget.Toast.LENGTH_LONG).show()
+    }
+    Panel {
+        SectionTitle("Share actions")
+        Muted("Extra entries for Android's share menu and the menu that appears when you select text. Switch on only the ones you use. A change can take a moment to show up in the share menu; close and reopen it if it doesn't.")
+        com.uni404.speechkit.jobs.ShareActions.Action.entries.forEach { a ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(a.title)
+                    Muted(a.description)
+                }
+                Switch(
+                    checked = states[a] == true,
+                    onCheckedChange = { on ->
+                        runCatching { com.uni404.speechkit.jobs.ShareActions.set(ctx, a, on) }
+                            .onSuccess { states[a] = on }
+                            .onFailure { e -> android.widget.Toast.makeText(ctx, "Couldn't change that: ${e.message}", android.widget.Toast.LENGTH_LONG).show() }
+                        if (on && a.background && android.os.Build.VERSION.SDK_INT >= 33 &&
+                            androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) !=
+                            android.content.pm.PackageManager.PERMISSION_GRANTED
+                        ) askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    },
+                )
+            }
+        }
+        Muted("Background actions run one at a time, up to 5 waiting. A notification shows progress with Cancel, and each result: transcripts go to History with Copy, Open and Share; MP3s go to Music/SpeechKit404, videos to Movies/SpeechKit404.")
     }
 }
 
