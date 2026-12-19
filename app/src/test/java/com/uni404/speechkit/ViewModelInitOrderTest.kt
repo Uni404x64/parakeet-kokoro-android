@@ -27,7 +27,7 @@ class ViewModelInitOrderTest {
             val body = src.substring(m.range.first, src.indexOf("\n    }\n", m.range.first))
             assertTrue(
                 "an early init block launches on viewModelScope's immediate dispatcher",
-                !Regex("""viewModelScope\.launch \{|viewModelScope\.launch\(\)""").containsMatchIn(body),
+                !Regex("""(?:viewModelScope|\bscope)\.launch(?: \{|\(\))""").containsMatchIn(body),
             )
         }
     }
