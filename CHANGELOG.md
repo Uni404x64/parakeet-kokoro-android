@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-71] - 2026-12-19
+
 ### Added
 - Share actions (Settings → Share, all off until you switch them on):
   - **Transcribe**, **Save as MP3** and **Save video** from the share menu run in the background, so you stay in YouTube or wherever you were. They run one at a time with up to 5 waiting, show progress with Cancel, and each result gets its own notification (transcripts: Copy, Open, Share; also saved to History).
@@ -208,7 +210,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-66...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-71...main
+[build-71]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-71
 [build-66]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-66
 [build-63]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-63
 [build-60]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-60
