@@ -38,13 +38,38 @@ object SessionWork {
         val micSilenced: Boolean = false,
         /** 0..100 for the download notification, or -1 while unknown. */
         val downloadPct: Int = -1,
+        /** Share-action jobs waiting or running (from JobRunner, not the view model). */
+        val jobs: Int = 0,
+        /** Like "Transcribing 2 of 3 · title". */
+        val jobLabel: String? = null,
+        /** 0..100 for the running job, or -1 while unknown. */
+        val jobPct: Int = -1,
+        /** The running job transcribes or converts (mediaProcessing) rather than only downloads (dataSync). */
+        val jobProcessing: Boolean = false,
     ) {
-        val any get() = mic || play || download
+        val any get() = mic || play || download || jobs > 0
         val canStop get() = mic || play
     }
 
     private val _state = MutableStateFlow(Work())
     val state: StateFlow<Work> = _state
+    // The view model's part and the background jobs' part, merged into [state].
+    private var appPart = Work()
+    private var jobPart = Work()
+
+    @Synchronized
+    private fun publish() {
+        _state.value = appPart.copy(
+            jobs = jobPart.jobs, jobLabel = jobPart.jobLabel, jobPct = jobPart.jobPct, jobProcessing = jobPart.jobProcessing,
+        )
+    }
+
+    /** From JobRunner: the share-action queue changed. It never starts the service (the router does). */
+    @Synchronized
+    fun updateJobs(jobs: Int, label: String?, pct: Int, processing: Boolean) {
+        jobPart = Work(jobs = jobs, jobLabel = label, jobPct = pct, jobProcessing = processing)
+        publish()
+    }
 
     /** The notification's Stop button. Set by the view model. */
     @Volatile var onStop: (() -> Unit)? = null
@@ -54,8 +79,10 @@ object SessionWork {
     /** Set by MainActivity: a session only ever starts the service from the screen (Android's rule for the mic). */
     @Volatile var appVisible = false
 
+    @Synchronized
     fun update(ctx: Context, w: Work) {
-        _state.value = w
+        appPart = w
+        publish()
         if (w.any && appVisible && !SpeechForegroundService.running) {
             runCatching {
                 ContextCompat.startForegroundService(ctx, Intent(ctx, SpeechForegroundService::class.java))
@@ -91,6 +118,15 @@ class SpeechForegroundService : Service() {
         if (intent?.action == ACTION_STOP) {
             SessionWork.onStop?.invoke()
             return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_CANCEL_JOBS) {
+            com.uni404.speechkit.jobs.JobRunner.cancelAll()
+            return START_NOT_STICKY
+        }
+        if (intent?.action == com.uni404.speechkit.jobs.JobRunner.ACTION_ENQUEUE) {
+            // From the share router: the intent carries the link or the file (with a read grant
+            // that lasts while this service runs). JobRunner copies a file right away.
+            com.uni404.speechkit.jobs.JobRunner.enqueue(this, intent)
         }
         started = true
         val w = SessionWork.state.value
@@ -135,6 +171,12 @@ class SpeechForegroundService : Service() {
         var t = 0
         if (w.mic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) t = t or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         if (w.play) t = t or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        if (t == 0 && w.jobs > 0) {
+            // Transcribing or converting is media processing (Android 15+); a plain download,
+            // or any job on older Android, is dataSync.
+            t = if (w.jobProcessing && Build.VERSION.SDK_INT >= 35) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
+            else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        }
         if (t == 0 && w.download) t = ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
         return t
     }
@@ -181,13 +223,16 @@ class SpeechForegroundService : Service() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         // Swiped out of Recents: save the transcript so far, stop everything, leave nothing running.
         runCatching { SessionWork.onTaskRemoved?.invoke() }
-        shutdown()
+        // Share-action jobs were started from another app and don't belong to the swiped task:
+        // they finish, and the service stops by itself after them.
+        if (SessionWork.state.value.jobs == 0) shutdown()
         super.onTaskRemoved(rootIntent)
     }
 
     /** Android 15 time limit (dataSync only, since that's the only time-limited type here). */
     override fun onTimeout(startId: Int, fgsType: Int) {
         Log.w("SpeechKit", "foreground service timed out for type $fgsType")
+        com.uni404.speechkit.jobs.JobRunner.cancelAll("Android's daily background time limit was reached")
         shutdown()
     }
 
@@ -213,7 +258,7 @@ class SpeechForegroundService : Service() {
     }
 
     private fun notification(w: SessionWork.Work): Notification {
-        val mode = if (w.mic) Mode.TEXT else Mode.SPEAK
+        val mode = if (w.mic || (w.jobs > 0 && !w.play)) Mode.TEXT else Mode.SPEAK
         val open = PendingIntent.getActivity(
             this, 1,
             Intent(this, MainActivity::class.java)
@@ -221,17 +266,21 @@ class SpeechForegroundService : Service() {
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val jobsOnly = w.jobs > 0 && !w.canStop && !w.download
         val title = when {
             w.mic && w.micSilenced -> "Mic paused by a call or another app"
             w.mic && w.play -> "Listening… and reading aloud"
             w.mic -> "Listening…"
             w.play -> "Reading aloud…"
-            else -> "Downloading models…"
+            w.download -> "Downloading models…"
+            else -> w.jobLabel ?: "Working…"
         }
         val text = when {
             w.mic && w.micSilenced -> "Dictation carries on when the mic is free again."
             w.download && w.downloadPct >= 0 -> "Model download ${w.downloadPct}%"
             w.download && !w.canStop -> "Keeps going with the screen off."
+            jobsOnly -> if (w.jobPct >= 0) "${w.jobPct}%" else "You can keep using other apps."
+            w.jobs > 0 -> w.jobLabel
             else -> null
         }
         val b = NotificationCompat.Builder(this, CHANNEL)
@@ -249,12 +298,20 @@ class SpeechForegroundService : Service() {
             .setUsesChronometer(true)
         if (text != null) b.setContentText(text)
         if (w.download && !w.canStop) b.setProgress(100, w.downloadPct.coerceAtLeast(0), w.downloadPct < 0)
+        else if (jobsOnly) b.setProgress(100, w.jobPct.coerceAtLeast(0), w.jobPct < 0)
         if (w.canStop) {
             val stop = PendingIntent.getService(
                 this, 2, Intent(this, SpeechForegroundService::class.java).setAction(ACTION_STOP),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             b.addAction(0, "Stop", stop)
+        }
+        if (w.jobs > 0) {
+            val cancel = PendingIntent.getService(
+                this, 3, Intent(this, SpeechForegroundService::class.java).setAction(ACTION_CANCEL_JOBS),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            b.addAction(0, if (w.jobs > 1) "Cancel all" else "Cancel", cancel)
         }
         return b.build()
     }
@@ -264,6 +321,7 @@ class SpeechForegroundService : Service() {
         const val CHANNEL = "sessions"
         const val NOTIF_ID = 404
         const val ACTION_STOP = "com.uni404.speechkit.STOP_SESSION"
+        const val ACTION_CANCEL_JOBS = "com.uni404.speechkit.CANCEL_JOBS"
         const val ACTION_OPEN = "com.uni404.speechkit.OPEN_SESSION"
         const val EXTRA_MODE = "mode"
     }
