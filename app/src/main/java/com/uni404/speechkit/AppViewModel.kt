@@ -129,6 +129,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return buildString {
             appendLine("SpeechKit 404 · build ${BuildConfig.BUILD_NUMBER} · ${BuildConfig.GIT_SHA}")
             appendLine("Phone: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT}), SoC ${if (android.os.Build.VERSION.SDK_INT >= 31) android.os.Build.SOC_MODEL else "?"}")
+            lastCrash?.lineSequence()?.firstOrNull()?.let { appendLine("Last crash: $it (full trace in Settings)") }
             appendLine("Mode: ${mode.label}; source: ${t.source.value}")
             appendLine("Input: %.1f dBFS, pitch %s".format(t.db.floatValue, if (t.pitchHz.floatValue > 0f) "%.0f Hz".format(t.pitchHz.floatValue) else "none"))
             appendLine("Mic: ${t.micName ?: "not recording"}")
@@ -153,6 +154,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var savedThemes by mutableStateOf(themeStore.saved())
         private set
     var toast by mutableStateOf<String?>(null)
+    /** Stack trace of the last crash, if the app crashed since it was last cleared. */
+    var lastCrash by mutableStateOf(CrashLog.read(app))
+        private set
+    fun clearLastCrash() { CrashLog.clear(ctx); lastCrash = null }
     var transcriptView by mutableStateOf(0) // 0 plain, 1 paragraphs, 2 timestamps
         private set
     fun setView(i: Int) { transcriptView = i; syncStage() }
@@ -286,13 +291,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             ClipTools.cacheDir(ctx).deleteRecursively()
             val items = history.all()
             withContext(Dispatchers.Main) { historyItems = items }
-        }
-        // Keep dictation, read-aloud and downloads alive with the screen off: publish what's
-        // running; the foreground service follows it and stops as soon as nothing is.
-        SessionWork.onStop = { ui { stopEverythingAudible() } }
-        SessionWork.onTaskRemoved = { onSwipedAway() }
-        viewModelScope.launch {
-            androidx.compose.runtime.snapshotFlow { sessionWork() }.collect { SessionWork.update(ctx, it) }
         }
     }
 
@@ -1216,7 +1214,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun addHistory(kind: String, title: String, text: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            history.add(kind, title, text)
+            runCatching { history.add(kind, title, text) }.onFailure { e -> ui { toast = "Couldn't save to History: ${e.message}" } }
             val items = history.all()
             withContext(Dispatchers.Main) { historyItems = items }
         }
@@ -1224,7 +1222,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun historyOp(op: () -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            op()
+            runCatching { op() }.onFailure { e -> ui { toast = "Couldn't update History: ${e.message}" } }
             val items = history.all()
             withContext(Dispatchers.Main) { historyItems = items }
         }
@@ -1623,6 +1621,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         releaseWavPlayer()
         clipPlayer?.release()
         super.onCleared()
+    }
+
+    // Must stay the LAST block in this class. viewModelScope runs on Dispatchers.Main.immediate,
+    // so a launch inside an init block starts at once, while the view model is still being
+    // built: any property declared below it is still null then. Build 56 had this wiring in
+    // the first init block, which read speakState, downloading and the live state before they
+    // existed and crashed the app on every launch. Down here everything above is ready, and
+    // the extra Dispatchers.Main hop defers the first read until construction has finished.
+    init {
+        // Keep dictation, read-aloud and downloads alive with the screen off: publish what's
+        // running; the foreground service follows it and stops as soon as nothing is.
+        SessionWork.onStop = { ui { stopEverythingAudible() } }
+        SessionWork.onTaskRemoved = { onSwipedAway() }
+        viewModelScope.launch(Dispatchers.Main) {
+            androidx.compose.runtime.snapshotFlow { sessionWork() }.collect { SessionWork.update(ctx, it) }
+        }
     }
 }
 
