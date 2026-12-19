@@ -51,9 +51,12 @@ object SessionWork {
     /** The app was swiped out of Recents: save what's in progress, then stop. */
     @Volatile var onTaskRemoved: (() -> Unit)? = null
 
+    /** Set by MainActivity: a session only ever starts the service from the screen (Android's rule for the mic). */
+    @Volatile var appVisible = false
+
     fun update(ctx: Context, w: Work) {
         _state.value = w
-        if (w.any && !SpeechForegroundService.running) {
+        if (w.any && appVisible && !SpeechForegroundService.running) {
             runCatching {
                 ContextCompat.startForegroundService(ctx, Intent(ctx, SpeechForegroundService::class.java))
             }.onFailure { Log.w("SpeechKit", "foreground service didn't start", it) }
@@ -91,8 +94,15 @@ class SpeechForegroundService : Service() {
         }
         started = true
         val w = SessionWork.state.value
-        if (w.any) render(w, force = true)
-        else {
+        if (w.any) {
+            // Android kills the whole app if startForeground() never happens after
+            // startForegroundService(). If the real types are refused, satisfy that rule with
+            // the least demanding type and step aside; the work itself carries on in the app.
+            if (!render(w, force = true)) {
+                goForeground(notification(w), dataSyncType())
+                shutdown()
+            }
+        } else {
             // Everything ended between the start request and now. Android still requires one
             // startForeground() after startForegroundService(), so post briefly and leave.
             goForeground(notification(SessionWork.Work(download = true)), dataSyncType())
@@ -101,19 +111,22 @@ class SpeechForegroundService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun render(w: SessionWork.Work, force: Boolean = false) {
-        if (!w.any) { shutdown(); return }
+    /** Shows [w]; returns false only if a forced startForeground() was refused. */
+    private fun render(w: SessionWork.Work, force: Boolean = false): Boolean {
+        if (!w.any) { shutdown(); return true }
         val kind = (if (w.mic) 1 else 0) or (if (w.play) 2 else 0) or (if (w.download) 4 else 0)
         val oldKind = (if (startedFor.mic) 1 else 0) or (if (startedFor.play) 2 else 0) or (if (startedFor.download) 4 else 0)
         if (startedAt == 0L || kind != oldKind) startedAt = System.currentTimeMillis()
         val n = notification(w)
         val t = typesFor(w)
+        var ok = true
         if (force || t != types) {
             // A new set of jobs: tell Android exactly which kinds of work are running.
-            if (!goForeground(n, t)) notify(n)
+            if (!goForeground(n, t)) { notify(n); if (force) ok = false }
         } else notify(n)
         startedFor = w
-        holdWakeLock()
+        if (ok) holdWakeLock()
+        return ok
     }
 
     /** Only the types that are active; dataSync is never mixed in with recording or playback. */
