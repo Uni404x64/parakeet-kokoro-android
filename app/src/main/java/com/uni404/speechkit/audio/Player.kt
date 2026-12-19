@@ -68,6 +68,10 @@ class Player(ctx: Context, private val sampleRate: Int, private val tel: Telemet
         .setTransferMode(AudioTrack.MODE_STREAM)
         .build()
 
+    /** Set if playback stopped because the audio output failed. */
+    @Volatile var failure: Exception? = null
+        private set
+
     private val thread = Thread {
         am.requestAudioFocus(focus)
         track.play()
@@ -91,6 +95,11 @@ class Player(ctx: Context, private val sampleRate: Int, private val tel: Telemet
             if (!stopped) drain()
             tel?.end(Telemetry.Source.KOKORO)
         } catch (_: InterruptedException) {
+        } catch (e: Exception) {
+            // The audio output went away (device change, dead track): stop this playback
+            // instead of taking the app down with the playback thread.
+            failure = e
+            android.util.Log.w("SpeechKit", "playback stopped", e)
         } finally {
             runCatching { track.stop() }
             track.release()

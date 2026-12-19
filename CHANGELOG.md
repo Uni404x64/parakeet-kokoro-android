@@ -4,6 +4,10 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+- Error handling where outside things can fail: files, the mic, playback, the clip player, model downloads, yt-dlp and background jobs. When one fails, the app now shows a short message and keeps running instead of closing. Each failure is also logged, and Copy diagnostics includes the last few.
+- The mic now says plainly when another app is holding it, instead of recording silence.
+
 ## [build-63] - 2026-12-19
 
 ### Fixed

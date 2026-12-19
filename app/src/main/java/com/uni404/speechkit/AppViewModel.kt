@@ -52,6 +52,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
@@ -105,8 +106,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val themeStore = ThemeStore(app)
     val engine = Engine(app, prefs)
 
+    /**
+     * Last line of defence for background work: anything a job didn't handle itself is logged
+     * for diagnostics and shown as a short message instead of closing the app.
+     */
+    private val errors = kotlinx.coroutines.CoroutineExceptionHandler { _, e -> reportError("Background task", e) }
+    /** viewModelScope plus [errors]; every job in this class starts here. */
+    private val scope: kotlinx.coroutines.CoroutineScope get() = viewModelScope + errors
+
+    /** Log a handled failure for Copy diagnostics and, unless [quiet], tell the user in one line. */
+    fun reportError(where: String, e: Throwable, message: String? = null, quiet: Boolean = false) {
+        if (e is CancellationException) return
+        CrashLog.error(ctx, where, e)
+        if (!quiet) ui { toast = message ?: "$where failed: ${e.message?.take(120) ?: e.javaClass.simpleName}" }
+    }
+
     /** Run on the main thread (state writes from worker threads go through here). */
-    private fun ui(block: () -> Unit) { viewModelScope.launch(Dispatchers.Main) { block() } }
+    private fun ui(block: () -> Unit) { scope.launch(Dispatchers.Main) { block() } }
 
     // ------------------------------------------------------------ general
     var mode by mutableStateOf(Mode.SPEAK)
@@ -130,6 +146,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             appendLine("SpeechKit 404 · build ${BuildConfig.BUILD_NUMBER} · ${BuildConfig.GIT_SHA}")
             appendLine("Phone: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT}), SoC ${if (android.os.Build.VERSION.SDK_INT >= 31) android.os.Build.SOC_MODEL else "?"}")
             lastCrash?.lineSequence()?.firstOrNull()?.let { appendLine("Last crash: $it (full trace in Settings)") }
+            CrashLog.recentErrors(ctx).takeIf { it.isNotEmpty() }?.let { e -> appendLine("Recent handled errors:"); e.forEach { appendLine("  $it") } }
             appendLine("Mode: ${mode.label}; source: ${t.source.value}")
             appendLine("Input: %.1f dBFS, pitch %s".format(t.db.floatValue, if (t.pitchHz.floatValue > 0f) "%.0f Hz".format(t.pitchHz.floatValue) else "none"))
             appendLine("Mic: ${t.micName ?: "not recording"}")
@@ -189,7 +206,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun flash(msg: String) {
         pillFlash = msg
         flashJob?.cancel()
-        flashJob = viewModelScope.launch { kotlinx.coroutines.delay(5000); pillFlash = null }
+        flashJob = scope.launch { kotlinx.coroutines.delay(5000); pillFlash = null }
     }
 
     /** Text for the top status pill while something runs, or null when idle. */
@@ -285,10 +302,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             prefs.npuStarting = false
             prefs.npuCrashed = true
         }
-        viewModelScope.launch(Dispatchers.IO) {
-            Models.cleanLeftovers(ctx)
+        scope.launch(Dispatchers.IO) {
+            runCatching { Models.cleanLeftovers(ctx) }.onFailure { reportError("Cleanup", it, quiet = true) }
             // A Clip download from a past run can't be reopened, so free the space.
-            ClipTools.cacheDir(ctx).deleteRecursively()
+            runCatching { ClipTools.cacheDir(ctx).deleteRecursively() }
             val items = history.all()
             withContext(Dispatchers.Main) { historyItems = items }
         }
@@ -399,7 +416,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         downloadError = null
         downloadProgress.clear()
         packs.forEach { downloadProgress.add(DownloadRow(it.title, "Waiting", 0f)) }
-        viewModelScope.launch(Dispatchers.IO) {
+        scope.launch(Dispatchers.IO) {
             var ok = false
             try {
                 packs.forEachIndexed { i, p ->
@@ -413,6 +430,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 ok = true
             } catch (t: Throwable) {
+                if (t !is CancellationException) CrashLog.error(ctx, "Model download", t)
                 withContext(Dispatchers.Main) { downloadError = t.message ?: t.toString() }
             } finally {
                 val installed = Models.isInstalled(ctx, Models.PARAKEET_NPU_SM8750)
@@ -460,7 +478,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         scanJob?.cancel()
         val text = speakText
         val british = Voices.byId(voiceId).british
-        scanJob = viewModelScope.launch(Dispatchers.Default) {
+        scanJob = scope.launch(Dispatchers.Default) {
             kotlinx.coroutines.delay(delayMs)
             if (text.isBlank()) { ui { unknownWords.clear(); guessedWords.clear() }; return@launch }
             val r = runCatching { engine.textPrep.prepare(text, british) }.getOrNull() ?: return@launch
@@ -537,7 +555,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (wavPosMs >= wavDurMs - 50) { mp.seekTo(0); wavPosMs = 0 }
         mp.start(); wavPlaying = true
         wavTick?.cancel()
-        wavTick = viewModelScope.launch {
+        wavTick = scope.launch {
             while (true) { wavPlayer?.let { if (it.isPlaying) wavPosMs = it.currentPosition }; kotlinx.coroutines.delay(200) }
         }
     }
@@ -590,7 +608,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val speedNow = speed
         val wavKey = audioKey(text, voice.sid, speedNow)
         if (kind != RunKind.SAMPLE) releaseWavPlayer() else pauseWav()
-        speakJob = viewModelScope.launch(Dispatchers.Default) {
+        speakJob = scope.launch(Dispatchers.Default) {
             var wav: WavWriter? = null
             var p: Player? = null
             var generationDone = false
@@ -607,6 +625,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         withContext(Dispatchers.Main) { if (myId == runId) player = pl }
                         pl.onFocusPause = { mine { if (player === pl) speakState = SpeakState.PAUSED } }
                         pl.onFinished = {
+                            pl.failure?.let { reportError("Playback", it, "Playback stopped: the audio output failed. Tap Read it to try again.") }
                             mine {
                                 if (player === pl) {
                                     player = null
@@ -676,6 +695,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     if (!keep && kind == RunKind.FILE) pendingSave = false
                 }
             } catch (t: Throwable) {
+                if (t !is CancellationException) CrashLog.error(ctx, "Kokoro speech", t)
                 runCatching { wav?.close() }
                 wav?.file?.delete()
                 p?.stop()
@@ -756,7 +776,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val f = lastWav ?: return
         val fmt = saveFormat
         saving = true
-        viewModelScope.launch(Dispatchers.IO) {
+        scope.launch(Dispatchers.IO) {
             val msg = runCatching { Exporter.export(ctx, f, fmt, dest); "Saved ${fmt.label}" }
                 .getOrElse { "Couldn't save: ${it.message?.take(200)}" }
             withContext(Dispatchers.Main) { saving = false; toast = msg }
@@ -767,12 +787,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var customLexicon by mutableStateOf("")
         private set
 
-    fun loadCustomLexicon() { viewModelScope.launch(Dispatchers.IO) { val t = engine.textPrep.customText(); withContext(Dispatchers.Main) { customLexicon = t } } }
+    fun loadCustomLexicon() {
+        scope.launch(Dispatchers.IO) {
+            val t = runCatching { engine.textPrep.customText() }
+                .getOrElse { reportError("Loading pronunciations", it, "Couldn't read your pronunciations"); return@launch }
+            withContext(Dispatchers.Main) { customLexicon = t }
+        }
+    }
 
     fun saveCustomLexicon(text: String) {
         customLexicon = text
-        viewModelScope.launch(Dispatchers.IO) {
-            engine.textPrep.saveCustom(text)
+        scope.launch(Dispatchers.IO) {
+            runCatching { engine.textPrep.saveCustom(text) }
+                .onFailure { reportError("Saving pronunciations", it, "Couldn't save pronunciations: ${it.message}"); return@launch }
             withContext(Dispatchers.Main) { toast = "Pronunciations saved"; scanWords(0) }
         }
     }
@@ -780,9 +807,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun addSoundsLike(word: String, soundsLike: String) {
         if (word.isBlank() || soundsLike.isBlank()) return
         unknownWords.removeAll { it.equals(word, true) }; guessedWords.removeAll { it.equals(word, true) }
-        viewModelScope.launch(Dispatchers.IO) {
-            engine.textPrep.addSoundsLike(word.trim(), soundsLike.trim())
-            val t = engine.textPrep.customText()
+        scope.launch(Dispatchers.IO) {
+            val t = runCatching {
+                engine.textPrep.addSoundsLike(word.trim(), soundsLike.trim())
+                engine.textPrep.customText()
+            }.getOrElse { reportError("Saving pronunciation", it, "Couldn't save that pronunciation: ${it.message}"); return@launch }
             withContext(Dispatchers.Main) { customLexicon = t; toast = "Kokoro will say \"$word\" like \"$soundsLike\"" }
         }
     }
@@ -798,7 +827,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         files.title = displayName(uri)
         startSource(TextSource.FILE)
         files.phase = "Loading Parakeet…"
-        filesJob = viewModelScope.launch(Dispatchers.Default) {
+        filesJob = scope.launch(Dispatchers.Default) {
             runTranscription(files, "file") { tr, isCancelled, progress ->
                 AudioDecoder.decode(
                     ctx, uri,
@@ -828,7 +857,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         startSource(TextSource.YOUTUBE)
         yt.phase = if (YouTube.isReady) "Fetching video info…" else "Setting up the YouTube downloader (first time only, a few seconds)…"
         ytCancelled = false
-        ytJob = viewModelScope.launch(Dispatchers.Default) {
+        ytJob = scope.launch(Dispatchers.Default) {
             var file: File? = null
             try {
                 var lastPct = -2
@@ -872,6 +901,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     ) { tr.accept(it) }
                 }
             } catch (t: Throwable) {
+                if (t !is CancellationException) CrashLog.error(ctx, "YouTube transcript", t)
                 withContext(Dispatchers.Main + NonCancellable) {
                     yt.running = false
                     yt.error = if (ytCancelled || t is CancellationException) "Cancelled"
@@ -887,14 +917,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearYouTube() { if (!yt.running) { yt.reset(); ytUrl = "" } }
 
-    fun refreshYtVersion() { viewModelScope.launch(Dispatchers.IO) { val v = YouTube.version(ctx); withContext(Dispatchers.Main) { ytVersion = v } } }
+    fun refreshYtVersion() {
+        scope.launch(Dispatchers.IO) {
+            val v = runCatching { YouTube.version(ctx) }.getOrElse { reportError("Reading yt-dlp version", it, quiet = true); return@launch }
+            withContext(Dispatchers.Main) { ytVersion = v }
+        }
+    }
 
     fun updateYtDlp() {
         if (ytUpdating) return
         ytUpdating = true
-        viewModelScope.launch(Dispatchers.IO) {
-            val msg = runCatching { YouTube.update(ctx) }.getOrElse { "Update failed: ${it.message}" }
-            val v = YouTube.version(ctx)
+        scope.launch(Dispatchers.IO) {
+            val msg = runCatching { YouTube.update(ctx) }.getOrElse { CrashLog.error(ctx, "yt-dlp update", it); "Update failed: ${it.message}" }
+            val v = runCatching { YouTube.version(ctx) }.getOrDefault(ytVersion)
             withContext(Dispatchers.Main) { toast = msg; ytVersion = v; ytUpdating = false }
         }
     }
@@ -956,6 +991,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 addHistory(kind, text.second, text.first)
             }
         } catch (t: Throwable) {
+            if (t !is CancellationException) CrashLog.error(ctx, "Transcription", t)
             tr?.cancel()
             withContext(Dispatchers.Main + NonCancellable) {
                 st.running = false
@@ -1012,7 +1048,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val items = history.all()
             ui { historyItems = items }
         }
-        if (blocking) runCatching { write() } else viewModelScope.launch(Dispatchers.IO) { runCatching { write() } }
+        if (blocking) runCatching { write() } else scope.launch(Dispatchers.IO) { runCatching { write() } }
     }
 
     /** Words of the speech part still being spoken, decoded early; replaced when it's committed. */
@@ -1053,12 +1089,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             onUndeliveredElement = { chunk -> if (liveRunning) liveDroppedSamples.addAndGet(chunk.size.toLong()) },
         )
         // Checkpoint every 45 s while dictating, only when something new was committed.
-        val checkpoints = viewModelScope.launch {
+        val checkpoints = scope.launch {
             while (true) { kotlinx.coroutines.delay(CHECKPOINT_MS); checkpointLive() }
         }
 
         // Parakeet side
-        viewModelScope.launch(Dispatchers.Default) {
+        scope.launch(Dispatchers.Default) {
             var tr: Transcriber? = null
             try {
                 tr = Transcriber(engine, offset, live = true, vadThreshold = Engine.vadThreshold(micNoise)) { seg ->
@@ -1084,7 +1120,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         else {
                             lastDraft = now
                             val gen = tr.commits
-                            viewModelScope.launch(Dispatchers.Default) {
+                            scope.launch(Dispatchers.Default) {
                                 try {
                                     val t = runCatching { engine.recognize(pcm) }.getOrNull()?.trim().orEmpty()
                                     // drop it if text was committed meanwhile: the final words are already in
@@ -1100,7 +1136,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 tr?.cancel()
                 audio.cancel()
                 liveRecJob?.cancel()
-                if (t !is CancellationException) ui { liveError = "Transcription error: ${t.message}" }
+                if (t !is CancellationException) { CrashLog.error(ctx, "Live transcription", t); ui { liveError = "Transcription error: ${t.message}" } }
             } finally {
                 withContext(Dispatchers.Main + NonCancellable) {
                     liveRunning = false; liveStarting = false; liveSpeech = false; liveLevel = 0f; liveDraftText = ""
@@ -1114,7 +1150,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         // mic side
-        liveRecJob = viewModelScope.launch(Dispatchers.IO) {
+        liveRecJob = scope.launch(Dispatchers.IO) {
             var rec: AudioRecord? = null
             try {
                 val min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT)
@@ -1122,7 +1158,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000,
                     AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT, maxOf(min, 16000 * 4 * 2)
                 )
+                check(rec.state == AudioRecord.STATE_INITIALIZED) { "the mic couldn't be opened. Another app may be using it." }
                 rec.startRecording()
+                check(rec.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "the mic didn't start. Another app may be using it." }
                 // A phone call or another app taking the mic silences us (Android 10+): show it,
                 // keep the session open, and carry on when the mic comes back.
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -1180,7 +1218,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
             } catch (t: Throwable) {
-                if (t !is CancellationException) ui { liveError = "Mic error: ${t.message}" }
+                if (t !is CancellationException) { CrashLog.error(ctx, "Mic", t); ui { liveError = "Mic error: ${t.message}" } }
             } finally {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     micCallback?.let { cb -> runCatching { rec?.unregisterAudioRecordingCallback(cb) } }
@@ -1213,7 +1251,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     private fun addHistory(kind: String, title: String, text: String) {
-        viewModelScope.launch(Dispatchers.IO) {
+        scope.launch(Dispatchers.IO) {
             runCatching { history.add(kind, title, text) }.onFailure { e -> ui { toast = "Couldn't save to History: ${e.message}" } }
             val items = history.all()
             withContext(Dispatchers.Main) { historyItems = items }
@@ -1221,7 +1259,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun historyOp(op: () -> Unit) {
-        viewModelScope.launch(Dispatchers.IO) {
+        scope.launch(Dispatchers.IO) {
             runCatching { op() }.onFailure { e -> ui { toast = "Couldn't update History: ${e.message}" } }
             val items = history.all()
             withContext(Dispatchers.Main) { historyItems = items }
@@ -1276,7 +1314,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun engineChange(block: () -> Unit) {
         if (settingsBusy) return
         settingsBusy = true
-        viewModelScope.launch(Dispatchers.IO) {
+        scope.launch(Dispatchers.IO) {
             try { block(); engine.reset() } finally {
                 withContext(Dispatchers.Main + NonCancellable) { settingsBusy = false; npuError = engine.npuError }
             }
@@ -1418,7 +1456,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         clipLoading = true
         clipLoadProgress = -1f
         val q = clipQuality
-        clipJob = viewModelScope.launch(Dispatchers.IO) {
+        clipJob = scope.launch(Dispatchers.IO) {
             try {
                 YouTube.updateIfStale(ctx)
                 val dir = ClipTools.cacheDir(ctx)
@@ -1435,6 +1473,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     loadClip(Uri.fromFile(res.file), res.title, downloaded = true)
                 }
             } catch (t: Throwable) {
+                if (t !is CancellationException) CrashLog.error(ctx, "YouTube download for Clip", t)
                 withContext(Dispatchers.Main + NonCancellable) {
                     clipLoading = false
                     if (t !is CancellationException) clipError = YouTube.explain(t)
@@ -1449,7 +1488,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (!downloaded) {
             // A local file replaces a downloaded one, so clear the download cache.
             unloadClip()
-            viewModelScope.launch(Dispatchers.IO) { ClipTools.cacheDir(ctx).deleteRecursively() }
+            scope.launch(Dispatchers.IO) { ClipTools.cacheDir(ctx).deleteRecursively() }
         }
         clipError = null
         clipSource = uri
@@ -1458,7 +1497,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         clipMarks.clear()
         clipFrames = emptyList()
         clipWave = null
-        viewModelScope.launch(Dispatchers.IO) {
+        scope.launch(Dispatchers.IO) {
             val info = runCatching { ClipTools.probe(ctx, uri) }.getOrNull()
             withContext(Dispatchers.Main) {
                 if (clipSource != uri) return@withContext
@@ -1472,12 +1511,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 clipOut = info.durationMs
                 if (!info.hasVideo && clipOutFormat == ClipOut.MP4) clipOutFormat = ClipOut.MP3
                 if (info.hasVideo && clipOutFormat != ClipOut.MP4 && downloaded) clipOutFormat = ClipOut.MP4
-                clipPlayer = ExoPlayer.Builder(ctx).build().apply {
-                    setMediaItem(MediaItem.fromUri(uri))
-                    prepare()
-                }
+                clipPlayer = runCatching {
+                    ExoPlayer.Builder(ctx).build().apply {
+                        // A file the phone can't decode: say so instead of a frozen player.
+                        addListener(object : androidx.media3.common.Player.Listener {
+                            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                                reportError("Clip playback", error, quiet = true)
+                                clipError = "This phone can't play that file (${error.errorCodeName}). Trimming and export may still work."
+                            }
+                        })
+                        setMediaItem(MediaItem.fromUri(uri))
+                        prepare()
+                    }
+                }.getOrElse { reportError("Clip player", it, "Couldn't start the player: ${it.message}"); null }
             }
-            clipPreviewJob = viewModelScope.launch(Dispatchers.IO) {
+            clipPreviewJob = scope.launch(Dispatchers.IO + kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
+                // Frames and loudness are extras: the clip still plays and exports without them.
+                reportError("Clip preview", e, quiet = true)
+            }) {
                 val job = currentCoroutineContext()[Job]
                 if (info != null && info.hasVideo) {
                     val frames = ClipTools.filmstrip(ctx, uri, info.durationMs, 10, 96) { job?.isActive == false }
@@ -1511,7 +1562,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         clipFrames = emptyList()
         clipWave = null
         clipEnv = null
-        if (deleteCache && was?.scheme == "file") viewModelScope.launch(Dispatchers.IO) { ClipTools.cacheDir(ctx).deleteRecursively() }
+        if (deleteCache && was?.scheme == "file") scope.launch(Dispatchers.IO) { ClipTools.cacheDir(ctx).deleteRecursively() }
     }
 
     private val minClipMs = 100L
@@ -1549,7 +1600,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val names = groups.map { nextClipName(fmt) }
         clipExportLabel = "Exporting"
         clipExportProgress = 0f
-        clipJob = viewModelScope.launch {
+        clipJob = scope.launch {
             val saved = ArrayList<String>()
             try {
                 groups.forEachIndexed { i, g ->
@@ -1562,6 +1613,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 flash(if (saved.size == 1) "Saved ${names[0]}" else "Saved ${saved.size} clips")
                 toast = if (saved.size == 1) "Saved to $last" else "Saved ${saved.size} clips to ${last.substringBeforeLast('/')}"
             } catch (t: Throwable) {
+                if (t !is CancellationException) CrashLog.error(ctx, "Clip export", t)
                 if (t !is CancellationException) {
                     clipError = t.message ?: "Export failed"
                     if (saved.isNotEmpty()) toast = "Saved ${saved.size} before it stopped"
@@ -1587,7 +1639,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         files.title = if (full) clipTitle else "$clipTitle · ${ClipTools.clock(from, false)}–${ClipTools.clock(clipOut, false)}"
         startSource(TextSource.FILE)
         files.phase = "Loading Parakeet…"
-        filesJob = viewModelScope.launch(Dispatchers.Default) {
+        filesJob = scope.launch(Dispatchers.Default) {
             runTranscription(files, "file", offsetSec = from / 1000f) { tr, isCancelled, progress ->
                 AudioDecoder.decode(
                     ctx, src,
@@ -1634,7 +1686,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // running; the foreground service follows it and stops as soon as nothing is.
         SessionWork.onStop = { ui { stopEverythingAudible() } }
         SessionWork.onTaskRemoved = { onSwipedAway() }
-        viewModelScope.launch(Dispatchers.Main) {
+        scope.launch(Dispatchers.Main) {
             androidx.compose.runtime.snapshotFlow { sessionWork() }.collect { SessionWork.update(ctx, it) }
         }
     }
