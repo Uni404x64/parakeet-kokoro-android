@@ -206,7 +206,9 @@ Parakeet TDT 0.6B v2 by NVIDIA is used under [CC-BY-4.0](https://creativecommons
 
 ## Notes
 
-- Signing: release builds are signed with a key kept only in two GitHub Actions secrets, `SIGNING_KEYSTORE_BASE64` and `SIGNING_PASSWORD`. No key file is in the repository. CI unpacks the key into the build machine's temp folder, signs, and deletes it. Forks and builds without the secrets get the standard debug key and are never published.
+- Signing: since build 17, release builds are signed with a key that lives only in two GitHub Actions secrets, `SIGNING_KEYSTORE_BASE64` and `SIGNING_PASSWORD`. No key file is in the working tree. CI unpacks the key into the build machine's temp folder, signs, and deletes it. Forks and builds without the secrets get the standard debug key and are never published.
+- Retired key in git history: `signing/release.p12` was added in `594aa1e` and removed in `a5c44cd`. It is a different, retired key that only signed the early builds 7 and 13, and it is no longer used for anything. Any APK signed with it, or with anything other than the certificate below, is not an official SpeechKit 404 release.
+- Release certificate SHA-256: `E2:D6:FA:F5:26:92:A1:E8:88:F6:3F:3E:77:37:D7:8E:BD:99:B4:39:41:C6:D9:FE:BA:A2:E4:2D:73:07:95:30`. Every release build prints it in the "Signing key" step of its Actions log. To check an APK you downloaded: `apksigner verify --print-certs SpeechKit404-buildN-npu.apk` and compare the "certificate SHA-256 digest" line (apksigner shows it without colons, in lower case).
 - Models live in the app's private storage. Uninstalling removes them.
 
 ## Credits
