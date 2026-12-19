@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-82] - 2026-12-19
+
 ### Fixed
 - **Share → Save video, Save MP3 and Transcribe** stopped at once with "Couldn't start" on Android 15 and newer, even with the app open. The app asked for a background type that a support library quietly turned into "none", which Android refuses. Share actions now always run as a data sync, the type is checked before it reaches Android, and it can never be "none" again.
 - "Couldn't start" no longer says "Open the app once, then share it again" when that can't help. It only says so when Android itself refused background work; for an app bug it says so and asks for Copy diagnostics.
@@ -239,7 +241,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-78...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-82...main
+[build-82]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-82
 [build-78]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-78
 [build-75]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-75
 [build-71]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-71
