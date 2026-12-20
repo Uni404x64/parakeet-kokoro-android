@@ -1166,6 +1166,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 // Settings → Engine: which mic, and what music and videos do meanwhile.
                 mic = com.uni404.speechkit.audio.MicSetup.open(ctx)
                 mic.note?.let { n -> ui { toast = n } }
+                if (mic.connecting) ui { toast = "Connecting the Bluetooth mic…" }
                 rec = mic.record
                 rec.startRecording()
                 check(rec.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "the mic didn't start. Another app may be using it." }
@@ -1193,9 +1194,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 var quietMs = 0
                 var floor = -60f
                 var wasSpeech = false
+                var wasConnecting = mic.connecting
                 while (isActive) {
                     val n = rec.read(buf, 0, buf.size, AudioRecord.READ_BLOCKING)
                     if (n <= 0) continue
+                    // Bluetooth settled (connected, or moved to the phone mic): say so, and name the mic again.
+                    mic.takeChange()?.let { n2 -> ui { toast = n2 } }
+                    if (wasConnecting && !mic.connecting) {
+                        wasConnecting = false
+                        telemetry.micName = runCatching {
+                            rec.routedDevice?.let { d -> "${d.productName}".ifBlank { "Mic" } + micKind(d.type) }
+                        }.getOrNull() ?: mic.route
+                    }
                     val chunk = buf.copyOf(n)
                     if (audio.trySend(chunk).isFailure) break
                     // HUD meter: level, clipping, pitch, and the speech detector's countdown

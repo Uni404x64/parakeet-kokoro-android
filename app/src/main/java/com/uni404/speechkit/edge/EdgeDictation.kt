@@ -54,6 +54,10 @@ class EdgeDictation(
     /** Whole seconds of audio read so far, all exactly zero (Android silencing us). */
     @Volatile var silentMs = 0L; private set
     @Volatile var heardSound = false; private set
+    /** A Bluetooth mic is still being switched on; silence now doesn't mean Android is holding the mic back. */
+    @Volatile var connecting = false; private set
+    /** Which mic is in use, for diagnostics. */
+    @Volatile var micRoute: String = "not open"; private set
     private var job: Job? = null
     val active: Boolean get() = job?.isActive == true
 
@@ -127,6 +131,8 @@ class EdgeDictation(
         try {
             mic = MicSetup.open(ctx)
             mic.note?.let { n -> ui { onStatus(n) } }
+            connecting = mic.connecting
+            micRoute = mic.route
             val r: AudioRecord = mic.record
             r.startRecording()
             check(r.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "the mic didn't start. Another app may be using it." }
@@ -148,11 +154,18 @@ class EdgeDictation(
                 audio.trySend(buf.copyOf(n))
                 var peak = 0f
                 for (i in 0 until n) { val a = abs(buf[i]); if (a > peak) peak = a }
-                if (peak > 0f) heardSound = true else if (!heardSound) silentMs += n * 1000L / MicSetup.RATE
+                connecting = mic.connecting
+                micRoute = mic.route
+                mic.takeChange()?.let { n -> ui { onStatus(n) } }
+                // While a Bluetooth mic is switching on, its silence (or the phone mic it's
+                // replacing) says nothing yet: no level, and no count toward "Android silenced us".
+                if (!connecting) {
+                    if (peak > 0f) heardSound = true else if (!heardSound) silentMs += n * 1000L / MicSetup.RATE
+                }
                 val now = SystemClock.elapsedRealtime()
                 if (now - lastUi > 80) {
                     lastUi = now
-                    val level = sqrt(peak).coerceIn(0f, 1f)
+                    val level = if (connecting) 0f else sqrt(peak).coerceIn(0f, 1f)
                     ui { onLevel(level) }
                 }
             }
