@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-127] - 2026-12-20
+
 ### Added
 - **Word reader** (Speak, Natural pronunciation): while Kokoro reads, the line being said shows above the player with the current word lit, timed from Kokoro's own phoneme durations. After the reading, tap any word to play the audio from there.
 - **Save subtitles (.srt)** (Speak → ⋮): subtitles timed to the saved audio, one line per cue (about 42 characters, 5 seconds at most), each sentence cut into even lines, ready for CapCut. They use the words as spoken, so numbers are written out.
@@ -399,7 +401,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-125...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-127...main
+[build-127]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-127
 [build-125]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-125
 [build-123]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-123
 [build-120]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-120
