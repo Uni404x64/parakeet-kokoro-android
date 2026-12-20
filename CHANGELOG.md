@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-111] - 2026-12-20
+
 ### Added
 - **Panel opacity** (Settings → Appearance): three sliders, **Cards**, **Bars** and **Sheets and Edge Drawer**, from 10% to 100%, plus **Reset opacity**. Lower them and the animated background (Scope, Neural net, Matrix rain) shows through. Only the fills fade; text, icons and borders stay sharp. While Settings is open, only the background sits behind it, so you see each change live as you drag.
 
@@ -333,7 +335,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-109...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-111...main
+[build-111]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-111
 [build-109]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-109
 [build-104]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-104
 [build-102]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-102
