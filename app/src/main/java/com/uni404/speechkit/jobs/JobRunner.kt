@@ -142,7 +142,7 @@ object JobRunner {
                 "Open the app once, then share it again."
         else
             "SpeechKit 404 couldn't start its background work because of a bug in the app$detail. " +
-                "Opening the app won't fix this one. Tap the status strip under the top bar, then Copy diagnostics, and send that in a bug report."
+                "Opening the app won't fix this one. Open Settings, tap Copy diagnostics at the bottom, and send that in a bug report."
     }
 
     /** One line for Copy diagnostics. */
