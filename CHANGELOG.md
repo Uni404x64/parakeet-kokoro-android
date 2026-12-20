@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-95] - 2026-12-20
+
 ### Added
 - **Scope** background (Settings → Appearance → Background): an old phosphor oscilloscope tracing looping figures. Your pitch picks the shape, loudness its size and spin, with a fading trail.
 
@@ -285,7 +287,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-93...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-95...main
+[build-95]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-95
 [build-93]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-93
 [build-91]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-91
 [build-89]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-89
