@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-97] - 2026-12-20
+
 ### Changed
 - **Copy diagnostics** now sits at the bottom of Settings under **Bug reports**, right next to **Copy crash report**, and is always there. It still opens from the status strip too.
 
@@ -293,7 +295,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-95...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-97...main
+[build-97]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-97
 [build-95]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-95
 [build-93]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-93
 [build-91]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-91
