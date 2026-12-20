@@ -133,7 +133,7 @@ private fun BackgroundPanel(vm: AppViewModel) {
     Panel {
         SectionTitle("Background")
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("Off", "Neural net", "Matrix rain").forEachIndexed { i, l ->
+            listOf("Off", "Neural net", "Matrix rain", "Scope").forEachIndexed { i, l ->
                 FilterChip(selected = vm.bgEffect == i, onClick = { vm.setBackground(i) }, label = { Text(l) }, modifier = Modifier.weight(1f))
             }
         }
