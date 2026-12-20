@@ -147,11 +147,17 @@ English voices are read the way Kokoro was trained to hear text: through [Misaki
 
 Chinese and the other languages still use sherpa-onnx's reader.
 
+### Pacing and Studio polish
+
+With Natural pronunciation on, text is read in pieces of about 160 to 260 characters (short sentences packed together, long ones broken at ; : or a dash before a comma; headings, list items and paragraphs always end a piece). Kokoro's silent padding is cut from each piece and replaced by a pause that fits the text: about 0.12 s after a clause, 0.3 s after a sentence, 0.38 s after a list item, 0.6 s after a paragraph, 0.65 s after a heading. Type `[pause 1.5s]` for your own. Pasted Markdown (headings, bullets, bold, links) reads cleanly.
+
+**Studio polish** (Settings → Voices, on by default) masters the voice in plain Kotlin: per-piece loudness leveling, a 75 Hz high-pass, +1.5 dB at 200 Hz and at 3.5 kHz, a de-esser, a soft-knee compressor and a -1 dBFS peak limiter, with a faint room tone in pauses instead of dead silence. **Read symbols as written** says slash, dot and underscore in code and links.
+
 ### Cleanup
 
 Kokoro can't read digits or symbols, so the app cleans text first:
 
-- Numbers, money, percents, ordinals, years, decades, times, versions, `&`, `#5`, `°F`, web addresses → words ("$1,234.56" → "one thousand two hundred thirty four dollars and fifty six cents").
+- Numbers, money, percents, ordinals, years, decades, times, versions, units (64GB, 120fps, 1.15x, 24/7), `&`, `#5`, `°F`, web addresses → words ("$1,234.56" → "one thousand two hundred thirty four dollars and fifty six cents").
 - ALL-CAPS acronyms are spelled out (NPU → "N P U"; the natural reader spells them itself with natural stress). Normal words are never spelled letter by letter.
 - Plurals and past tenses the dictionary lacks are worked out from the base word and remembered.
 - Anything still unknown is underlined in the Speak text box, like a spell checker. Tap it to say how it sounds, with a **Hear it** button to check first.
