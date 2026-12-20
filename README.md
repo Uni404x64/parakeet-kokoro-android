@@ -46,7 +46,7 @@ Updates install over the top and keep your history, themes and pronunciations. I
 Everything happens on one screen.
 
 - **Top bar:** **History** (clock, left), the three modes **Speak | Clip | Text** (middle) and **Settings** (gear, right). Tap a mode, or swipe the card left or right to move between them.
-- **Status strip** (thin line under the top bar): shows the build number when nothing is running. While something runs it says what, with a small live meter (your mic level, the voice being read, or how loud the clip is at that spot) and a CPU or NPU badge. Tap it for details and a **Copy diagnostics** button for bug reports.
+- **Status strip** (thin line under the top bar): shows the build number when nothing is running. While something runs it says what, with a small live meter (your mic level, the voice being read, or how loud the clip is at that spot) and a CPU or NPU badge. Tap it for details and a **Copy diagnostics** button for bug reports; the same button sits at the bottom of Settings, next to **Copy crash report**.
 - **The card** fills the rest of the screen, with the main buttons at the bottom where your thumb is.
 
 ### Speak: read text aloud
@@ -76,7 +76,7 @@ Everything happens on one screen.
   - **Appearance:** themes and colors, text size, corner roundness and the optional animated background (Neural net, Matrix rain or Scope), which can react to your voice.
   - **Engine:** voice quality, CPU threads, the NPU on Snapdragon 8 Elite phones, the **Mic noise filter** (Quiet room, Normal, Noisy room), **Battery use**, **Check for updates**, the YouTube downloader's version, and the **Clip cache** (keeps YouTube videos loaded in Clip for 24 hours by default, up to 2 GB; Off, 7 days or Until full, any size; never touches saved files).
   - **Share:** the optional share actions below.
-- If the app ever crashes, the next time you open it the error shows at the bottom of Settings with a **Copy crash report** button.
+- If the app ever crashes, the next time you open it the error shows at the bottom of Settings with a **Copy crash report** button, next to **Copy diagnostics**. Reports from older builds are cleared when you update.
 
 ### With the screen off
 
