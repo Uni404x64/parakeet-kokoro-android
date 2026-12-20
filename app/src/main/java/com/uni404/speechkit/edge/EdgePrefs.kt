@@ -27,21 +27,17 @@ class EdgePrefs(ctx: Context) {
         get() = sp.getFloat("y", 0.42f)
         set(v) = sp.edit().putFloat("y", v.coerceIn(0.05f, 0.9f)).apply()
 
-    /** Copy a finished note to the clipboard as well (on by default). */
-    var autoCopy: Boolean
-        get() = sp.getBoolean("auto_copy", true)
-        set(v) = sp.edit().putBoolean("auto_copy", v).apply()
-
     var talkMode: Int
         get() = sp.getInt("talk_mode", MODE_TAP)
         set(v) = sp.edit().putInt("talk_mode", v.coerceIn(0, 2)).apply()
 
-    val heightDp: Int get() = when (size) { 0 -> 56; 2 -> 104; else -> 76 }
-    val widthDp: Int get() = when (size) { 0 -> 10; 2 -> 18; else -> 14 }
+    /** The Edge Tab's own size; the window around it is a little bigger for the glow. */
+    val heightDp: Int get() = when (size) { 0 -> 48; 2 -> 76; else -> 60 }
+    val widthDp: Int get() = when (size) { 0 -> 20; 2 -> 30; else -> 24 }
     val idleAlpha: Float get() = when (opacity) { 0 -> 0.2f; 2 -> 0.65f; else -> 0.4f }
 
     companion object {
-        /** Tap to start, tap to stop; text goes in when you stop. Thinking pauses never end it. */
+        /** Tap to start, tap to stop; the text goes in (or is copied) when you stop. Pauses never end it. */
         const val MODE_TAP = 0
         /** Talk while holding the tab; text goes in when you let go. */
         const val MODE_HOLD = 1

@@ -41,11 +41,6 @@ class OverlayOwnerTest {
         assertOwned(root.getChildAt(0), owner)
     }
 
-    @Test fun pillRootCarriesAllThreeOwners() {
-        val owner = OverlayOwner().also { it.start() }
-        assertOwned(OverlayWindows.pill(ctx, owner) {}, owner)
-    }
-
     @Test fun aBareViewIsNotReady() {
         assertFalse(OverlayWindows.ready(android.widget.FrameLayout(ctx)))
     }

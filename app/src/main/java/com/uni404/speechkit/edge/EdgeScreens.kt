@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -33,7 +32,6 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -61,57 +59,7 @@ private val EdgeColors = darkColorScheme(primary = Color(0xFF8AB4F8))
 @Composable
 private fun EdgeTheme(content: @Composable () -> Unit) = MaterialTheme(colorScheme = EdgeColors, content = content)
 
-/** The floating pill next to the tab while dictating, and the note's Copy | Continue | × after. */
-@Composable
-fun EdgePill(
-    ui: EdgeUiState,
-    onStop: () -> Unit,
-    onFlip: () -> Unit,
-    onCopy: () -> Unit,
-    onContinue: () -> Unit,
-    onClose: () -> Unit,
-) = EdgeTheme {
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-        tonalElevation = 6.dp, shadowElevation = 8.dp,
-        modifier = Modifier.widthIn(min = 180.dp, max = 300.dp),
-    ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ui.dest?.let { d ->
-                    // Field ↔ Note: tap to flip where the words go.
-                    AssistChip(
-                        onClick = onFlip, enabled = ui.listening,
-                        label = { Text(if (d == EdgeRoute.Dest.FIELD) "Field" else "Note", maxLines = 1) },
-                    )
-                    Spacer(Modifier.width(6.dp))
-                }
-                Text(
-                    ui.status ?: "", style = MaterialTheme.typography.labelMedium,
-                    color = if (ui.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-                )
-                if (ui.listening) IconButton(onClick = onStop) { Icon(Icons.Filled.Stop, "Stop") }
-                else IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Close") }
-            }
-            if (ui.listening) LinearProgressIndicator(progress = { ui.level }, modifier = Modifier.fillMaxWidth())
-            if (ui.shown.isNotBlank()) Text(ui.shown, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            if (ui.draft.isNotBlank()) Text(
-                ui.draft, style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f), maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
-            if (!ui.listening && ui.endNote != null) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onCopy) { Text("Copy") }
-                TextButton(onClick = onContinue) { Text("Continue") }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = onClose) { Text("×") }
-            }
-        }
-    }
-}
-
-/** The transcript shelf: History's transcripts, pinned first, to copy or put in the text box. */
+/** The Edge Drawer: History's transcripts, pinned first, to copy or put in the text box. */
 @Composable
 fun EdgeDrawer(
     ui: EdgeUiState,
@@ -127,12 +75,12 @@ fun EdgeDrawer(
     onContinue: () -> Unit,
 ) = EdgeTheme {
     val shape = if (right) RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp) else RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp)
-    Surface(shape = shape, color = MaterialTheme.colorScheme.surface, tonalElevation = 4.dp, shadowElevation = 12.dp, modifier = Modifier.fillMaxSize()) {
+    Surface(shape = shape, color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface, tonalElevation = 4.dp, shadowElevation = 12.dp, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Transcripts", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 IconButton(onClick = onMic) {
-                    Icon(if (ui.listening && ui.inDrawer) Icons.Filled.Stop else Icons.Filled.Mic, if (ui.listening) "Stop" else "Dictate a note",
+                    Icon(if (ui.listening && ui.inDrawer) Icons.Filled.Stop else Icons.Filled.Mic, if (ui.listening) "Stop" else "Dictate to the clipboard",
                         tint = if (ui.listening) Color(0xFFFF5252) else MaterialTheme.colorScheme.onSurface)
                 }
                 IconButton(onClick = onClipboard) { Icon(Icons.Filled.ContentPaste, "Add the clipboard") }
@@ -144,7 +92,7 @@ fun EdgeDrawer(
                     if (ui.listening) LinearProgressIndicator(progress = { ui.level }, modifier = Modifier.fillMaxWidth())
                     if (ui.shown.isNotBlank()) Text(ui.shown, style = MaterialTheme.typography.bodyMedium)
                     if (ui.draft.isNotBlank()) Text(ui.draft, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
-                    if (!ui.listening && ui.endNote != null) TextButton(onClick = onContinue) { Text("Continue this note") }
+                    if (!ui.listening && ui.endNote != null) TextButton(onClick = onContinue) { Text("Keep talking") }
                 }
             }
             if (ui.searching) {
@@ -170,7 +118,7 @@ fun EdgeDrawer(
                 .filter { q.isEmpty() || it.text.contains(q, ignoreCase = true) || it.title.contains(q, ignoreCase = true) }
                 .sortedByDescending { it.pinned } // stable: newest first within each group
             if (shown.isEmpty()) Text(
-                if (ui.items.isEmpty()) "Nothing here yet. Dictated notes and transcripts show up here." else "No match.",
+                if (ui.items.isEmpty()) "Nothing here yet. Your dictations and transcripts show up here." else "No match.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp),
             )
             LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
@@ -195,6 +143,8 @@ private fun ShelfCard(
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = if (item.pinned) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant,
+        // Given outright: a see-through colour matches no theme colour, and text would fall back to black.
+        contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.fillMaxWidth().clickable { ui.expanded = if (open) null else item.id; ui.deleteAsk = null },
     ) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
