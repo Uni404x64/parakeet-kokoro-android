@@ -73,14 +73,41 @@ class KokoroOrt(model: File, voices: File, tokens: File, threads: Int) : AutoClo
      * row count-1; [rowShift] nudges it later (calmer, slower rows) or earlier, and [minRow]
      * keeps very short lines off the rushed low rows.
      */
-    fun style(sid: Int, count: Int, minRow: Int = 0, rowShift: Int = 0): FloatArray {
-        val row = (count - 1 + rowShift).coerceAtLeast(minRow).coerceIn(0, ROWS - 1)
-        val s = sid.coerceIn(0, speakers - 1)
+    fun style(sid: Int, count: Int, minRow: Int = 0, rowShift: Int = 0): FloatArray = row(sid, rowFor(count, minRow, rowShift))
+
+    /** Lively minus flat voices' delivery half, per row (see [VoiceStyle.LIVELY]). Built once. */
+    private val animateDelta: Array<FloatArray> by lazy {
+        val lively = VoiceStyle.LIVELY.mapNotNull { Voices.sidOf(it) }
+        val flat = VoiceStyle.FLAT.mapNotNull { Voices.sidOf(it) }
+        Array(ROWS) { r ->
+            val d = FloatArray(VoiceStyle.HALF)
+            for (sid in lively) { val v = row(sid, r); for (i in d.indices) d[i] += v[VoiceStyle.HALF + i] / lively.size }
+            for (sid in flat) { val v = row(sid, r); for (i in d.indices) d[i] -= v[VoiceStyle.HALF + i] / flat.size }
+            d
+        }
+    }
+
+    /** One voice's 256 numbers at [row]. */
+    fun row(sid: Int, row: Int): FloatArray {
         val out = FloatArray(DIM)
         val dup = styles.duplicate()
-        dup.position((s * ROWS + row) * DIM)
+        dup.position((sid.coerceIn(0, speakers - 1) * ROWS + row.coerceIn(0, ROWS - 1)) * DIM)
         dup.get(out)
         return out
+    }
+
+    /** The row Kokoro uses for [count] phonemes, with the short-line floor and a shift. */
+    fun rowFor(count: Int, minRow: Int, shift: Int) = (count - 1 + shift).coerceAtLeast(minRow).coerceIn(0, ROWS - 1)
+
+    /** The style for any voice, built-in or your own, for [count] phonemes. */
+    fun styleFor(voice: Voice, count: Int, minRow: Int): FloatArray {
+        val recipe = voice.recipe ?: return style(voice.sid, count, minRow)
+        val r = rowFor(count, minRow, recipe.shift)
+        return VoiceStyle.style(recipe, { sid -> row(sid, r) }) { m ->
+            val d = animateDelta[r]
+            for (i in d.indices) m[VoiceStyle.HALF + i] += recipe.animate * d[i]
+            m
+        }
     }
 
     class Out(val audio: FloatArray, val frames: LongArray)

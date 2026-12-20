@@ -396,6 +396,41 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         scanWords(0)
     }
 
+    /** Very short lines use a longer line's style row (livelier, less flat). */
+    var steadyShortLines by mutableStateOf(prefs.steadyShortLines)
+        private set
+    fun chooseSteadyShortLines(on: Boolean) { steadyShortLines = on; prefs.steadyShortLines = on }
+
+    // ---- Voice lab: your own voices
+    private val customStore = com.uni404.speechkit.data.CustomVoices(app.filesDir)
+    val customVoices = androidx.compose.runtime.mutableStateListOf<Voice>().apply {
+        addAll(runCatching { customStore.load() }.getOrDefault(emptyList()).also { Voices.custom = it })
+    }
+
+    /** Saves [recipe] as a new voice, or over [replaceId], and picks it. */
+    fun saveCustomVoice(recipe: com.uni404.speechkit.engine.VoiceRecipe, replaceId: Int? = null) {
+        val id = replaceId ?: ((customVoices.maxOfOrNull { it.id } ?: (Voices.CUSTOM_BASE - 1)) + 1)
+        val v = Voices.of(recipe, id)
+        val i = customVoices.indexOfFirst { it.id == id }
+        if (i >= 0) customVoices[i] = v else customVoices.add(v)
+        Voices.custom = customVoices.toList()
+        val snapshot = customVoices.toList()
+        scope.launch(Dispatchers.IO) { runCatching { customStore.save(snapshot) } }
+        setVoice(id)
+    }
+
+    fun deleteCustomVoice(id: Int) {
+        val v = customVoices.firstOrNull { it.id == id } ?: return
+        customVoices.remove(v)
+        Voices.custom = customVoices.toList()
+        val snapshot = customVoices.toList()
+        scope.launch(Dispatchers.IO) { runCatching { customStore.save(snapshot) } }
+        if (voiceId == id) setVoice(v.sid)
+    }
+
+    /** Hear a voice from the lab before saving it. */
+    fun previewRecipe(recipe: com.uni404.speechkit.engine.VoiceRecipe) = sampleVoice(Voices.of(recipe, -1))
+
     /** EQ, leveling and a limiter on Kokoro's voice; takes effect on the next reading. */
     var studioPolish by mutableStateOf(prefs.studioPolish)
         private set
