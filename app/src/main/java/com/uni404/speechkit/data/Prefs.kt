@@ -74,6 +74,11 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("steady_short_lines", true)
         set(v) = sp.edit().putBoolean("steady_short_lines", v).apply()
 
+    /** Voice id that reads "quoted speech" (dialogue), or -1 to read quotes in the main voice. */
+    var quoteVoice: Int
+        get() = sp.getInt("quote_voice", -1)
+        set(v) = sp.edit().putInt("quote_voice", v).apply()
+
     /** Background canvas: 0 off, 1 neural net, 2 matrix rain, 3 phosphor scope. */
     var bgEffect: Int
         get() = sp.getInt("bg_effect", 1)

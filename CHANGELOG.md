@@ -4,6 +4,15 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+- **Word reader** (Speak, Natural pronunciation): while Kokoro reads, the line being said shows above the player with the current word lit, timed from Kokoro's own phoneme durations. After the reading, tap any word to play the audio from there.
+- **Save subtitles (.srt)** (Speak → ⋮): subtitles timed to the saved audio, one line per cue (about 42 characters, 5 seconds at most), each sentence cut into even lines, ready for CapCut. They use the words as spoken, so numbers are written out.
+- **Dialogue in one text** (Natural pronunciation), with no reload between voices:
+  - `[emma]Hello there.[/emma]` reads the tagged part in that voice (`[/]` also ends it). A name can be one of your Voice lab voices, a code like `bf_emma`, or a voice's name.
+  - Script lines like `Emma: Where were you?` read that line in that voice, when the name is a voice.
+  - **Quotes in another voice** (Settings → Voices): pick a voice to read "quoted speech", Narrator plus Dialogue style.
+- **Voice grades** in the voice picker: hexgrad's own overall grades (how much good training audio each voice had), with the best voices first in each language: Heart A, Bella A-, Nicole B-, Emma B-.
+
 ## [build-125] - 2026-12-20
 
 ### Added

@@ -57,11 +57,14 @@ object InlineMarks {
 
     fun isPlaceholder(w: String) = w.startsWith("zqx") && w.endsWith("xqz")
 
-    /** zqxa, zqxb ... letters only, so nothing in the cleanup splits or spells it. */
-    private fun placeholder(i: Int): String {
-        val sb = StringBuilder("zqx")
+    /**
+     * zqxaxqz, zqxbxqz ... letters only, so nothing in the cleanup splits or spells it. The
+     * letters run a to y; [Dialogue] starts its own with a z so the two never meet.
+     */
+    internal fun placeholder(i: Int, prefix: String = "zqx"): String {
+        val sb = StringBuilder(prefix)
         var k = i
-        do { sb.append('a' + k % 26); k /= 26 } while (k > 0)
+        do { sb.append('a' + k % 25); k /= 25 } while (k > 0)
         return sb.append("xqz").toString()
     }
 }

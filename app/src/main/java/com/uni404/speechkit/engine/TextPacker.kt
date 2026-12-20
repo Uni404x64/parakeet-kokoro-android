@@ -8,7 +8,8 @@ package com.uni404.speechkit.engine
  * and a heading, list item or paragraph always ends a piece so it never runs into the next.
  */
 object TextPacker {
-    data class Piece(val text: String, val pauseMs: Int)
+    /** [voiceId]: another voice for this piece (dialogue), or null for the main one. */
+    data class Piece(val text: String, val pauseMs: Int, val voiceId: Int? = null)
 
     const val MIN = 160
     const val MAX = 260
@@ -18,6 +19,8 @@ object TextPacker {
     const val PAUSE_ITEM = 380
     const val PAUSE_PARAGRAPH = 600
     const val PAUSE_HEADING = 650
+    /** A quick breath where one voice hands over to another. */
+    const val PAUSE_VOICE = 150
 
     /** Placeholder words from [structure] and [InlineMarks] that end a block. */
     const val HEADING = "zqxheadxqz"
@@ -49,8 +52,14 @@ object TextPacker {
         return out.toString()
     }
 
-    /** [pauses]: InlineMarks' [pause 1s] placeholders and their seconds. */
-    fun pack(text: String, pauses: Map<String, Float> = emptyMap(), min: Int = MIN, max: Int = MAX): List<Piece> {
+    /**
+     * [pauses]: InlineMarks' [pause 1s] placeholders and their seconds. [voices]: Dialogue's
+     * switch placeholders and the voice each one starts.
+     */
+    fun pack(
+        text: String, pauses: Map<String, Float> = emptyMap(), min: Int = MIN, max: Int = MAX,
+        voices: Map<String, Int> = emptyMap(),
+    ): List<Piece> {
         val out = ArrayList<Piece>()
         // a hard-wrapped line that carries on in lowercase is the same sentence
         val text = text.replace(Regex("(?<=[\\p{L}\\d,])[ \\t]*\\n(?![ \\t]*\\n)[ \\t]*(?=\\p{Ll})"), " ")
@@ -59,25 +68,36 @@ object TextPacker {
             append("\\n\\s*\\n|")
             append(Regex.escape(HEADING)).append('|').append(Regex.escape(ITEM))
             for (k in pauses.keys) append('|').append(Regex.escape(k))
+            for (k in voices.keys) append('|').append(Regex.escape(k))
             append("|\\n")
         })
         var last = 0
+        var voice: Int? = null
+        val stack = ArrayList<Int?>()
         for (m in boundary.findAll(text)) {
             val pause = when {
                 m.value == HEADING -> PAUSE_HEADING
                 m.value == ITEM -> PAUSE_ITEM
                 m.value in pauses -> (pauses.getValue(m.value) * 1000).toInt()
+                m.value in voices -> PAUSE_VOICE
                 m.value.count { it == '\n' } >= 2 -> PAUSE_PARAGRAPH
                 else -> PAUSE_SENTENCE
             }
-            block(text.substring(last, m.range.first), pause, min, max, out)
+            block(text.substring(last, m.range.first), pause, min, max, out, voice)
+            voices[m.value]?.let { id ->
+                voice = when (id) {
+                    Dialogue.MAIN -> { stack.clear(); null }
+                    Dialogue.BACK -> if (stack.isEmpty()) null else stack.removeAt(stack.lastIndex)
+                    else -> { stack += voice; id }
+                }
+            }
             last = m.range.last + 1
         }
-        block(text.substring(last), PAUSE_PARAGRAPH, min, max, out)
+        block(text.substring(last), PAUSE_PARAGRAPH, min, max, out, voice)
         return out
     }
 
-    private fun block(raw: String, endPause: Int, min: Int, max: Int, out: MutableList<Piece>) {
+    private fun block(raw: String, endPause: Int, min: Int, max: Int, out: MutableList<Piece>, voice: Int?) {
         val t = raw.trim()
         if (t.isEmpty()) {
             // a lone mark: lengthen the pause before it
@@ -110,7 +130,7 @@ object TextPacker {
             val b = pieces.removeAt(pieces.lastIndex); val a = pieces.removeAt(pieces.lastIndex)
             pieces += "${a.first} ${b.first}" to b.second
         }
-        for ((i, p) in pieces.withIndex()) out += Piece(p.first, if (i == pieces.lastIndex) endPause else p.second)
+        for ((i, p) in pieces.withIndex()) out += Piece(p.first, if (i == pieces.lastIndex) endPause else p.second, voice)
     }
 
     /** One run-on sentence: cut at ; : and dashes first, then commas, then spaces. */
