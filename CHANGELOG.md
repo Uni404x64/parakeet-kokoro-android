@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-102] - 2026-12-20
+
 ### Changed
 - **Edge Dictation:** the floating card next to the tab is gone. Tap the tab, talk, tap again: the words go into the text box you're in, or onto the clipboard if none is focused. You feel a tick and see a short "Typed: …" or "Copied: …" line for a couple of seconds. Every dictation is saved to History, so a misheard one is in the Edge Drawer.
 - **The Edge Tab** got a redesign: a compact dark tab with the app's cyan mic peeking out of the edge. Amber while the mic starts, red and glowing with your voice while listening, breathing while Parakeet finishes, brighter when a text box has focus, and a short pulse when it first appears. It stays clear of Android's Back swipe wherever you drag it.
@@ -311,7 +313,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-99...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-102...main
+[build-102]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-102
 [build-99]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-99
 [build-97]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-97
 [build-95]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-95
