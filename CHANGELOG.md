@@ -4,6 +4,12 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+- **Copy diagnostics** now sits at the bottom of Settings under **Bug reports**, right next to **Copy crash report**, and is always there. It still opens from the status strip too.
+
+### Fixed
+- An old crash report stuck around after updating (build 91 still showed build 89's crash). Crash reports and the handled-error log from older builds are now deleted the first time a new build opens.
+
 ## [build-95] - 2026-12-20
 
 ### Added
