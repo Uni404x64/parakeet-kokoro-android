@@ -197,11 +197,12 @@
             </intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/edge_drawer" />
         </service>
-        <!-- Holds the mic while the Edge Drawer dictates (started from the tap). -->
+        <!-- Holds the mic while the Edge Drawer dictates (started from the tap). dataSync only to
+             satisfy Android for a moment when it refuses the mic, then it stops. -->
         <service
             android:name=".edge.EdgeMicService"
             android:exported="false"
-            android:foregroundServiceType="microphone" />
+            android:foregroundServiceType="microphone|dataSync" />
         <!-- Invisible for a moment: only if Android won't give the mic to the edge tab directly. -->
         <activity
             android:name=".edge.EdgeMicActivity"

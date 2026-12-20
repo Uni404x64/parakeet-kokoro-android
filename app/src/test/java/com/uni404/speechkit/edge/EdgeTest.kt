@@ -109,7 +109,7 @@ class EdgeManifestTest {
             .map { File(it) }.first { it.exists() }.readText()
         assertTrue(config.contains("canRetrieveWindowContent=\"true\""))
         val mic = Regex("<service[^>]*EdgeMicService[^>]*>").find(manifest)!!.value
-        assertTrue(mic.contains("foregroundServiceType=\"microphone\""))
+        assertTrue(mic.contains("foregroundServiceType=\"microphone|dataSync\""))
         assertTrue(mic.contains("exported=\"false\""))
     }
 }

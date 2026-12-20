@@ -93,6 +93,7 @@ import com.uni404.speechkit.clip.ClipOut
 import com.uni404.speechkit.clip.ClipTools
 import com.uni404.speechkit.clip.TimelineMath
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import kotlinx.coroutines.launch
 import com.uni404.speechkit.engine.YouTube
 import kotlinx.coroutines.delay
@@ -345,6 +346,10 @@ private fun ClipEditor(vm: AppViewModel) {
                 TextButton(onClick = { vm.nudgeClip(d) }, modifier = Modifier.width(54.dp)) { Text(l, maxLines = 1) }
             }
         }
+        if (fine) Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Snap to quiet", modifier = Modifier.weight(1f))
+            androidx.compose.material3.Switch(checked = vm.clipSnap, onCheckedChange = { vm.clipSnap = it })
+        }
 
         if (vm.clipMarks.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             vm.clipMarks.toList().forEachIndexed { i, m ->
@@ -455,6 +460,7 @@ private fun Timeline(
     val frames = vm.clipFrames
     val wave = vm.clipWave
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
 
     // While a finger (or a fling) moves the strip, this is the time under the playhead; null = follow the player.
     var held by remember { mutableStateOf<Long?>(null) }
@@ -564,6 +570,8 @@ private fun Timeline(
                             seek(ms, false); held = null; endScrub(wasPlaying)
                         }
                         target != 0 -> {
+                            // A clean cut: let go next to a quiet spot and the handle moves onto it.
+                            if (vm.snapClipEdge(isIn = target == 1)) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             // The strip stays where it is; the player goes back under the playhead.
                             seek(c, false); held = null; endScrub(wasPlaying)
                         }

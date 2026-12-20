@@ -44,6 +44,13 @@ class EdgeMicService : Service() {
         } catch (e: Exception) {
             lastError = e.javaClass.simpleName + (e.message?.let { ": " + it.take(160) } ?: "")
             CrashLog.error(this, "Edge Drawer mic service refused", e)
+            // After startForegroundService(), Android kills the whole app if the service stops
+            // without ever calling startForeground(). The mic type was refused, so satisfy that
+            // rule with dataSync (no mic rules apply to it) and step straight back out.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) runCatching {
+                startForeground(NOTIF_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            }.onFailure { CrashLog.error(this, "Edge Drawer mic service fallback", it) }
             stopSelf(startId)
             false
         }
