@@ -1,8 +1,12 @@
 package com.uni404.speechkit.engine
 
-/** Kokoro v1.0 speaker table (sid order matches voices.bin). */
-data class Voice(val sid: Int, val code: String) {
-    val name: String = code.substringAfter('_').replaceFirstChar { it.uppercase() }
+/**
+ * Kokoro v1.0 speaker table (sid order matches voices.bin). A voice of your own has a
+ * [recipe] and an [id] from 1000 up; its [sid] is the first voice in its mix, which the
+ * classic reader falls back to.
+ */
+data class Voice(val sid: Int, val code: String, val recipe: VoiceRecipe? = null, val id: Int = sid) {
+    val name: String = recipe?.name ?: code.substringAfter('_').replaceFirstChar { it.uppercase() }
     val female: Boolean = code.getOrNull(1) == 'f'
     val british: Boolean = code.startsWith("b")
     /** American or British English, the voices Misaki reads for. */
@@ -19,7 +23,7 @@ data class Voice(val sid: Int, val code: String) {
         'z' -> "Chinese"
         else -> "Other"
     }
-    val label: String get() = "$name · ${if (female) "F" else "M"}"
+    val label: String get() = if (recipe != null) "$name · mix" else "$name · ${if (female) "F" else "M"}"
 }
 
 object Voices {
@@ -40,5 +44,22 @@ object Voices {
             .sortedBy { (lang, _) -> listOf("American English", "British English", "Chinese").indexOf(lang).let { if (it < 0) 99 else it } }
             .toMap()
 
-    fun byId(id: Int) = ALL.getOrElse(id) { ALL[3] }
+    /** Your own voices (Voice lab), loaded at start. */
+    @Volatile var custom: List<Voice> = emptyList()
+
+    const val CUSTOM_BASE = 1000
+
+    fun byId(id: Int): Voice =
+        if (id >= CUSTOM_BASE) custom.firstOrNull { it.id == id } ?: ALL[3] else ALL.getOrElse(id) { ALL[3] }
+
+    fun sidOf(code: String): Int? = CODES.indexOf(code).takeIf { it >= 0 }
+
+    /** Voices that can go in a mix: the American and British ones. */
+    val MIXABLE: List<Voice> get() = ALL.filter { it.english }
+
+    /** A Voice for [recipe]; accent and the classic fallback come from its first voice. */
+    fun of(recipe: VoiceRecipe, id: Int): Voice {
+        val first = ALL.getOrElse(recipe.parts.firstOrNull()?.first ?: 3) { ALL[3] }
+        return Voice(first.sid, first.code, recipe, id)
+    }
 }

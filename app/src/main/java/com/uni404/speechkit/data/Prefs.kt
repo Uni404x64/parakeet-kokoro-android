@@ -69,6 +69,11 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("read_verbatim", false)
         set(v) = sp.edit().putBoolean("read_verbatim", v).apply()
 
+    /** Very short lines borrow a longer line's style row, so they don't sound flat. */
+    var steadyShortLines: Boolean
+        get() = sp.getBoolean("steady_short_lines", true)
+        set(v) = sp.edit().putBoolean("steady_short_lines", v).apply()
+
     /** Background canvas: 0 off, 1 neural net, 2 matrix rain, 3 phosphor scope. */
     var bgEffect: Int
         get() = sp.getInt("bg_effect", 1)

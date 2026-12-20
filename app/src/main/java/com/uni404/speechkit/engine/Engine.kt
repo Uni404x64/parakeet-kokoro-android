@@ -172,7 +172,7 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
                     return speakPiece(voice, prepared, piece.copy(text = plain), speed, polish, onWords, onAudio)
                 }
                 val ids = k.ids(ps)
-                if (ids.size <= 2) null else k.run(ids, k.style(voice.sid, ids.size - 2), speed)
+                if (ids.size <= 2) null else k.run(ids, k.styleFor(voice, ids.size - 2, if (prefs.steadyShortLines) MIN_ROW else 0), speed)
             } ?: continue
             val f = out.frames
             val speech = Seams.trim(
@@ -411,6 +411,13 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
     }
 
     companion object {
+        /**
+         * Short lines read with at least this style row. Kokoro's lowest rows come from very
+         * short training lines and sound flat: "Okay, let's go" had 2.2 semitones of pitch
+         * movement at its own row and 2.8 from row 20 up.
+         */
+        const val MIN_ROW = 32
+
         /** Silero thresholds for Settings → Mic noise filter. Normal is what the app always used. */
         const val VAD_THRESHOLD_QUIET = 0.35f
         const val VAD_THRESHOLD_NORMAL = 0.45f
