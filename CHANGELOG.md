@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-99] - 2026-12-20
+
 ### Fixed
 - Edge Drawer and Start talking could add made-up words at the very end of a dictation. Parakeet was being fed the tap that stopped it and the room noise after your last word. The last 150 ms (the stop tap) is now left out, the end is cut back to your last real sound, and an end piece with no real sound isn't read at all.
 
@@ -298,7 +300,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-97...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-99...main
+[build-99]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-99
 [build-97]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-97
 [build-95]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-95
 [build-93]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-93
