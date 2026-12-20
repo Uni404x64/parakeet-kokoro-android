@@ -4,18 +4,29 @@ package com.uni404.speechkit.engine
 object KokoroPhonemes {
     private val BREAKS = listOf("!.?…", ":;", ",—", " ")
 
-    fun split(ps: String, max: Int = KokoroOrt.MAX_TOKENS): List<String> {
-        val t = ps.trim()
-        if (t.isEmpty()) return emptyList()
-        if (t.length <= max) return listOf(t)
-        for (set in BREAKS) {
-            // the last break that leaves a decent first piece
-            val i = (max - 1 downTo max / 4).firstOrNull { t[it] in set }
-            if (i != null) {
-                val cut = if (set == " ") i else i + 1
-                return listOf(t.substring(0, cut).trim()) + split(t.substring(cut), max)
+    fun split(ps: String, max: Int = KokoroOrt.MAX_TOKENS): List<String> = ranges(ps, max).map { ps.substring(it) }
+
+    /** The same pieces as [split], as ranges into [ps] (without their edge spaces). */
+    fun ranges(ps: String, max: Int = KokoroOrt.MAX_TOKENS): List<IntRange> {
+        val out = ArrayList<IntRange>()
+        var from = 0
+        while (true) {
+            while (from < ps.length && ps[from].isWhitespace()) from++
+            var to = ps.length
+            while (to > from && ps[to - 1].isWhitespace()) to--
+            if (from >= to) return out
+            if (to - from <= max) { out += from until to; return out }
+            var cut = -1
+            for (set in BREAKS) {
+                // the last break that leaves a decent first piece
+                val i = (from + max - 1 downTo from + max / 4).firstOrNull { ps[it] in set }
+                if (i != null) { cut = if (set == " ") i else i + 1; break }
             }
+            if (cut < 0) cut = from + max
+            var end = cut
+            while (end > from && ps[end - 1].isWhitespace()) end--
+            out += from until end
+            from = cut
         }
-        return listOf(t.substring(0, max)) + split(t.substring(max), max)
     }
 }

@@ -74,6 +74,14 @@ English voices use **Natural pronunciation** (Settings → Voices, on by default
 - **Studio polish** (Settings → Voices): EQ, leveling, a de-esser, a compressor and a limiter on the voice, plus a faint room tone in pauses. Turn it off for Kokoro's raw sound.
 - **Read symbols as written** (Settings → Voices): for code, file paths and links; says slash, dot, underscore and the like.
 
+### Word reader, subtitles and dialogue
+
+- **Word reader**: with Natural pronunciation on, the line being read shows above the player with the current word lit. When the reading has finished, tap a word to play from there.
+- **Save subtitles (.srt)**: Speak → **⋮** → **Save subtitles (.srt)**, after reading or making the file. One line per cue, timed to the audio, words as spoken (numbers written out).
+- **More than one voice**: type `[emma]Hello there.[/emma]` to read part of the text in another voice (`[/]` also ends it), or write script lines like `Emma: Where were you?`. Names can be a voice's name, a code like `bf_emma`, or one of your Voice lab voices.
+- **Quotes in another voice** (Settings → Voices): pick a voice and everything in "quotes" is read by it.
+- **Grades** next to each voice in the picker are hexgrad's (how much good audio the voice was trained on). The best come first.
+
 ### Voice lab (your own voices)
 
 Settings → Voices → **Voice lab** → **Open**. Needs Natural pronunciation on.
@@ -269,6 +277,8 @@ Parakeet stays loaded for about 2.5 minutes after you stop so the next dictation
 | Jump to a point in the audio / rewind | Speak → the player strip above the buttons, after audio is made |
 | Words Kokoro may get wrong | Underlined in the Speak text box. Tap one to fix it |
 | Pronunciations list | Speak → **⋮** → **Pronunciations** |
+| Subtitles for the audio | Speak → **⋮** → **Save subtitles (.srt)** |
+| Your own voices | Settings → Voices → **Voice lab** |
 | Transcribe a file | Clip → **Pick a file** → the subtitles button (hold for the whole file), or share the file to SpeechKit |
 | Transcribe a YouTube link | Clip → paste the link → **Transcribe** |
 | Cut a clip out of a video | Clip → load a link or file → drag the handles → **Save clip** |

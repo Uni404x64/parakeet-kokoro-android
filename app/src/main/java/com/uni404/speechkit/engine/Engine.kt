@@ -69,7 +69,8 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
     /** Gets text ready for [voice]'s reader. */
     fun prepareText(text: String, voice: Voice): TextPrep.Prepared {
         val g = if (natural(voice)) g2p(voice) else null
-        return if (g != null) textPrep.prepareNatural(text, g, prefs.readVerbatim) else textPrep.prepare(text, voice.british)
+        val quote = prefs.quoteVoice.takeIf { it >= 0 }?.let { Voices.byId(it) }
+        return if (g != null) textPrep.prepareNatural(text, g, prefs.readVerbatim, quote) else textPrep.prepare(text, voice.british)
     }
 
     /**
@@ -77,7 +78,7 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
      * reader packs sentences to 160-260 characters; the classic reader keeps its old 600.
      */
     fun pieces(prepared: TextPrep.Prepared, voice: Voice): List<TextPacker.Piece> =
-        if (natural(voice)) TextPacker.pack(prepared.text, prepared.pauses)
+        if (natural(voice)) TextPacker.pack(prepared.text, prepared.pauses, voices = prepared.voices)
         else classicChunks(prepared.text).map { TextPacker.Piece(it, 0) }
 
     /** Studio polish for one reading, or null when it's off. */
@@ -134,31 +135,40 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
     /**
      * Says one piece, handing audio to [onAudio] as it's ready; [onAudio] returns false to stop.
      * Natural reader: each Kokoro pass is cut to its speech, then the piece's pause follows
-     * (faint room tone with Studio polish, silence without). [polish] runs on both readers.
-     * Words and their phonemes go to [onWords] (natural only).
+     * (faint room tone with Studio polish, silence without), and every word's time goes to
+     * [timeline]. [polish] runs on both readers. A piece marked for another voice (dialogue)
+     * is read in that voice.
      */
     fun speakPiece(
         voice: Voice, prepared: TextPrep.Prepared, piece: TextPacker.Piece, speed: Float,
         polish: StudioPolish?,
-        onWords: ((List<MisakiG2P.Word>) -> Unit)? = null,
+        timeline: SpeechTimeline? = null,
         onAudio: (FloatArray) -> Boolean,
     ) {
-        val g = if (natural(voice)) g2p(voice) else null
+        val pv = piece.voiceId?.let { Voices.byId(it) } ?: voice
+        fun emit(a: FloatArray): Boolean { timeline?.advance(a.size); return onAudio(a) }
+        val g = if (natural(pv)) g2p(pv) else null
         if (g == null) {
-            withTts(voice) { tts ->
+            // inline marks back to their plain words for sherpa-onnx
+            val plain = prepared.overrides.entries.fold(piece.text) { t, (k, v) -> if (InlineMarks.isPlaceholder(k)) t.replace(k, v.text) else t }
+            withTts(pv) { tts ->
                 // The return value repeats the whole chunk's audio; the callback already has it.
-                tts.generateWithConfigAndCallback(piece.text, GenerationConfig(sid = voice.sid, speed = speed)) { samples ->
+                tts.generateWithConfigAndCallback(plain, GenerationConfig(sid = pv.sid, speed = speed)) { samples ->
                     val a = samples.copyOf()
-                    if (onAudio(polish?.process(a) ?: a)) 1 else 0
+                    if (emit(polish?.process(a) ?: a)) 1 else 0
                 }
             }
+            if (piece.pauseMs > 0) emit(Seams.pause((piece.pauseMs / speed.coerceAtLeast(0.25f)).toInt(), KokoroOrt.SAMPLE_RATE, polish != null))
             return
         }
         val r = g.phonemize(piece.text, prepared.overrides)
-        onWords?.invoke(r.words)
-        val parts = KokoroPhonemes.split(r.phonemes)
+        timeline?.breakSentence()
+        val texts = r.words.map { it.text }
+        val parts = KokoroPhonemes.ranges(r.phonemes)
         val rate = KokoroOrt.SAMPLE_RATE
-        for ((i, ps) in parts.withIndex()) {
+        for ((i, range) in parts.withIndex()) {
+            val ps = r.phonemes.substring(range)
+            var src = IntArray(0)
             val out = synchronized(ttsLock) {
                 val k = try { ortLocked() } catch (t: Throwable) {
                     // never leave the user with no voice: say this piece the classic way
@@ -166,24 +176,24 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
                     naturalError = t.message ?: t.javaClass.simpleName
                     ort?.close(); ort = null; ortKey = ""
                     null
-                } ?: run {
-                    // inline marks back to their plain words for sherpa-onnx
-                    val plain = prepared.overrides.entries.fold(piece.text) { t, (k, v) -> if (InlineMarks.isPlaceholder(k)) t.replace(k, v.text) else t }
-                    return speakPiece(voice, prepared, piece.copy(text = plain), speed, polish, onWords, onAudio)
-                }
-                val ids = k.ids(ps)
-                if (ids.size <= 2) null else k.run(ids, k.styleFor(voice, ids.size - 2, if (prefs.steadyShortLines) MIN_ROW else 0), speed)
+                } ?: return speakPiece(voice, prepared, piece, speed, polish, timeline, onAudio)
+                val (ids, s) = k.idsWithSource(ps)
+                src = s
+                if (ids.size <= 2) null else k.run(ids, k.styleFor(pv, ids.size - 2, if (prefs.steadyShortLines) MIN_ROW else 0), speed)
             } ?: continue
             val f = out.frames
-            val speech = Seams.trim(
+            val cut = Seams.speech(
                 out.audio, rate,
                 padLead = (f.firstOrNull() ?: 0L).toInt() * KokoroOrt.FRAME,
                 padTail = (f.lastOrNull() ?: 0L).toInt() * KokoroOrt.FRAME,
             )
-            if (!onAudio(polish?.process(speech) ?: speech)) return
+            val speech = if (cut.first == 0 && cut.last == out.audio.size - 1) out.audio
+            else out.audio.copyOfRange(cut.first, cut.last + 1).also { Seams.fade(it, rate) }
+            timeline?.addPass(texts, r.owner, range.first, src, f, cut.first, timeline.samples)
+            if (!emit(polish?.process(speech) ?: speech)) return
             val pauseMs = if (i < parts.lastIndex) TextPacker.PAUSE_CLAUSE else piece.pauseMs
             val gap = Seams.pause((pauseMs / speed.coerceAtLeast(0.25f)).toInt(), rate, roomTone = polish != null)
-            if (gap.isNotEmpty() && !onAudio(gap)) return
+            if (gap.isNotEmpty() && !emit(gap)) return
         }
     }
 
