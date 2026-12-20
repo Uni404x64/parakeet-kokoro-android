@@ -179,23 +179,23 @@ class SpeechKitEdgeService : AccessibilityService() {
         layoutHandle(add = true)
     }
 
-    private val glowX get() = dp(14)
-    private val glowY get() = dp(8)
+    private val padX get() = dp(14)
+    private val padY get() = dp(8)
 
     private fun layoutHandle(add: Boolean = false) {
         val v = handle ?: return
         val lp = handleLp ?: return
         // The window is the tab plus room for its glow (inward, above and below).
-        lp.width = dp(prefs.widthDp) + glowX
-        lp.height = dp(prefs.heightDp) + 2 * glowY
+        lp.width = dp(prefs.widthDp) + padX
+        lp.height = dp(prefs.heightDp) + 2 * padY
         lp.gravity = (if (prefs.right) Gravity.END else Gravity.START) or Gravity.TOP
         lp.x = 0
-        lp.y = (prefs.y * resources.displayMetrics.heightPixels).toInt() - glowY
+        lp.y = (prefs.y * resources.displayMetrics.heightPixels).toInt() - padY
         v.right = prefs.right
         v.tabW = dp(prefs.widthDp).toFloat()
         v.tabH = dp(prefs.heightDp).toFloat()
-        v.glowX = glowX.toFloat()
-        v.glowY = glowY.toFloat()
+        v.glowX = padX.toFloat()
+        v.glowY = padY.toFloat()
         v.idleAlpha = prefs.idleAlpha
         if (add) wm.addView(v, lp) else runCatching { wm.updateViewLayout(v, lp) }
         v.refreshExclusion()
@@ -269,7 +269,7 @@ class SpeechKitEdgeService : AccessibilityService() {
                         if (mode == 1) {
                             val lp = handleLp ?: return true
                             val h = resources.displayMetrics.heightPixels
-                            lp.y = (startY + dy.toInt()).coerceIn((h * 0.05f).toInt() - glowY, (h * 0.9f).toInt() - glowY)
+                            lp.y = (startY + dy.toInt()).coerceIn((h * 0.05f).toInt() - padY, (h * 0.9f).toInt() - padY)
                             runCatching { wm.updateViewLayout(this, lp) }
                         }
                     }
@@ -277,7 +277,7 @@ class SpeechKitEdgeService : AccessibilityService() {
                         main.removeCallbacks(holdStart)
                         when {
                             mode == 1 -> {
-                                handleLp?.let { prefs.y = (it.y + glowY).toFloat() / resources.displayMetrics.heightPixels }
+                                handleLp?.let { prefs.y = (it.y + padY).toFloat() / resources.displayMetrics.heightPixels }
                                 refreshExclusion()
                             }
                             mode == 2 -> {}
@@ -565,7 +565,7 @@ class SpeechKitEdgeService : AccessibilityService() {
 
     /** A brief line beside the tab, gone by itself. */
     private fun flashLine(text: String, error: Boolean) = safe("Message") {
-        val y = (handleLp?.y ?: 0) + glowY
+        val y = (handleLp?.y ?: 0) + padY
         flash?.show(text, error, prefs.right, dp(prefs.widthDp) + dp(8), y)
     }
 
