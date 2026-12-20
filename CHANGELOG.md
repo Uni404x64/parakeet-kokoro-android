@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-117] - 2026-12-20
+
 ### Added
 - **Edge Dictation survives Android killing the app.** Once a dictation passes 15 seconds (or two finished pieces), what you've said so far is kept in one small file, rewritten with each new piece and deleted the moment you finish. If Android kills the app mid-dictation, the next time Edge Dictation starts it saves that text to History (top of the Edge Drawer) and posts a notification with **Copy** and **Continue**. On Android 11 and later it says why, honestly: "Your Android tried to assassinate me (LMK)" (or Freezer, Memory Limiter) when Android killed it, and "SpeechKit crashed mid-dictation" when the app itself crashed.
 - A dictation that stops on an error now keeps what it heard in History too.
@@ -353,7 +355,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-115...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-117...main
+[build-117]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-117
 [build-115]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-115
 [build-113]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-113
 [build-111]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-111
