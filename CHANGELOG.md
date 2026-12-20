@@ -4,6 +4,11 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+- **Edge Dictation, late focus:** start dictating with no text box focused (say, watching a video), switch apps and tap into a text box before you stop, and the words go into that box instead of the clipboard. Password boxes are never used, and a dictation that started in a text box still stays locked to it.
+- **Edge Drawer:** swipe it back toward its edge to close it.
+- **Verifiable releases:** every release now carries `SHA256SUMS.txt` and a GitHub build-provenance attestation. Signing is unchanged, so updates still install over earlier builds. The README explains how to check a download and how to get automatic updates with Obtainium.
+
 ### Fixed
 - Edge Dictation: when a text box needs the paste fallback, a clip on the clipboard that the copying app marked sensitive (a password, say) is no longer put back afterwards, so Android's clipboard preview never shows it unmasked.
 - Settings: the first row no longer sits flush against the top bar, on the main page and in every group, and rows scrolling up under a see-through bar now fade out instead of cutting off.

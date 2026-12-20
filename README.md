@@ -42,6 +42,10 @@ What changed in each build: see the [changelog](CHANGELOG.md).
 
 Updates install over the top and keep your history, themes and pronunciations. If you have build 7 or build 13, uninstall it once first: the signing key changed (see Troubleshooting).
 
+**Automatic updates with [Obtainium](https://github.com/ImranR98/Obtainium):** add `https://github.com/Uni404x64/parakeet-kokoro-android` as an app. Every release has one APK with the same name pattern (`SpeechKit404-buildN-npu.apk`), so Obtainium finds each new build by itself.
+
+**Checking a download:** each release also has a `SHA256SUMS.txt` (run `sha256sum -c SHA256SUMS.txt` next to the APK) and a GitHub build-provenance attestation, which proves the APK was built by this repo's GitHub Actions from the listed commit: `gh attestation verify SpeechKit404-buildN-npu.apk --repo Uni404x64/parakeet-kokoro-android`. Releases are still signed with the same key (certificate SHA-256 starting E2:D6:FA:F5), so they install over each other.
+
 **Can't find something, or something looks broken?** The [user guide](docs/USER_GUIDE.md) walks through every mode, button, menu and setting, with an "I can't find…" table and troubleshooting. AI assistants: read that page to help someone use the app.
 
 ## How to use it
@@ -68,8 +72,8 @@ Turn it on once: Settings → Share & Edge Dictation → **Turn on Edge Dictatio
 Then:
 
 - **Edge Tab:** the small dark tab on the screen edge, with the app's cyan mic peeking out. Tap it and talk; it turns red and glows with your voice (amber while the mic is starting). Tap again to stop.
-- **Where the words go:** into the text box that was focused when you started, at the cursor. With no text box focused, they're copied to the clipboard. A tick and a short "Typed: …" or "Copied: …" line confirm it.
-- **Edge Drawer:** swipe the tab toward the middle for your transcripts (every dictation is saved there too): search, pin, copy, or insert into the text box.
+- **Where the words go:** into the text box that was focused when you started, at the cursor. Started with no text box (say, watching a video)? Switch apps and tap into a text box before you stop, and the words go there. Otherwise they're copied to the clipboard. A tick and a short "Typed: …" or "Copied: …" line confirm it.
+- **Edge Drawer:** swipe the tab toward the middle for your transcripts (every dictation is saved there too): search, pin, copy, or insert into the text box. Swipe it back toward the edge to close it.
 - Hold and drag the tab to move it. Talk modes: **Tap** (default), **Hold**, **Continuous** (text goes in at each pause). Bluetooth earbuds work too (Settings → Dictation → Mic).
 - It reads only the focused text box, only to put your words in it, and never touches password boxes. Offline like everything else.
 - **Sideload only:** Android calls this an accessibility service. Using one this way is fine for an app you install from GitHub, but it wouldn't pass Google Play's accessibility policy, so a Play version would need a different design.

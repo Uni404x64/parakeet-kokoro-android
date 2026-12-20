@@ -93,6 +93,43 @@ class EdgeRouteTest {
         assertEquals("Crash.", thrown.note)
     }
 
+    @Test fun lateFocusMovesANoteStartIntoTheNewTextBoxOnce() {
+        val r = EdgeRoute(null)
+        assertEquals(EdgeRoute.Dest.NOTE, r.commit("first bit") { true })
+        assertEquals(null, r.lateFocus(EdgeRoute.Target(editable = true, password = true))) // never a password box
+        val moved = r.lateFocus(EdgeRoute.Target(editable = true, password = false))
+        assertEquals("first bit", moved)
+        val got = ArrayList<String>()
+        assertEquals(EdgeRoute.Dest.FIELD, r.commitMoved(moved!!) { got += it; true })
+        assertEquals(EdgeRoute.Dest.FIELD, r.commit("second bit") { got += it; true })
+        assertEquals(listOf("first bit", "second bit"), got)
+        assertFalse(r.keepNote)
+        // once only
+        assertEquals(null, r.lateFocus(EdgeRoute.Target(editable = true, password = false)))
+    }
+
+    @Test fun aDictationStartedInATextBoxNeverMoves() {
+        val r = EdgeRoute(EdgeRoute.Target(editable = true, password = false))
+        assertEquals(null, r.lateFocus(EdgeRoute.Target(editable = true, password = false)))
+    }
+
+    @Test fun lateFocusBoxThatRefusesKeepsEverything() {
+        val r = EdgeRoute(null)
+        r.commit("hello") { true }
+        val moved = r.lateFocus(EdgeRoute.Target(editable = true, password = false))!!
+        assertEquals(EdgeRoute.Dest.NOTE, r.commitMoved(moved) { false })
+        r.commit("world") { true }
+        assertEquals("hello world", r.note)
+    }
+
+    @Test fun swipeBackTowardTheEdgeCloses() {
+        assertTrue(EdgeSwipe.closes(100f, 10f, right = true, minPx = 64f))
+        assertFalse(EdgeSwipe.closes(-100f, 10f, right = true, minPx = 64f)) // wrong way
+        assertFalse(EdgeSwipe.closes(100f, 90f, right = true, minPx = 64f))  // mostly a scroll
+        assertFalse(EdgeSwipe.closes(40f, 0f, right = true, minPx = 64f))    // too short
+        assertTrue(EdgeSwipe.closes(-100f, 0f, right = false, minPx = 64f))
+    }
+
     @Test fun flipNeedsAUsableBoxToGoToField() {
         val r = EdgeRoute(null)
         assertEquals(EdgeRoute.Dest.NOTE, r.flip(password))
