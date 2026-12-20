@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-109] - 2026-12-20
+
 ### Changed
 - **Settings is now a full page** instead of a sheet: the gear opens it, Back closes it. Six groups: **Appearance**, **Voices**, **Dictation**, **Storage**, **Share & Edge Dictation** and **About**. **History keeps** moved to Storage (with **Delete all transcripts**); the build, **Check for updates**, a **User guide** link, **Copy diagnostics**, **Copy crash report** and **Credits** live in About.
 - **Edge Dictation settings** show only what you need: while it's off, one **Turn on Edge Dictation** button and a **Blocked or "App was denied access"?** helper with the four steps (tap the greyed-out row first). Once it's on: talk mode, **Customize Edge Tab** (side, size, idle visibility) and a **?** with how it works. In Android's Accessibility list it's now called **SpeechKit 404 Edge Dictation**.
@@ -325,7 +327,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-104...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-109...main
+[build-109]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-109
 [build-104]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-104
 [build-102]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-102
 [build-99]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-99
