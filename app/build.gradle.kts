@@ -55,6 +55,10 @@ android {
         buildConfig = true
     }
 
+    // ONNX Runtime's Java bridge for the natural reader (scripts/fetch-tts-deps.sh). It runs on
+    // the libonnxruntime.so sherpa-onnx already ships, the same 1.28.2 build.
+    sourceSets["main"].jniLibs.srcDir("ortlibs")
+
     packaging {
         // yt-dlp's bundled Python needs real files on disk
         jniLibs.useLegacyPackaging = true
@@ -68,6 +72,8 @@ android {
 dependencies {
     // sherpa-onnx (Kokoro TTS, Parakeet STT, Silero VAD). Downloaded by CI into app/libs.
     implementation(files("libs/sherpa-onnx.aar"))
+    // Kokoro straight on ONNX Runtime (same 1.28.2 build as sherpa's), Java API only
+    implementation(files("libs/onnxruntime-1.28.2.jar"))
 
     // yt-dlp on Android (bundles Python + QuickJS, used only for YouTube)
     implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")

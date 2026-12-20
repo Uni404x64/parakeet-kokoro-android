@@ -1,6 +1,7 @@
 package com.uni404.speechkit.engine
 
 import android.content.Context
+import com.uni404.speechkit.engine.g2p.MisakiG2P
 import java.io.File
 
 /**
@@ -13,7 +14,13 @@ import java.io.File
  *   Uni || j u n i          (exact phonemes, Kokoro dictionary style)
  */
 class TextPrep(private val ctx: Context, private val kokoroDir: () -> File) {
-    class Prepared(val text: String, val unknown: List<String>, val guessed: List<String>)
+    class Prepared(
+        val text: String,
+        val unknown: List<String>,
+        val guessed: List<String>,
+        /** Placeholder or custom word -> what Misaki should say for it (natural reader only). */
+        val overrides: Map<String, MisakiG2P.Override> = emptyMap(),
+    )
 
     val customFile = File(ctx.filesDir, "lexicon-custom.txt")
     private val kokoroCustom = File(ctx.filesDir, "lexicon-custom.kokoro.txt")
@@ -56,8 +63,27 @@ class TextPrep(private val ctx: Context, private val kokoroDir: () -> File) {
         }?.takeIf { it.word.isNotEmpty() }
     }
 
+    /**
+     * The natural reader's prep: the same number and symbol cleanup, but words are checked
+     * against Misaki, and inline [word](/phonemes/) or [word](+1) marks and your exact-phoneme
+     * entries go straight to Misaki instead of a dictionary file.
+     */
     @Synchronized
-    fun prepare(text: String, british: Boolean): Prepared {
+    fun prepareNatural(text: String, g2p: MisakiG2P): Prepared {
+        val entries = parse(customText())
+        val subs = entries.filter { it.soundsLike != null }.associate { it.word to it.soundsLike!! }
+        val overrides = HashMap<String, MisakiG2P.Override>()
+        for (e in entries) e.phonemes?.let { overrides[e.word.lowercase()] = MisakiG2P.Override(e.word, phonemes = it.replace(" ", "")) }
+        val marked = InlineMarks.extract(text)
+        overrides.putAll(marked.overrides)
+        val r = TextNormalizer.normalize(marked.text, { w -> w in overrides || g2p.knows(w) }, subs, keepCaps = true)
+        return Prepared(r.text, r.unknown, r.guessed, overrides)
+    }
+
+    @Synchronized
+    fun prepare(text0: String, british: Boolean): Prepared {
+        // the classic reader can't take inline phonemes; it reads the marked word as written
+        val text = InlineMarks.strip(text0)
         val entries = parse(customText())
         val subs = entries.filter { it.soundsLike != null }.associate { it.word to it.soundsLike!! }
         val customWords = entries.filter { it.phonemes != null }.map { it.word.lowercase() }.toSet()

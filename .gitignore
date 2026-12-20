@@ -12,3 +12,8 @@ signing/
 *.p12
 *.jks
 *.keystore
+
+# Built by CI from Misaki + NLTK data (scripts/prep-g2p.py)
+app/src/main/assets/g2p/
+app/ortlibs/
+app/libs/*.jar
