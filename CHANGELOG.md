@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-91] - 2026-12-20
+
 ### Fixed
 - The Edge Drawer crashed the moment you swiped or touched its tab (build 89), and stayed gone until a Force stop. Its drawer and pill windows now get everything they need before they open. A quick tap no longer opens the drawer by accident either: it takes a clear swipe toward the middle.
 
@@ -272,7 +274,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-89...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-91...main
+[build-91]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-91
 [build-89]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-89
 [build-87]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-87
 [build-84]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-84
