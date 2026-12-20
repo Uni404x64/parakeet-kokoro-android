@@ -12,17 +12,17 @@ import android.content.pm.PackageManager
 object ShareActions {
     enum class Action(val alias: String, val title: String, val description: String) {
         TRANSCRIBE("com.uni404.speechkit.share.Transcribe", "Transcribe",
-            "Share a YouTube link or an audio/video file: the transcript is made in the background and lands in History, with Copy on the notification."),
+            "Transcript goes to History."),
         SAVE_MP3("com.uni404.speechkit.share.SaveMp3", "Save as MP3",
-            "Share a YouTube link or an audio/video file: an MP3 is saved to Music/SpeechKit404 in the background."),
+            "Saves to Music/SpeechKit404."),
         SAVE_VIDEO("com.uni404.speechkit.share.SaveVideo", "Save video",
-            "Share a YouTube link: the video (up to 1080p) is saved to Movies/SpeechKit404 in the background."),
+            "Saves to Movies/SpeechKit404."),
         OPEN_IN_CLIP("com.uni404.speechkit.share.OpenInClip", "Open in Clip",
-            "Share a YouTube link or a file: it opens straight in Clip, ready to cut."),
+            "Opens the link or file in Clip."),
         READ_ALOUD("com.uni404.speechkit.share.ReadAloud", "Read aloud",
-            "Share text: Speak opens and starts reading it."),
+            "Speak reads shared text."),
         READ_SELECTION("com.uni404.speechkit.share.ReadSelection", "Read aloud (selected text)",
-            "Adds \"Read aloud\" to the menu when you select text in other apps."),
+            "Adds Read aloud when you select text."),
         ;
 
         /** Runs without opening the app, so it needs the notification to show progress and results. */

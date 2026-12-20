@@ -118,7 +118,7 @@ fun EdgeDrawer(
                 .filter { q.isEmpty() || it.text.contains(q, ignoreCase = true) || it.title.contains(q, ignoreCase = true) }
                 .sortedByDescending { it.pinned } // stable: newest first within each group
             if (shown.isEmpty()) Text(
-                if (ui.items.isEmpty()) "Nothing here yet. Your dictations and transcripts show up here." else "No match.",
+                if (ui.items.isEmpty()) "Nothing here yet." else "No match.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp),
             )
             LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
@@ -172,7 +172,7 @@ private fun ShelfCard(
                     else IconButton(onClick = { ui.deleteAsk = item.id }) { Icon(Icons.Filled.Delete, "Delete") }
                 }
                 if (!ui.canInsert) Text(
-                    "Insert needs a text box focused before you open the drawer.",
+                    "Focus a text box first to insert.",
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else Text(item.text, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)

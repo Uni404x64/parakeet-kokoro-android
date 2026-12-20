@@ -158,7 +158,7 @@ fun SpeakScreen(vm: AppViewModel) {
             onValueChange = { field = it; if (it.text != vm.speakText) vm.editStage(it.text) },
             modifier = Modifier.fillMaxWidth().weight(1f),
             visualTransformation = transform,
-            placeholder = { Text("Paste or type anything. Long text is fine, it starts talking after the first sentence.") },
+            placeholder = { Text("Paste or type text.") },
         )
 
         // Paste, Clear and Copy sit under the text, where a thumb reaches.
@@ -269,22 +269,18 @@ private fun SaveDialog(vm: AppViewModel, onDismiss: () -> Unit, onPick: (SaveFor
     val ready = vm.audioIsCurrent
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Save the audio") },
+        title = { Text("Save as") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Muted(
-                    if (ready) "Pick a format, then where to save it."
-                    else "Kokoro makes the file first without playing it, then asks where to save it."
-                )
                 SaveFormat.entries.forEach { f ->
                     OutlinedButton(onClick = { onPick(f) }, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.weight(1f)) {
                             Text(f.label, fontWeight = FontWeight.SemiBold)
                             Text(
                                 when (f) {
-                                    SaveFormat.MP3 -> "Plays anywhere, small file"
-                                    SaveFormat.M4A -> "Smaller at the same quality, good for phones"
-                                    SaveFormat.WAV -> "Full quality, big file, for editing"
+                                    SaveFormat.MP3 -> "Plays anywhere"
+                                    SaveFormat.M4A -> "Smaller"
+                                    SaveFormat.WAV -> "Full quality"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                             )
@@ -333,7 +329,7 @@ private fun PronunciationsSheet(vm: AppViewModel, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SectionTitle("Pronunciations")
-            Muted("How Kokoro says words it doesn't know. One per line. Delete a line to remove it.\n  Uni = you knee   (say it like these words)\n  Uni || j ˈ u n i   (exact phonemes)")
+            Muted("One per line: word = sounds like\n  Uni = you knee\n  Uni || j ˈ u n i   (exact phonemes)")
             OutlinedTextField(
                 value = text, onValueChange = { text = it },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 420.dp),
@@ -359,7 +355,7 @@ private fun FixWordDialog(word: String, onHear: (String) -> Unit, onDismiss: () 
         title = { Text("How do you say \"$word\"?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Muted("Type everyday words that sound like it, like you knee for Uni, or term mucks for Termux.")
+                Muted("Type how it sounds, like you knee.")
                 OutlinedTextField(
                     value = sl, onValueChange = { sl = it }, singleLine = true, label = { Text("Sounds like") },
                     trailingIcon = { IconButton(onClick = { onHear(sl) }, enabled = sl.isNotBlank()) { Icon(Icons.Filled.VolumeUp, "Hear it") } },
@@ -392,7 +388,7 @@ private fun VoiceDialog(vm: AppViewModel, onDismiss: () -> Unit) {
                             Column(Modifier.padding(top = 10.dp, bottom = 4.dp)) {
                                 Text(lang, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                                 if (lang != "American English" && lang != "British English" && lang != "Chinese") {
-                                    Muted("Reads English text with this accent. Native $lang text isn't supported in this build.")
+                                    Muted("Reads English with this accent.")
                                 }
                             }
                         }

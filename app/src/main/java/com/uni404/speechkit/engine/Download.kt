@@ -8,7 +8,7 @@ import java.security.MessageDigest
 
 /** The downloaded file didn't match its published SHA-256. The partial file is already gone. */
 class ChecksumMismatch(name: String) :
-    IOException("$name arrived damaged (its checksum didn't match), so it was thrown away. Tap Try again to download it fresh.")
+    IOException("$name was damaged. Tap Try again.")
 
 /**
  * Resumable, checksum-verified download into a .part file. Plain JVM code (no Android), so
@@ -66,7 +66,7 @@ object Download {
                 runCatching { r.close() }
             }
             if (restart) {
-                if (restarts++ >= 1) throw IOException("The server wouldn't resume $name. Tap Try again.")
+                if (restarts++ >= 1) throw IOException("Download didn't resume. Tap Try again.")
                 continue
             }
             if (matches(part, sha256)) return
