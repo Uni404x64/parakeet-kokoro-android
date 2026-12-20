@@ -4,6 +4,12 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+- Clip: **Snap to quiet** (in Fine adjust, on by default). A trim handle let go within 0.15 s of a quiet spot moves onto it, with a small tick.
+
+### Fixed
+- If Android refused the Edge Drawer's mic, the app could close on the spot. It now steps back cleanly and the pill says Android blocked the mic.
+
 ## [build-91] - 2026-12-20
 
 ### Fixed

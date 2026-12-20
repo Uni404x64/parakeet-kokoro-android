@@ -95,6 +95,7 @@ Clip is for grabbing parts of a YouTube video or a video/audio file on your phon
 - Under it: the In time, **Selection: 0:14.3**, and the Out time.
 - **Controls**: **Play/Pause** (plays the selection), **Loop** (repeats the selection), **Set In** and **Set Out** (at the playhead), and the zoom button: **Zoom to the selection**, or **Show the whole source** when you're zoomed in.
 - **Fine adjust ▾**: opens the nudge row. Pick **In** or **Out**, then −0.5, −0.1, +0.1, +0.5 seconds. It's closed until you need it.
+- **Snap to quiet** (in Fine adjust, on by default): let go of a handle within 0.15 s of a quiet spot and it moves onto it with a small tick, so cuts land between words. Off leaves handles exactly where you drop them.
 - **Output**: **Video MP4**, **Audio MP3**, **M4A** or **WAV** (MP4 is hidden for audio-only sources).
 - **Save clip**: saves the selection as `<title>_clip01.mp4`, then `_clip02`, and so on. Video goes to **Movies/SpeechKit404**, audio to **Music/SpeechKit404**. The source stays loaded, so move the handles and save again.
 - **+ Mark**: adds the selection to a list of chips like `#1 0:12–0:24 ×`. Tap a chip to jump back to it, **×** to remove it. **Export all (N)** saves every mark, either as **Separate files** or **One joined file** in order.

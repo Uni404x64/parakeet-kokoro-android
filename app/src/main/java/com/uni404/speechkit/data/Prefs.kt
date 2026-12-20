@@ -88,6 +88,11 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("history_cap", 0)
         set(v) = sp.edit().putInt("history_cap", v).apply()
 
+    /** Clip: a trim handle let go next to a quiet spot moves onto it. */
+    var clipSnap: Boolean
+        get() = sp.getBoolean("clip_snap", true)
+        set(v) = sp.edit().putBoolean("clip_snap", v).apply()
+
     /** Video quality for YouTube downloads: Clip's picker and Share > Save video both use it. */
     var clipQuality: com.uni404.speechkit.engine.YouTube.Quality
         get() = runCatching { com.uni404.speechkit.engine.YouTube.Quality.valueOf(sp.getString("clip_quality", null) ?: "P1080") }
