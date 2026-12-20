@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-120] - 2026-12-20
+
 ### Added
 - **Natural pronunciation** (Settings → Voices, on by default) for American and British voices. Kokoro was trained on text read by Misaki, hexgrad's own pronunciation engine, and now reads that way: Misaki is ported to Kotlin and Kokoro runs straight on ONNX Runtime (the same runtime sherpa-onnx ships, so the app holds one copy). No Python, nothing online.
   - Words whose sound changes with grammar come out right: "I *read* it yesterday" vs "I like to *read*", "*record* the *record*", "they *live*" vs "a *live* show", *lead*, *close*, *used to*, *present*. A part-of-speech tagger (NLTK's averaged perceptron, ported to Kotlin) decides, with a fix for commands at the start of a sentence ("Record your voice").
@@ -365,7 +367,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-117...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-120...main
+[build-120]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-120
 [build-117]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-117
 [build-115]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-115
 [build-113]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-113
