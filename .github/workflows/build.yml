@@ -63,6 +63,8 @@ jobs:
           curl -fSL -o app/libs/sherpa-onnx.aar \
             https://github.com/k2-fsa/sherpa-onnx/releases/download/v$SHERPA_VERSION/sherpa-onnx-$SHERPA_VERSION.aar
           echo "$SHERPA_AAR_SHA256  app/libs/sherpa-onnx.aar" | sha256sum -c -
+      - name: Get the natural reader's parts (ONNX Runtime Java, Misaki, tagger)
+        run: ./scripts/fetch-tts-deps.sh
       - run: ./gradlew --no-daemon compileReleaseKotlin testReleaseUnitTest
 
   apk:
@@ -86,6 +88,9 @@ jobs:
           curl -fSL -o app/libs/sherpa-onnx.aar \
             https://github.com/k2-fsa/sherpa-onnx/releases/download/v$SHERPA_VERSION/sherpa-onnx-$SHERPA_VERSION.aar
           echo "$SHERPA_AAR_SHA256  app/libs/sherpa-onnx.aar" | sha256sum -c -
+
+      - name: Get the natural reader's parts (ONNX Runtime Java, Misaki, tagger)
+        run: ./scripts/fetch-tts-deps.sh
 
       - name: Get NPU libs
         id: qnn

@@ -3,6 +3,7 @@ package com.uni404.speechkit.engine
 import android.content.Context
 import android.util.Log
 import com.k2fsa.sherpa.onnx.FeatureConfig
+import com.k2fsa.sherpa.onnx.GenerationConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
@@ -16,6 +17,8 @@ import com.k2fsa.sherpa.onnx.SileroVadModelConfig
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
 import com.uni404.speechkit.data.Prefs
+import com.uni404.speechkit.engine.g2p.G2pAssets
+import com.uni404.speechkit.engine.g2p.MisakiG2P
 import java.io.File
 
 private const val TAG = "SpeechKit"
@@ -44,6 +47,75 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
      */
     fun <T> withTts(voice: Voice, block: (OfflineTts) -> T): T = synchronized(ttsLock) { block(ttsLocked(voice)) }
 
+    // ------------------------------------------------- natural reader (Misaki + direct ORT)
+    /** Misaki's dictionaries and tagger, built into the APK by CI. */
+    val g2pAssets = G2pAssets { name -> runCatching { ctx.assets.open("g2p/$name") }.getOrNull() }
+    private val g2pPresent by lazy { g2pAssets.present() }
+    private var ort: KokoroOrt? = null
+    private var ortKey = ""
+
+    /** English voices read with Misaki and Kokoro's raw model, unless Settings says classic. */
+    fun natural(voice: Voice): Boolean = prefs.naturalReader && voice.english && g2pPresent
+
+    /** Misaki for [voice]'s accent (loads about a second the first time). */
+    fun g2p(voice: Voice): MisakiG2P? = if (g2pPresent) g2pAssets.g2p(voice.british) else null
+
+    /** Gets text ready for [voice]'s reader. */
+    fun prepareText(text: String, voice: Voice): TextPrep.Prepared {
+        val g = if (natural(voice)) g2p(voice) else null
+        return if (g != null) textPrep.prepareNatural(text, g) else textPrep.prepare(text, voice.british)
+    }
+
+    fun ttsSampleRate(voice: Voice): Int =
+        if (natural(voice)) KokoroOrt.SAMPLE_RATE else withTts(voice) { it.sampleRate() }
+
+    private fun ortLocked(): KokoroOrt {
+        val pack = kokoroPack()
+        val key = "${pack.id}|${prefs.threads}"
+        ort?.let { if (key == ortKey) return it }
+        ort?.close(); ort = null
+        // one Kokoro in memory at a time
+        tts?.release(); tts = null; ttsKey = ""
+        val k = KokoroOrt(
+            File(Models.path(ctx, pack, Models.kokoroModelFile(pack))),
+            File(Models.path(ctx, pack, "voices.bin")),
+            File(Models.path(ctx, pack, "tokens.txt")),
+            prefs.threads,
+        )
+        return k.also { ort = it; ortKey = key }
+    }
+
+    /**
+     * Says one chunk of prepared text, handing audio to [onAudio] as each piece is ready.
+     * [onAudio] returns false to stop. Words and their phonemes go to [onWords] (natural only).
+     */
+    fun speakChunk(
+        voice: Voice, prepared: TextPrep.Prepared, chunk: String, speed: Float,
+        onWords: ((List<MisakiG2P.Word>) -> Unit)? = null,
+        onAudio: (FloatArray) -> Boolean,
+    ) {
+        val g = if (natural(voice)) g2p(voice) else null
+        if (g == null) {
+            withTts(voice) { tts ->
+                // The return value repeats the whole chunk's audio; the callback already has it.
+                tts.generateWithConfigAndCallback(chunk, GenerationConfig(sid = voice.sid, speed = speed)) { samples ->
+                    if (onAudio(samples.copyOf())) 1 else 0
+                }
+            }
+            return
+        }
+        val r = g.phonemize(chunk, prepared.overrides)
+        onWords?.invoke(r.words)
+        for (piece in KokoroPhonemes.split(r.phonemes)) {
+            val out = synchronized(ttsLock) {
+                val k = ortLocked()
+                val ids = k.ids(piece)
+                if (ids.size <= 2) null else k.run(ids, k.style(voice.sid, ids.size - 2), speed)
+            } ?: continue
+            if (!onAudio(out.audio)) return
+        }
+    }
+
     private fun ttsLocked(voice: Voice): OfflineTts {
         val pack = kokoroPack()
         val files = buildList {
@@ -57,6 +129,8 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
         tts?.let { if (key == ttsKey) return it }
         tts?.release()
         tts = null
+        // one Kokoro in memory at a time
+        ort?.close(); ort = null; ortKey = ""
         val dir = Models.dir(ctx, pack)
         val fsts = listOf("phone-zh.fst", "date-zh.fst", "number-zh.fst")
             .map { File(dir, it) }.filter { it.exists() }.joinToString(",") { it.absolutePath }
@@ -262,7 +336,7 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
             asr?.release(); asr = null; asrKey = ""; npuError = null
             if (npuFirstDecodePending) { npuFirstDecodePending = false; prefs.npuStarting = false }
         }
-        synchronized(ttsLock) { tts?.release(); tts = null; ttsKey = "" }
+        synchronized(ttsLock) { tts?.release(); tts = null; ttsKey = ""; ort?.close(); ort = null; ortKey = "" }
     }
 
     companion object {

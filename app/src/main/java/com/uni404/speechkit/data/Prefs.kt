@@ -54,6 +54,11 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("kokoro_hq", false)
         set(v) = sp.edit().putBoolean("kokoro_hq", v).apply()
 
+    /** Read English voices with Misaki + Kokoro's raw model (on), or sherpa-onnx's reader. */
+    var naturalReader: Boolean
+        get() = sp.getBoolean("natural_reader", true)
+        set(v) = sp.edit().putBoolean("natural_reader", v).apply()
+
     /** Background canvas: 0 off, 1 neural net, 2 matrix rain, 3 phosphor scope. */
     var bgEffect: Int
         get() = sp.getInt("bg_effect", 1)
