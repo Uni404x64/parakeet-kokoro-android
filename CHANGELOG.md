@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-125] - 2026-12-20
+
 ### Added
 - **Voice lab** (Settings → Voices → Voice lab, with Natural pronunciation on): make your own voices from the American and British ones. They show up at the top of the voice picker under **My voices**.
   - **Mix** up to three voices with a weight each. The blend is spherical (SLERP), done separately for the half of Kokoro's style vector that sets who is speaking and the half that sets delivery, so a mix keeps its strength instead of going dull the way a plain average does.
@@ -388,7 +390,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-123...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-125...main
+[build-125]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-125
 [build-123]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-123
 [build-120]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-120
 [build-117]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-117
