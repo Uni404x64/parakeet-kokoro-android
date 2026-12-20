@@ -31,6 +31,7 @@ import androidx.core.content.ContextCompat
 import com.uni404.speechkit.CrashLog
 import com.uni404.speechkit.SessionWork
 import com.uni404.speechkit.SpeechKitApp
+import com.uni404.speechkit.audio.MicSetup
 import com.uni404.speechkit.data.HistoryItem
 import com.uni404.speechkit.engine.Models
 import com.uni404.speechkit.jobs.JobRunner
@@ -69,7 +70,9 @@ class SpeechKitEdgeService : AccessibilityService() {
         @Volatile var listening = false; private set
         @Volatile var lastEvent: String = "not started"; private set
 
-        fun status(): String = "Edge Drawer: ${if (running) "running" else "not running"}, $lastEvent; ${EdgeMicService.status()}"
+        @Volatile var lastMic: String = "none yet"; private set
+
+        fun status(): String = "Edge Drawer: ${if (running) "running" else "not running"}, $lastEvent; mic $lastMic; ${EdgeMicService.status()}"
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -358,10 +361,16 @@ class SpeechKitEdgeService : AccessibilityService() {
             onDraft = { ui.draft = it },
             onLevel = { lv ->
                 ui.level = lv
-                if (lv > 0f && !micLive && listening) { micLive = true; tabState() }
+                // Red once real sound arrives (a faint room is enough); amber until then.
+                if (lv > 0.01f && !micLive && listening) { micLive = true; tabState() }
                 handle?.level = lv
             },
-            onStatus = { ui.status = it },
+            onStatus = { st ->
+                ui.status = st
+                dictation?.let { lastMic = it.micRoute }
+                // Moving to the phone mic is worth a word beside the tab; the rest only show in the drawer.
+                if (st == MicSetup.FELL_BACK && !ui.inDrawer) flashLine(st, error = true)
+            },
             onDone = { lost, err -> safe("Finish") { onDone(lost, err) } },
         )
         dictation = d
@@ -387,6 +396,10 @@ class SpeechKitEdgeService : AccessibilityService() {
             failMic("Android didn't let SpeechKit 404 use the mic from the edge tab.")
             return
         }
+        // A Bluetooth mic can take a few seconds to switch on: wait for it (MicSetup gives up and
+        // moves to the phone mic after 4 s), so a slow start isn't mistaken for a blocked mic.
+        var waited = 0L
+        while (d.active && (d.connecting || d.micRoute == "not open") && waited < MicSetup.BT_WAIT_MS + 1500) { delay(100); waited += 100 }
         // Silent audio (every sample exactly zero) means Android is still holding the mic back.
         delay(1600)
         if (d.active && !d.heardSound && d.silentMs >= 1200) {
@@ -440,6 +453,7 @@ class SpeechKitEdgeService : AccessibilityService() {
 
     private fun onDone(lostSec: Int, error: String?) {
         val r = route
+        dictation?.let { lastMic = it.micRoute }
         dictation = null
         listening = false
         stopAt = 0L

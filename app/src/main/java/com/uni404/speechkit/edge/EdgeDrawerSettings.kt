@@ -144,7 +144,7 @@ fun MicAndMediaSettings() {
         Muted(
             when (source) {
                 MicSetup.SOURCE_PHONE -> "Always the phone's own mic, even with a headset or USB-C hub plugged in."
-                MicSetup.SOURCE_BLUETOOTH -> "A Bluetooth headset's mic when one is connected (call quality), otherwise the phone mic."
+                MicSetup.SOURCE_BLUETOOTH -> "Your Bluetooth earbuds or headset mic (LE Audio first). If it doesn't connect within 4 s, the phone mic."
                 else -> "Whatever Android picks."
             }
         )

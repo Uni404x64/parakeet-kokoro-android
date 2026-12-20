@@ -4,6 +4,10 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+- **Bluetooth mic (Settings → Engine → Mic for dictation → Bluetooth):** LE Audio earbuds now work, and are picked first. Dictation waits for Android to confirm the headset mic is actually switched on before trusting it, instead of guessing from the sound level, so a quiet room no longer looks like a dead mic. If Android doesn't confirm within 4 seconds, it moves to the phone mic and tells you. While it connects, the Edge Tab stays amber and Start talking says "Connecting the Bluetooth mic…".
+- Edge Dictation no longer gives up on a Bluetooth mic that takes a few seconds to start.
+
 ### Changed
 - **Edge Dictation:** the floating card next to the tab is gone. Tap the tab, talk, tap again: the words go into the text box you're in, or onto the clipboard if none is focused. You feel a tick and see a short "Typed: …" or "Copied: …" line for a couple of seconds. Every dictation is saved to History, so a misheard one is in the Edge Drawer.
 - **The Edge Tab** got a redesign: a compact dark tab with the app's cyan mic peeking out of the edge. Amber while the mic starts, red and glowing with your voice while listening, breathing while Parakeet finishes, brighter when a text box has focus, and a short pulse when it first appears. It stays clear of Android's Back swipe wherever you drag it.
