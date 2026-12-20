@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-113] - 2026-12-20
+
 ### Fixed
 - Edge Dictation: when a text box needs the paste fallback, a clip on the clipboard that the copying app marked sensitive (a password, say) is no longer put back afterwards, so Android's clipboard preview never shows it unmasked.
 - Settings: the first row no longer sits flush against the top bar, on the main page and in every group, and rows scrolling up under a see-through bar now fade out instead of cutting off.
@@ -340,7 +342,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-111...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-113...main
+[build-113]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-113
 [build-111]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-111
 [build-109]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-109
 [build-104]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-104
