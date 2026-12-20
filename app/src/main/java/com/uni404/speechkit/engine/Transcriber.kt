@@ -49,6 +49,11 @@ class Transcriber(
     var usedFallback = false; private set
     var textChars = 0; private set
     private var passes = 0
+    /** Set at [finish]: what's read from then on is the dictation's end. */
+    private var finishing = false
+    /** Live end clean-up, for the log: pieces with no real sound, and trailing audio cut. */
+    var tailDropped = 0; private set
+    var tailTrimmedMs = 0L; private set
 
     // Live only: where the open speech part starts, and how much of it is already committed.
     /** Samples handed to the VAD so far (absolute sample number of the next window). */
@@ -82,26 +87,41 @@ class Transcriber(
     fun accept(samples: FloatArray) {
         samplesIn += samples.size
         for (x in samples) { val a = kotlin.math.abs(x); if (a > peak) peak = a }
-        audio.append(samples)
         val buf = if (pending.isEmpty()) samples else pending + samples
+        // Live: the newest [STOP_HOLD] samples wait, so the stop tap can be left out at finish.
+        val hold = if (live) STOP_HOLD else 0
         var off = 0
-        while (buf.size - off >= window) {
-            vad.acceptWaveform(buf.copyOfRange(off, off + window))
-            if (live) addFrames(buf, off)
+        while (buf.size - off >= window + hold) {
+            feed(buf, off)
             off += window
-            vadFed += window
-            drain()
-            if (live) watchOpen()
         }
         pending = buf.copyOfRange(off, buf.size)
         trim()
     }
 
+    /** One VAD window of [buf] from [off]: into the kept audio, the VAD, and the loudness frames. */
+    private fun feed(buf: FloatArray, off: Int) {
+        val w = buf.copyOfRange(off, off + window)
+        audio.append(w)
+        vad.acceptWaveform(w)
+        if (live) addFrames(buf, off)
+        vadFed += window
+        drain()
+        if (live) watchOpen()
+    }
+
     fun finish() {
-        if (pending.isNotEmpty()) {
-            vad.acceptWaveform(pending + FloatArray(window - pending.size))
-            pending = FloatArray(0)
+        // Live: the last 150 ms hold the tap (or the release) that stopped the dictation. Drop it.
+        var rest = if (live) pending.copyOf(maxOf(0, pending.size - STOP_HOLD)) else pending
+        var off = 0
+        while (rest.size - off >= window) { feed(rest, off); off += window }
+        rest = rest.copyOfRange(off, rest.size)
+        if (rest.isNotEmpty()) {
+            audio.append(rest)
+            vad.acceptWaveform(rest + FloatArray(window - rest.size))
         }
+        pending = FloatArray(0)
+        finishing = true
         vad.flush()
         drain()
         vad.release()
@@ -191,7 +211,7 @@ class Transcriber(
         "%.1f s of audio, loudest %.2f, %d speech parts read in %d passes, %d with text (%d chars), %d blank%s".format(
             samplesIn / RATE.toFloat(), peak, speechParts, passes, textParts, textChars, blankParts,
             if (usedFallback) ", no speech detected so it read the whole clip" else "",
-        )
+        ) + if (live) ", end trimmed %d ms, %d noise-only end piece(s) skipped".format(tailTrimmedMs, tailDropped) else ""
 
     private fun drain() {
         while (!vad.empty()) {
@@ -234,9 +254,20 @@ class Transcriber(
     }
 
     /** Reads one range of the recording, in overlapping passes if it's longer than one. */
-    private fun read(r: LongRange) {
+    private fun read(range: LongRange) {
+        var r = range
         if (r.isEmpty()) return
-        val samples = audio.slice(r.first, r.last + 1) ?: return
+        var samples = audio.slice(r.first, r.last + 1) ?: return
+        if (live && finishing) {
+            // The last piece of a dictation: no trailing noise or stop tap for Parakeet to turn into words.
+            val keep = TailTrim.keep(samples)
+            if (keep == 0) { tailDropped++; blankParts++; return }
+            if (keep < samples.size) {
+                tailTrimmedMs += (samples.size - keep) * 1000L / RATE
+                samples = samples.copyOf(keep)
+                r = r.first until r.first + keep
+            }
+        }
         val overlap = (OVERLAP_SEC * RATE).toInt()
         var words: List<SpeechStitch.Word> = emptyList()
         var plain = StringBuilder()
@@ -329,6 +360,8 @@ class Transcriber(
         const val OPEN_LOOKBACK_SEC = 0.5f
         const val DRAFT_MIN_SEC = 1f
         const val DRAFT_MAX_SEC = 16f
+        /** Live: 150 ms held back from the VAD, so the stop tap at the very end can be dropped. */
+        const val STOP_HOLD = 2400
     }
 }
 

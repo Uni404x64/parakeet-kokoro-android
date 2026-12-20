@@ -4,6 +4,9 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+- Edge Drawer and Start talking could add made-up words at the very end of a dictation. Parakeet was being fed the tap that stopped it and the room noise after your last word. The last 150 ms (the stop tap) is now left out, the end is cut back to your last real sound, and an end piece with no real sound isn't read at all.
+
 ## [build-97] - 2026-12-20
 
 ### Changed
