@@ -538,22 +538,33 @@ private fun BatteryRow() {
     }
 }
 
-/** The last crash's stack trace, so a bug report can include it. Hidden when there is none. */
+/**
+ * Bug report tools, always shown: Copy diagnostics, plus the last crash from this build (with
+ * Copy crash report) when there is one. Older builds' crashes are deleted on update.
+ */
 @Composable
 private fun LastCrash(vm: AppViewModel) {
-    val trace = vm.lastCrash ?: return
+    val trace = vm.lastCrash
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Panel {
-        SectionTitle("Last crash")
-        Muted(trace.lineSequence().firstOrNull().orEmpty())
-        Text(
-            trace.lineSequence().drop(4).take(6).joinToString("\n"),
-            style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace,
-            maxLines = 6, overflow = TextOverflow.Ellipsis,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            androidx.compose.material3.TextButton(onClick = { copyText(ctx, trace); vm.toast = "Crash report copied" }) { Text("Copy crash report") }
-            androidx.compose.material3.TextButton(onClick = { vm.clearLastCrash() }) { Text("Clear") }
+        SectionTitle("Bug reports")
+        if (trace != null) {
+            Muted(trace.lineSequence().firstOrNull().orEmpty())
+            Text(
+                trace.lineSequence().drop(4).take(6).joinToString("\n"),
+                style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace,
+                maxLines = 6, overflow = TextOverflow.Ellipsis,
+            )
+        } else {
+            Muted("No crashes on this build.")
+        }
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.material3.TextButton(onClick = { copyText(ctx, vm.diagnostics()); vm.toast = "Diagnostics copied" }) { Text("Copy diagnostics") }
+            if (trace != null) {
+                androidx.compose.material3.TextButton(onClick = { copyText(ctx, trace); vm.toast = "Crash report copied" }) { Text("Copy crash report") }
+                androidx.compose.material3.TextButton(onClick = { vm.clearLastCrash() }) { Text("Clear") }
+            }
         }
     }
 }

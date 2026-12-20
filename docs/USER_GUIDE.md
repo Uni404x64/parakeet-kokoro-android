@@ -136,7 +136,7 @@ History is only on this phone.
 
 ## Settings (top right)
 
-A sheet with three sections, **Appearance**, **Engine** and **Share**, picked by the chips at its top. The build number and credits are at the bottom. If the app has crashed since you last cleared it, a **Last crash** box sits just above them, with **Copy crash report** and **Clear**.
+A sheet with three sections, **Appearance**, **Engine** and **Share**, picked by the chips at its top. The build number and credits are at the bottom, with a **Bug reports** box just above them: **Copy diagnostics** is always there, and if this build has crashed since you last cleared it, the crash shows too, with **Copy crash report** and **Clear**. Crash reports from older builds are deleted when you update.
 
 ### Appearance
 
@@ -242,8 +242,8 @@ Parakeet stays loaded for about 2.5 minutes after you stop so the next dictation
 | Themes, colors, animated background | Settings → **Appearance** |
 | Turn off saving history | History → **Save new** switch |
 | Which build you have | The strip under the top bar shows "SpeechKit 404 · build N" when nothing is running (and "· bN" while something runs). Tap it for the code version too. The bottom of Settings shows both. The number matches the build-N release tag on GitHub |
-| Copy diagnostics (for bug reports) | Tap the thin status strip under the top bar, then **Copy diagnostics** |
-| Crash report | Bottom of Settings, **Copy crash report** (only shows after a crash) |
+| Copy diagnostics (for bug reports) | Bottom of Settings, under **Bug reports** (or tap the thin status strip under the top bar) |
+| Crash report | Bottom of Settings, **Copy crash report** (only shows after a crash on this build) |
 | Mic noise filter | Settings → **Engine** → **Mic noise filter** |
 | Battery use / Unrestricted | Settings → **Engine** → **Battery use** → **Open** |
 | Stop dictation from the lock screen | The SpeechKit 404 notification → **Stop** |
@@ -253,7 +253,7 @@ Parakeet stays loaded for about 2.5 minutes after you stop so the next dictation
 ## Troubleshooting
 
 **How do I find my build number?**
-Look at the thin strip under the top bar: "SpeechKit 404 · build N". N is the same number as the `build-N` release on GitHub. Tap the strip and press **Copy diagnostics** to copy the build, code version, phone and engine details in one go; paste that into a bug report. The build is also at the bottom of Settings.
+Look at the thin strip under the top bar: "SpeechKit 404 · build N". N is the same number as the `build-N` release on GitHub. Open Settings and press **Copy diagnostics** at the bottom (it's also behind the strip) to copy the build, code version, phone and engine details in one go; paste that into a bug report. The build is also at the bottom of Settings.
 
 **A transcript finished but the box is empty.**
 From build 21 the app never leaves the box silently empty. It shows a line like "No speech found… (95.0 s of audio, loudest 0.80, 0 speech parts, 0 with text (0 chars), 0 blank, build 22)". That line says which step lost the text:

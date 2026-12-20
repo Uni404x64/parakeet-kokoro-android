@@ -58,6 +58,7 @@ object CrashLog {
 
     fun install(ctx: Context) {
         val app = ctx.applicationContext
+        dropOldBuildLogs(app, BuildConfig.BUILD_NUMBER)
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, e ->
             runCatching {
@@ -97,6 +98,40 @@ object CrashLog {
     fun recentErrors(ctx: Context, max: Int = 5): List<String> = runCatching {
         errorFile(ctx).readLines().filter { it.isNotBlank() && !it.startsWith("    at ") }.takeLast(max)
     }.getOrDefault(emptyList())
+
+    private fun buildFile(ctx: Context) = File(ctx.filesDir, "logs-build.txt")
+
+    /** The build number in a crash report's first line, or null if it has none. */
+    fun crashBuild(report: String): Int? =
+        Regex("""^SpeechKit 404 build (\d+)""").find(report.lineSequence().firstOrNull().orEmpty())?.groupValues?.get(1)?.toIntOrNull()
+
+    /**
+     * True when a crash report came from an older build than [current], so it no longer says
+     * anything about the app that's installed. A report with no build number predates the
+     * format and counts as old. Local builds (number 0) never drop anything.
+     */
+    fun isStale(report: String, current: Int): Boolean {
+        if (current <= 0) return false
+        val b = crashBuild(report) ?: return true
+        return b < current
+    }
+
+    /**
+     * After an update, the crash report and handled-error log from the old build are gone, so
+     * "Copy crash report" and Copy diagnostics only ever show this build's problems.
+     */
+    fun dropOldBuildLogs(ctx: Context, current: Int) {
+        if (current <= 0) return
+        runCatching {
+            read(ctx)?.let { if (isStale(it, current)) clear(ctx) }
+            val marker = buildFile(ctx)
+            val logged = runCatching { marker.readText().trim().toInt() }.getOrNull()
+            if (logged != current) {
+                errorFile(ctx).delete()
+                marker.writeText(current.toString())
+            }
+        }
+    }
 
     fun read(ctx: Context): String? = runCatching { file(ctx).takeIf { it.exists() }?.readText() }.getOrNull()
 
