@@ -557,7 +557,9 @@ class SpeechKitEdgeService : AccessibilityService() {
     private fun paste(n: AccessibilityNodeInfo, chunk: String): Boolean {
         val cm = getSystemService(ClipboardManager::class.java)
         // Readable only while one of our windows has focus; otherwise it can't be put back.
-        val before = runCatching { cm.primaryClip }.getOrNull()
+        // A clip marked sensitive (a copied password) is never stashed or put back: restoring it
+        // would show it unmasked in Android's clipboard preview.
+        val before = runCatching { cm.primaryClip }.getOrNull()?.takeUnless { EdgeClip.isSensitive(it.description) }
         cm.setPrimaryClip(ClipData.newPlainText("SpeechKit 404", chunk))
         if (!n.isFocused) n.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         val ok = n.performAction(AccessibilityNodeInfo.ACTION_PASTE)
