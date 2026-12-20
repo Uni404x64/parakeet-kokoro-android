@@ -54,8 +54,12 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
     private var ort: KokoroOrt? = null
     private var ortKey = ""
 
+    /** Set when Kokoro's raw model wouldn't load on ONNX Runtime; the classic reader takes over until restart. */
+    @Volatile var naturalError: String? = null
+        private set
+
     /** English voices read with Misaki and Kokoro's raw model, unless Settings says classic. */
-    fun natural(voice: Voice): Boolean = prefs.naturalReader && voice.english && g2pPresent
+    fun natural(voice: Voice): Boolean = prefs.naturalReader && voice.english && g2pPresent && naturalError == null
 
     /** Misaki for [voice]'s accent (loads about a second the first time). */
     fun g2p(voice: Voice): MisakiG2P? = if (g2pPresent) g2pAssets.g2p(voice.british) else null
@@ -108,7 +112,17 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
         onWords?.invoke(r.words)
         for (piece in KokoroPhonemes.split(r.phonemes)) {
             val out = synchronized(ttsLock) {
-                val k = ortLocked()
+                val k = try { ortLocked() } catch (t: Throwable) {
+                    // never leave the user with no voice: say this chunk the classic way
+                    Log.e(TAG, "Kokoro on ONNX Runtime failed to load, using sherpa-onnx", t)
+                    naturalError = t.message ?: t.javaClass.simpleName
+                    ort?.close(); ort = null; ortKey = ""
+                    null
+                } ?: run {
+                    // inline marks back to their plain words for sherpa-onnx
+                    val plain = prepared.overrides.entries.fold(chunk) { t, (k, v) -> if (InlineMarks.isPlaceholder(k)) t.replace(k, v.text) else t }
+                    return speakChunk(voice, prepared, plain, speed, onWords, onAudio)
+                }
                 val ids = k.ids(piece)
                 if (ids.size <= 2) null else k.run(ids, k.style(voice.sid, ids.size - 2), speed)
             } ?: continue
@@ -336,7 +350,7 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
             asr?.release(); asr = null; asrKey = ""; npuError = null
             if (npuFirstDecodePending) { npuFirstDecodePending = false; prefs.npuStarting = false }
         }
-        synchronized(ttsLock) { tts?.release(); tts = null; ttsKey = ""; ort?.close(); ort = null; ortKey = "" }
+        synchronized(ttsLock) { tts?.release(); tts = null; ttsKey = ""; ort?.close(); ort = null; ortKey = ""; naturalError = null }
     }
 
     companion object {
