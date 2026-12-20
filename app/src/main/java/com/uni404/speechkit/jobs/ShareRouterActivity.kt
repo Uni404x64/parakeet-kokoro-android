@@ -73,7 +73,7 @@ class ShareRouterActivity : Activity() {
                     ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                 ) {
                     // Without notifications the job would run with no progress and no Copy at the end.
-                    say("Notifications are off for SpeechKit 404, so it opened instead. Turn them on to run this in the background.")
+                    say("Notifications are off, so it opened here.")
                     return openApp(null, url, src)
                 }
                 val svc = Intent(this, SpeechForegroundService::class.java)

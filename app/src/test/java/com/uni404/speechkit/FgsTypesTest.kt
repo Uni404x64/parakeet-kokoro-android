@@ -61,10 +61,10 @@ class FgsTypesTest {
 
     @Test fun startFailureCopyOnlyBlamesBackgroundRulesWhenThatsTheCause() {
         val bug = JobRunner.startFailureMessage("InvalidForegroundServiceTypeException: Starting FGS with type none")
-        assertFalse(bug.contains("Open the app once"))
-        assertTrue(bug.contains("bug in the app"))
+        assertFalse(bug.contains("Open the app"))
+        assertTrue(bug.contains("Copy diagnostics"))
         val bg = JobRunner.startFailureMessage("ForegroundServiceStartNotAllowedException: startForegroundService() not allowed")
-        assertTrue(bg.contains("Open the app once"))
-        assertFalse(JobRunner.startFailureMessage(null).contains("Open the app once"))
+        assertTrue(bg.contains("Open the app"))
+        assertFalse(JobRunner.startFailureMessage(null).contains("Open the app"))
     }
 }
