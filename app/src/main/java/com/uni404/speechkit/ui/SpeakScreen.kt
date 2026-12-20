@@ -379,7 +379,8 @@ private fun VoiceDialog(vm: AppViewModel, onDismiss: () -> Unit) {
                     value = q, onValueChange = { q = it }, singleLine = true,
                     placeholder = { Text("Search name or language") }, modifier = Modifier.fillMaxWidth(),
                 )
-                val groups = Voices.BY_LANGUAGE.mapValues { (lang, list) ->
+                val all = (if (vm.customVoices.isNotEmpty()) mapOf("My voices" to vm.customVoices.toList()) else emptyMap()) + Voices.BY_LANGUAGE
+                val groups = all.mapValues { (lang, list) ->
                     list.filter { q.isBlank() || it.name.contains(q, true) || lang.contains(q, true) }
                 }.filterValues { it.isNotEmpty() }
                 LazyColumn(Modifier.heightIn(max = 460.dp)) {
@@ -387,15 +388,15 @@ private fun VoiceDialog(vm: AppViewModel, onDismiss: () -> Unit) {
                         item(key = "h-$lang") {
                             Column(Modifier.padding(top = 10.dp, bottom = 4.dp)) {
                                 Text(lang, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                                if (lang != "American English" && lang != "British English" && lang != "Chinese") {
+                                if (lang != "American English" && lang != "British English" && lang != "Chinese" && lang != "My voices") {
                                     Muted("Reads English with this accent.")
                                 }
                             }
                         }
-                        items(list, key = { it.sid }) { v ->
-                            val sel = v.sid == vm.voiceId
+                        items(list, key = { it.id }) { v ->
+                            val sel = v.id == vm.voiceId
                             Row(
-                                Modifier.fillMaxWidth().clickable { vm.setVoice(v.sid); onDismiss() }.padding(vertical = 2.dp),
+                                Modifier.fillMaxWidth().clickable { vm.setVoice(v.id); onDismiss() }.padding(vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(

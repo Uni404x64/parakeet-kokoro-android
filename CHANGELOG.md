@@ -4,6 +4,15 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+- **Voice lab** (Settings → Voices → Voice lab, with Natural pronunciation on): make your own voices from the American and British ones. They show up at the top of the voice picker under **My voices**.
+  - **Mix** up to three voices with a weight each. The blend is spherical (SLERP), done separately for the half of Kokoro's style vector that sets who is speaking and the half that sets delivery, so a mix keeps its strength instead of going dull the way a plain average does.
+  - **Delivery from** another voice: keep the mix's timbre and borrow someone else's pacing and pitch movement.
+  - **Calm ↔ Animated**: a direction measured from the voices themselves (the eight with the most pitch movement minus the eight with the least). At full Animated, Heart's pitch moved 3.8 semitones instead of 2.7; at full Calm, 2.0.
+  - **Delivery shift**: nudges pacing and inflection without changing the speed.
+  - **Hear it** before saving; edit or delete saved voices any time.
+- **Natural short lines** (Settings → Voices, on by default): very short lines ("Okay, let's go.") use a longer line's style, because Kokoro's lowest style rows sound flat (2.2 semitones of pitch movement for that line at its own row, 2.8 from row 20 up).
+
 ## [build-123] - 2026-12-20
 
 ### Added
