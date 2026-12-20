@@ -64,6 +64,8 @@ private fun EdgeTheme(content: @Composable () -> Unit) = MaterialTheme(colorSche
 fun EdgeDrawer(
     ui: EdgeUiState,
     right: Boolean,
+    /** Settings → Appearance → Panel opacity → Sheets: the drawer's fill only. */
+    alpha: Float,
     onClose: () -> Unit,
     onMic: () -> Unit,
     onSearch: () -> Unit,
@@ -75,7 +77,7 @@ fun EdgeDrawer(
     onContinue: () -> Unit,
 ) = EdgeTheme {
     val shape = if (right) RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp) else RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp)
-    Surface(shape = shape, color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface, tonalElevation = 4.dp, shadowElevation = 12.dp, modifier = Modifier.fillMaxSize()) {
+    Surface(shape = shape, color = MaterialTheme.colorScheme.surface.copy(alpha = alpha), contentColor = MaterialTheme.colorScheme.onSurface, tonalElevation = 4.dp, shadowElevation = 12.dp, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Transcripts", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))

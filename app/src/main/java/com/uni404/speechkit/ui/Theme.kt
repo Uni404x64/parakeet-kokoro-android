@@ -16,6 +16,14 @@ import com.uni404.speechkit.data.ThemeSpec
 
 val LocalSpec = staticCompositionLocalOf { ThemeSpec() }
 
+/**
+ * How solid the app's surfaces are (Settings → Appearance → Panel opacity), so an animated
+ * background can show through. Fill only: text, icons and borders never fade. 1 = the normal look.
+ */
+data class SurfaceAlpha(val cards: Float = 1f, val bars: Float = 1f, val sheets: Float = 1f)
+
+val LocalSurfaceAlpha = androidx.compose.runtime.compositionLocalOf { SurfaceAlpha() }
+
 fun Long.c() = Color(this.toInt())
 
 @Composable

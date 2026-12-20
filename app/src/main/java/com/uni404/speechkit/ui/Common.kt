@@ -81,7 +81,7 @@ fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = LocalSpec.current.surface.c()),
+        colors = CardDefaults.cardColors(containerColor = LocalSpec.current.surface.c().copy(alpha = LocalSurfaceAlpha.current.cards)),
     ) { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content) }
 }
 
@@ -135,7 +135,7 @@ fun DockedTab(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content,
         )
-        Surface(color = LocalSpec.current.surface.c(), tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
+        Surface(color = LocalSpec.current.surface.c().copy(alpha = LocalSurfaceAlpha.current.bars), tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = dock)
         }
     }

@@ -63,6 +63,17 @@ class Prefs(ctx: Context) {
         get() = sp.getFloat("bg_intensity", 0.5f)
         set(v) = sp.edit().putFloat("bg_intensity", v).apply()
 
+    /** Panel opacity (Settings → Appearance): cards, bars and sheets, 0.1 to 1. 1 is the normal look. */
+    var alphaCards: Float
+        get() = sp.getFloat("alpha_cards", 1f)
+        set(v) = sp.edit().putFloat("alpha_cards", v.coerceIn(0.1f, 1f)).apply()
+    var alphaBars: Float
+        get() = sp.getFloat("alpha_bars", 1f)
+        set(v) = sp.edit().putFloat("alpha_bars", v.coerceIn(0.1f, 1f)).apply()
+    var alphaSheets: Float
+        get() = sp.getFloat("alpha_sheets", 1f)
+        set(v) = sp.edit().putFloat("alpha_sheets", v.coerceIn(0.1f, 1f)).apply()
+
     /** Background pulses with the mic or Kokoro's voice. */
     var bgReactive: Boolean
         get() = sp.getBoolean("bg_reactive", true)
