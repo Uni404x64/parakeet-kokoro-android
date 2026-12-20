@@ -67,11 +67,13 @@ Then Android asks where to save it (any folder, Google Drive, etc.). If the text
 
 ### Fixing how words sound (pronunciations)
 
-Kokoro skips or misreads words that aren't in its dictionary, like names, slang and brand names. The app already turns numbers, money, dates, times, web addresses and ALL-CAPS acronyms into words.
+English voices use **Natural pronunciation** (Settings → Voices, on by default): Kokoro's own pronunciation engine, Misaki. It reads words like *read*, *record*, *live*, *lead* and *close* the right way for the sentence, says "thee apple" but "thuh hat", and gives British voices British vowels. Words it has no entry for are built from known parts (downloader = download + er) or, as a last resort, guessed from the spelling; guessed words stay underlined. The app also turns numbers, money, dates, times and web addresses into words.
+
+- **Inline fix, right in the text**: `[Kokoro](/kˈOkəɹO/)` says that word with exactly those phonemes; `[read](+2)` stresses it more, `[the](-2)` not at all (-2, -1, -0.5, +0.5, +1, +2). Natural pronunciation only.
 
 - **Underlined word**: tap it in the text box, or tap **Fix how it sounds**. A box asks 'How do you say "word"?'.
 - **Sounds like**: type everyday words that sound like it, for example `you knee` for Uni, or `term mucks` for Termux. Tap the speaker icon (**Hear it**) to hear it in the current voice before saving. Then tap **Save**.
-- **The saved list**: Speak → **⋮** → **Pronunciations**. It opens a panel from the bottom with every word you've taught it, one per line, like `Uni = you knee`. Edit or delete lines, then **Save**, or **Undo changes**. Advanced: `Uni || j ˈ u n i` gives exact phonemes in Kokoro's dictionary style.
+- **The saved list**: Speak → **⋮** → **Pronunciations**. It opens a panel from the bottom with every word you've taught it, one per line, like `Uni = you knee`. Edit or delete lines, then **Save**, or **Undo changes**. Advanced: `Uni || j ˈ u n i` gives exact phonemes in Kokoro's dictionary style (with Natural pronunciation the spaces are optional).
 - Fixes apply to every voice with the same accent, and they're saved on the phone in `lexicon-custom.txt`.
 
 ## Clip (the pre-editor: cut parts out of videos)

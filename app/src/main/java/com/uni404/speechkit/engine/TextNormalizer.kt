@@ -15,7 +15,11 @@ object TextNormalizer {
 
     class Result(val text: String, val unknown: List<String>, val guessed: List<String>)
 
-    fun normalize(input: String, known: (String) -> Boolean, subs: Map<String, String>): Result {
+    /**
+     * [keepCaps]: leave short ALL-CAPS words (NPU, NASA) whole, for the natural reader, which
+     * spells or reads them itself with the right stress.
+     */
+    fun normalize(input: String, known: (String) -> Boolean, subs: Map<String, String>, keepCaps: Boolean = false): Result {
         var t = input
         t = cleanUnicode(t)
         t = applySubs(t, subs)
@@ -35,7 +39,7 @@ object TextNormalizer {
         t = stripStuckSymbols(t)
         val unknown = LinkedHashSet<String>()
         val guessed = LinkedHashSet<String>()
-        t = words(t, known, unknown, guessed)
+        t = words(t, known, unknown, guessed, keepCaps)
         t = t.replace(Regex("[ \\t]+"), " ").replace(Regex(" ?\\n ?"), "\n")
             .replace(Regex(" +([,.!?;:])"), "$1").replace(Regex("([,.!?;:])(?=[A-Za-z])"), "$1 ").trim()
         return Result(t, unknown.toList(), guessed.toList())
@@ -210,7 +214,7 @@ object TextNormalizer {
     private val PLURAL_CAPS = Regex("[A-Z]{2,5}s")
     private val CAMEL = Regex("(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 
-    private fun words(s: String, known: (String) -> Boolean, unknown: MutableSet<String>, guessed: MutableSet<String>): String {
+    private fun words(s: String, known: (String) -> Boolean, unknown: MutableSet<String>, guessed: MutableSet<String>, keepCaps: Boolean): String {
         // Most of a line in caps is shouting, not acronyms
         val letters = s.count { it.isLetter() }
         val shouting = letters > 40 && s.count { it.isUpperCase() } > letters * 0.7
@@ -233,6 +237,7 @@ object TextNormalizer {
                 if (known(base)) return@replace base
             }
             val isCaps = w.length in 2..6 && w.all { it.isUpperCase() || it == '\'' }
+            if (isCaps && !shouting && keepCaps) return@replace w
             if (isCaps && !shouting) return@replace w.filter { it.isLetter() }.toCharArray().joinToString(" ")
             // SpeechKit -> speech kit
             val camel = w.split(CAMEL).filter { it.isNotEmpty() }

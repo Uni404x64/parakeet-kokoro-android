@@ -134,10 +134,25 @@ Background actions need notifications on; without them the app opens instead. A 
 
 ## Text cleanup and pronunciations
 
-Kokoro skips anything that isn't in its dictionary, so the app cleans text first:
+### Natural pronunciation
+
+English voices are read the way Kokoro was trained to hear text: through [Misaki](https://github.com/hexgrad/misaki), hexgrad's own pronunciation engine, ported to Kotlin, with Kokoro running straight on ONNX Runtime. No Python, nothing online. It's on by default in **Settings → Voices → Natural pronunciation**; turn it off for the older sherpa-onnx reader.
+
+- **Words that change with grammar:** a part-of-speech tagger (a Kotlin port of NLTK's averaged perceptron) picks the right reading: "I *read* it yesterday" vs "I like to *read*", "*record* the *record*", "they *live*" vs "a *live* show", *lead*, *close*, *used to*, *present*.
+- **Small words that depend on the next one:** "the apple" says *thee*, "the hat" says *thuh*; *a*, *an*, *to* and *in* get their weak forms in a sentence.
+- **US or UK by voice:** American voices use Misaki's US dictionary, British voices (bf_, bm_) its UK one, so British voices stop reading American vowels.
+- **Capitals:** NASA, NPU, U.S. and e.g. are spelled or read with one main stress, like a person says them.
+- **Unknown words** are built from known parts first (downloader = download + er), then from two known words, and only then guessed from the spelling. A guessed word stays underlined so you can fix it.
+- **Inline fixes in the text box** (Misaki's syntax): `[Kokoro](/kˈOkəɹO/)` says the word with exactly those phonemes; `[read](+2)` adds stress, `[the](-2)` takes it away (-2, -1, -0.5, +0.5, +1, +2).
+
+Chinese and the other languages still use sherpa-onnx's reader.
+
+### Cleanup
+
+Kokoro can't read digits or symbols, so the app cleans text first:
 
 - Numbers, money, percents, ordinals, years, decades, times, versions, `&`, `#5`, `°F`, web addresses → words ("$1,234.56" → "one thousand two hundred thirty four dollars and fifty six cents").
-- ALL-CAPS acronyms are spelled out (NPU → "N P U"). Normal words are never spelled letter by letter.
+- ALL-CAPS acronyms are spelled out (NPU → "N P U"; the natural reader spells them itself with natural stress). Normal words are never spelled letter by letter.
 - Plurals and past tenses the dictionary lacks are worked out from the base word and remembered.
 - Anything still unknown is underlined in the Speak text box, like a spell checker. Tap it to say how it sounds, with a **Hear it** button to check first.
 
@@ -145,7 +160,7 @@ Your fixes live in Speak → **⋮** → **Pronunciations** (`lexicon-custom.txt
 
 ```
 Uni = you knee        # say it like these words
-Uni || j ˈ u n i      # exact phonemes, Kokoro dictionary style
+Uni || j ˈ u n i      # exact phonemes, Kokoro dictionary style (spaces optional)
 ```
 
 ## Voice quality: High quality or Lighter
@@ -175,7 +190,7 @@ After each model downloads, it **unpacks**, which can take a minute or two. The 
 
 ### Some words get skipped when reading
 
-Kokoro skips words missing from its dictionary. The app underlines them in the Speak text box. Tap one to say how it sounds, or edit the list in Speak → **⋮** → **Pronunciations**.
+With **Natural pronunciation** off, Kokoro skips words missing from its dictionary; with it on, they're built from known parts or guessed. Either way the app underlines words it isn't sure of in the Speak text box. Tap one to say how it sounds, or edit the list in Speak → **⋮** → **Pronunciations**.
 
 ### YouTube download failed ("yt-dlp version is older than 90 days", "formats have been skipped", "SABR")
 
@@ -239,7 +254,9 @@ SpeechKit 404 stands on these projects. Thank you to everyone who made them.
 | [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) transcription model (ONNX conversion from sherpa-onnx) | NVIDIA | CC-BY-4.0 |
 | [Silero VAD](https://github.com/snakers4/silero-vad) speech detector | Silero Team | MIT |
 | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) speech runtime | k2-fsa / Next-gen Kaldi | Apache-2.0 |
-| [ONNX Runtime](https://github.com/microsoft/onnxruntime) | Microsoft | MIT |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) (Android build from [csukuangfj/onnxruntime-libs](https://github.com/csukuangfj/onnxruntime-libs), the one sherpa-onnx uses) | Microsoft | MIT |
+| [Misaki](https://github.com/hexgrad/misaki) English G2P and its US/UK dictionaries, ported to Kotlin | hexgrad | Apache-2.0 |
+| Averaged-perceptron POS tagger weights ([NLTK data](https://github.com/nltk/nltk_data), from [textblob-aptagger](https://github.com/sloria/textblob-aptagger)), ported to Kotlin | Matthew Honnibal, Steven Loria, NLTK | MIT |
 | [youtubedl-android](https://github.com/yausername/youtubedl-android) (yt-dlp, Python and ffmpeg packaged for Android; JunkFood02's Maven build) | yausername, JunkFood02 | GPL-3.0 |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | yt-dlp contributors | Unlicense |
 | [FFmpeg](https://ffmpeg.org) | FFmpeg developers | LGPL-2.1+ / GPL, depending on build |
@@ -260,7 +277,7 @@ Parakeet TDT 0.6B v2 by NVIDIA is used under [CC-BY-4.0](https://creativecommons
 
 - **Created & Directed by:** [Uni404x64](https://github.com/Uni404x64)
 - **Special Thanks:** Gemini — sounding board, design bounce-offs, and a second pair of eyes
-- **Powered by:** Kokoro TTS, NVIDIA Parakeet, sherpa-onnx, AndroidX Media3, yt-dlp, FFmpeg
+- **Powered by:** Kokoro TTS, Misaki, NVIDIA Parakeet, sherpa-onnx, ONNX Runtime, AndroidX Media3, yt-dlp, FFmpeg
 
 ## License
 
