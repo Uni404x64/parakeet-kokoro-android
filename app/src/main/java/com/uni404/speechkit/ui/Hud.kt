@@ -208,7 +208,7 @@ private fun TelemetryPopover(vm: AppViewModel, onDismiss: () -> Unit) {
     ) {
         Surface(
             shape = RoundedCornerShape(14.dp),
-            color = spec.surface.c(),
+            color = spec.surface.c().copy(alpha = LocalSurfaceAlpha.current.bars),
             contentColor = spec.text.c(),
             border = BorderStroke(1.dp, spec.accent.c().copy(alpha = 0.5f)),
             shadowElevation = 8.dp,
@@ -259,7 +259,7 @@ fun ModeSwitcher(vm: AppViewModel, position: () -> Float, modifier: Modifier = M
     val slot = ((maxWidth - 8.dp - gap * 2) / 3).coerceIn(56.dp, 84.dp)
     Surface(
         shape = CircleShape,
-        color = spec.surface.c().copy(alpha = 0.92f),
+        color = spec.surface.c().copy(alpha = 0.92f * LocalSurfaceAlpha.current.bars),
         contentColor = spec.text.c(),
         border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
         modifier = Modifier.height(40.dp),

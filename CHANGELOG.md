@@ -4,6 +4,9 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+- **Panel opacity** (Settings → Appearance): three sliders, **Cards**, **Bars** and **Sheets and Edge Drawer**, from 10% to 100%, plus **Reset opacity**. Lower them and the animated background (Scope, Neural net, Matrix rain) shows through. Only the fills fade; text, icons and borders stay sharp. While Settings is open, only the background sits behind it, so you see each change live as you drag.
+
 ### Changed
 - README and user guide now lead with Edge Dictation (talk into any app, fully offline, no keyboard swap), then Kokoro read-aloud, then Clip and share-to-transcribe. One set of names everywhere: **Edge Dictation** (the feature), **Edge Tab** (the tab on the edge), **Edge Drawer** (your transcripts). The Android 13 to 16 restricted-settings steps are spelled out in both.
 
