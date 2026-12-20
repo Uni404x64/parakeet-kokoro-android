@@ -380,7 +380,7 @@ private fun DictationSection(vm: AppViewModel) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Use the NPU")
-                Muted(
+                Sub(
                     when {
                         !qnn -> "No NPU in this build."
                         !sm8750 -> "Needs a Snapdragon 8 Elite."
@@ -396,7 +396,7 @@ private fun DictationSection(vm: AppViewModel) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("NPU model pack")
-                    Muted(if (vm.npuPackInstalled) "Installed" else "About ${Models.PARAKEET_NPU_SM8750.approxMb} MB download")
+                    Sub(if (vm.npuPackInstalled) "Installed" else "About ${Models.PARAKEET_NPU_SM8750.approxMb} MB download")
                 }
                 if (vm.npuPackInstalled) OutlinedButton(onClick = { vm.removeNpuPack() }, enabled = !locked) { Text("Remove") }
                 else Button(onClick = { vm.downloadNpuPack() }, enabled = !vm.downloading) { Text("Download") }
@@ -422,7 +422,7 @@ private fun StorageSection(vm: AppViewModel) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("YouTube downloader")
-                Muted("yt-dlp ${vm.ytVersion}. Updates itself.")
+                Sub("yt-dlp ${vm.ytVersion}. Updates itself.")
             }
             OutlinedButton(onClick = { vm.updateYtDlp() }, enabled = !vm.ytUpdating) { Text(if (vm.ytUpdating) "Updating…" else "Update") }
         }
@@ -548,7 +548,7 @@ private fun ClipCacheSettings(vm: AppViewModel) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Using " + formatBytes(vm.clipCacheUsed))
-            if (off) Muted("Kept until you close it in Clip.")
+            if (off) Sub("Kept until you close it in Clip.")
         }
         TextButton(onClick = { vm.clearClipCache() }, enabled = vm.clipCacheUsed > 0) { Text("Clear") }
     }
@@ -584,7 +584,7 @@ private fun KokoroQuality(vm: AppViewModel, locked: Boolean) {
             )
             Column(Modifier.weight(1f)) {
                 Text(name)
-                Muted(info)
+                Sub(info)
             }
             val otherInstalled = if (hq) vm.kokoroStdInstalled else vm.kokoroHqInstalled
             if (installed && otherInstalled) {
@@ -608,8 +608,8 @@ private fun MicNoiseFilter(vm: AppViewModel) {
             }
         }
         when (vm.micNoise) {
-            0 -> Muted("Catches soft speech.")
-            2 -> Muted("Ignores fans and chatter.")
+            0 -> Sub("Catches soft speech.")
+            2 -> Sub("Ignores fans and chatter.")
             else -> {}
         }
     }
@@ -633,7 +633,7 @@ private fun BatteryRow() {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Battery use: " + if (unrestricted) "Unrestricted" else "Optimized")
-            if (!unrestricted) Muted("May slow with the screen off.")
+            if (!unrestricted) Sub("May slow with the screen off.")
         }
         androidx.compose.material3.TextButton(onClick = {
             runCatching {
@@ -704,7 +704,7 @@ private fun ShareSection() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(a.title)
-                    Muted(a.description)
+                    Sub(a.description)
                 }
                 Switch(
                     checked = states[a] == true,
@@ -734,7 +734,7 @@ private fun UpdateRow() {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("App updates")
-            Muted(status)
+            Sub(status)
         }
         val url = page
         if (url != null) {

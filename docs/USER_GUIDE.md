@@ -17,7 +17,7 @@ SpeechKit 404 is a free Android app that does two things fully on the phone, wit
   - A **CPU**, **NPU** or amber **FALLBACK** badge says where the work runs. Kokoro voices always run on the CPU, so Speak shows CPU. FALLBACK means the NPU was wanted but the job is running on the CPU.
 - **Diagnostics:** tap the strip to open a small panel with the build and code version, input level in dB and pitch in Hz, the mic in use, where Parakeet runs, Kokoro's buffer, the last speed (like "Parakeet on NPU, 14.2x realtime") and a **Copy diagnostics** button for bug reports. Tap outside it or tap the strip again to close it.
 - **The card** fills the rest of the screen down to the bottom, so the main buttons sit within thumb reach.
-- **History** and **Settings** open as sheets from the bottom. Swipe them down or tap outside to close.
+- **History** opens as a sheet from the bottom; swipe it down or tap outside to close. **Settings** opens as a full page; Back (or the arrow at the top left) closes it.
 - **One shared text:** Speak and Text use the same text. A transcript lands in Text, **Read in Speak** sends it to Speak, and anything you type in Speak is there in Text too.
 - **Background:** an optional animated background (Neural net, Matrix rain or Scope) behind the card. It pauses when the app is in the background and dims during heavy work like exports and transcription. With **Audio-reactive background** on (the default), it brightens, speeds up and takes on your voice's color while you talk or a voice plays. Settings → Appearance → **Background**.
 
@@ -28,11 +28,11 @@ The first time you open the app it shows **One-time download**.
 - **Voice quality** comes first. Pick one; the app preselects it from your phone's memory:
   - **High quality** (about 350 MB): clean, natural sound. Preselected on phones with about 8 GB of memory or more.
   - **Lighter** (about 130 MB): smaller and easier on older or low-memory phones, but can sound slightly hissy.
-  - You can switch later in Settings → Engine → Voice quality.
+  - You can switch later in Settings → Voices → Voice quality.
 - It then lists what it will download: Parakeet (transcription, about 460 MB), the Kokoro voice model you picked, and the speech detector (2 MB). About 600 to 800 MB in total. Wi-Fi recommended.
 - On a phone with a **Snapdragon 8 Elite** (Galaxy S25 Ultra and similar), setup shows two buttons:
   - **Download with the NPU pack**: adds about 420 MB and turns on the NPU (faster transcription).
-  - **Skip the NPU pack**: just the normal models. You can add the NPU pack later in Settings → Engine.
+  - **Skip the NPU pack**: just the normal models. You can add the NPU pack later in Settings → Dictation.
 - On other phones there's one button: **Download models**.
 - Each model shows its stage: **Downloading** with a percentage, then **Unpacking** with a percentage, then **Finishing up** with a moving bar. Unpacking takes a minute or two per model. **It is not frozen.**
 - If the download stops (lost Wi-Fi, etc.), a red message appears and the button becomes **Try again**. It continues each model from where it stopped. Every model is checked before it's unpacked; if one arrived damaged, the message says so and Try again downloads it fresh.
@@ -84,7 +84,7 @@ Clip is for grabbing parts of a YouTube video or a video/audio file on your phon
 
 **The editor** (once something is loaded):
 
-- **Top**: the title, the length, and **×** (Close). Close takes you back to the empty Clip screen. A YouTube video stays in the Clip cache if that's on (Settings → Engine → Clip cache), otherwise its downloaded copy is deleted. A file from your phone is only closed, never deleted. If you marked parts, it asks first.
+- **Top**: the title, the length, and **×** (Close). Close takes you back to the empty Clip screen. A YouTube video stays in the Clip cache if that's on (Settings → Storage → Clip cache), otherwise its downloaded copy is deleted. A file from your phone is only closed, never deleted. If you marked parts, it asks first.
 - **Preview**: the video (or a music note for audio). Tap it to play or pause.
 - **Timeline**: a ruler with times on top, then picture frames (video) or loudness bars (audio). The white line in the middle is the playhead and stays put; the strip slides under it, like phone video editors. The time above the timeline is where the playhead is.
   - **Drag the strip** (or the ruler) left or right to scrub. Let go mid-swipe and it keeps gliding, then stops. If it was playing, it carries on from where you stop.
@@ -110,7 +110,7 @@ Clip is for grabbing parts of a YouTube video or a video/audio file on your phon
 - **Start talking**: live dictation. The button glows while it listens. **Stop** ends it, and the dictation is saved to History (when saving is on).
   - While you talk, the words so far appear in grey italics at the end of the text, updated about every 1.3 seconds. When you pause, the final sentence replaces them in normal text. Copy and Share only take the final text.
   - If you talk without stopping, or a noisy room keeps the mic open, the app still commits text: after 10 seconds it cuts at the next breath or gap between words, and by 15 seconds at the quietest moment of the last half second. It never waits for a long silence.
-  - **Mic noise filter** (Settings → Engine) sets how easily the mic opens: **Quiet room** catches soft speech, **Normal** is the usual setting, **Noisy room** ignores fans, machinery and chatter. It applies from the next Start talking.
+  - **Mic noise filter** (Settings → Dictation) sets how easily the mic opens: **Quiet room** catches soft speech, **Normal** is the usual setting, **Noisy room** ignores fans, machinery and chatter. It applies from the next Start talking.
   - It keeps going with the screen locked or in another app. A notification shows **Listening…** with a timer and a **Stop** button; tap it to come back to Text. Read-aloud in Speak and model downloads work the same way. Swiping the app out of Recents saves the dictation to History and stops everything.
   - Long dictations are saved to History every 45 seconds as one entry that keeps growing, so nothing is lost if the phone dies.
   - If a call or another app takes the mic, the strip says "Mic paused by a call or another app" and dictation picks up again afterwards.
@@ -136,7 +136,7 @@ History is only on this phone.
 
 ## Settings (top right)
 
-A sheet with three sections, **Appearance**, **Engine** and **Share**, picked by the chips at its top. The build number and credits are at the bottom, with a **Bug reports** box just above them: **Copy diagnostics** is always there, and if this build has crashed since you last cleared it, the crash shows too, with **Copy crash report** and **Clear**. Crash reports from older builds are deleted when you update.
+A full page with six groups: **Appearance**, **Voices**, **Dictation**, **Storage**, **Share & Edge Dictation** and **About**. Tap a group to open it; Back returns to the list, and Back again closes Settings. Each control has one short line at most; the details are here.
 
 ### Appearance
 
@@ -148,24 +148,39 @@ A sheet with three sections, **Appearance**, **Engine** and **Share**, picked by
 - **Save this look**: give it a **Theme name** and **Save**. **Your themes** lists them, with **Use** and **Delete**.
 - Everything here is saved on the phone.
 
-### Engine
+### Voices
 
 - **Voice quality** (Kokoro model):
   - **High quality** (about 350 MB): clean, natural sound. Best on phones with 8 GB of memory or more.
   - **Lighter** (about 130 MB): smaller, easier on older or low-memory phones, but can sound slightly hissy, like static.
   - Picking the one you don't have downloads it, then switches. Once both are downloaded, a **Delete** button removes the one you don't use.
 - **CPU threads**: 1 to 8. 4 is a good default. More isn't always faster.
-- **NPU** (Snapdragon 8 Elite only): **NPU model pack** with **Download** / **Remove**, and **Use the NPU for transcription**. Shows the phone's chip. If the NPU fails, it says "NPU didn't start this session" and uses the CPU.
+- These are locked while something is running ("Stop what's running to change these.").
+
+### Dictation
+
+- **Use the NPU** (Snapdragon 8 Elite only) and **NPU model pack** with **Download** / **Remove**. Parakeet runs on the NPU; Kokoro and the speech detector stay on the CPU. If the NPU fails, it says "NPU didn't start" and uses the CPU; if it crashed the app, the next launch switches back to the CPU and says "NPU crashed last time. Toggle to retry."
 - **Mic noise filter**: **Quiet room**, **Normal** or **Noisy room**, for how easily dictation's mic opens. Noisy room ignores fans, machinery and chatter. It applies from the next Start talking.
 - **Mic for dictation**: **Auto**, **Phone mic** (always the phone's own, even with a headset or USB-C hub plugged in) or **Bluetooth** (a connected headset's or earbuds' mic, at call quality; LE Audio earbuds are used first). With Bluetooth, dictation waits for Android to confirm the headset mic is switched on (the Edge Tab stays amber, Start talking says "Connecting the Bluetooth mic…"), so a quiet room never makes it give up. If Android hasn't confirmed it within 4 seconds, it switches to the phone mic and says so. **Music and videos while dictating**: **Lower volume** (default), **Pause** or **Leave alone**. Both apply to Start talking and the Edge Drawer.
 - **Battery use**: says **Optimized** or **Unrestricted**. On Optimized, Android may slow long sessions with the screen off. **Open** takes you to the app's system page; tap Battery and pick Unrestricted.
-- **App updates**: **Check for updates** asks GitHub whether a newer build is out (only when you tap it). If one is, **Open release** opens its page in your browser; download the APK there and it installs over this one.
+
+### Storage
+
 - **YouTube downloader**: the installed yt-dlp version and an **Update** button. You rarely need it, because yt-dlp updates itself before YouTube downloads.
 - **Clip cache**: keeps YouTube videos you loaded in Clip, so they reopen from History → Media without downloading again. **Keep loaded videos**: **Off**, **24 hours** (the default; counted from when you last opened the video), **7 days** or **Until full**. **Max size**: **1 GB**, **2 GB** (default), **5 GB** or **Custom** (type any number of GB); it always leaves 1 GB free on the phone. **Using** shows how much it takes, with **Clear**. Saved files in Movies and Music are never cleared. It lives in the app's cache, so Android's own "Clear cache" empties it too, and Android may clear it when the phone runs low on space. With **Off**, a loaded video is kept only until you close it. A cleared video stays in History → Media as its title and link, with **Download again**.
+- **History**: **History keeps** **500**, **2,000** or **No limit** (the default) transcripts; pinned ones are always kept. **Delete all transcripts** clears History except pinned ones.
 
-### Share
+### About
 
-Optional entries for Android's share menu and the text-selection menu. All are off until you switch them on. A change can take a moment to show up; close and reopen the share menu.
+- The build you're on ("SpeechKit 404 · build N · code version") and the phone's chip.
+- **App updates**: **Check for updates** asks GitHub whether a newer build is out (only when you tap it). If one is, **Open release** opens its page in your browser; download the APK there and it installs over this one.
+- **User guide** opens this page.
+- **Bug reports**: **Copy diagnostics** is always there. If this build has crashed since you last cleared it, the crash shows too, with **Copy crash report** and **Clear**. Crash reports from older builds are deleted when you update.
+- **Credits**: tap to show the list.
+
+### Share & Edge Dictation
+
+**Share actions**: optional entries for Android's share menu and the text-selection menu. All are off until you switch them on. A change can take a moment to show up; close and reopen the share menu.
 
 - **Transcribe**: share a YouTube link or an audio/video file. It's transcribed in the background while you stay in the other app. A notification shows the video's title, progress and **Cancel**; when it's done, the transcript is in History and the notification has **Copy**, **Open** and **Share**.
 - **Save as MP3**: share a YouTube link or an audio/video file. The MP3 is saved to Music/SpeechKit404 in the background. Tap the **MP3 saved** notification to open it in Clip; its buttons are **Open folder** and **Share**.
@@ -178,15 +193,19 @@ Background actions run one at a time, with up to 5 waiting; sharing a sixth says
 
 If something goes wrong, an action always ends with a notification that says why, instead of a progress bar that never finishes: a download that gets no data from YouTube for 2 minutes (5 minutes while the video is being finished) is stopped, anything running over 3 hours is stopped, a video too big for the free space is refused before it starts, and an action Android closed along with the app is reported the next time the app starts. **Cancel** on the progress notification stops it at once.
 
-### Edge Drawer (in Share)
+### Edge Dictation (in Share & Edge Dictation)
 
 A small tab on the edge of the screen (the **Edge Tab**) that sits over any app: tap it for **Edge Dictation**, swipe it out for the **Edge Drawer**. It replaces the old voice keyboard, which is gone (if it was your keyboard, Android switches back to your normal one).
 
 **Turning it on** (once):
 
-1. Settings → Share → **Edge Drawer** → **Open Accessibility**. Find **SpeechKit 404 Edge Drawer** (under Installed apps or Downloaded apps) and turn it on.
-2. Android 13 and later block this the first time for apps installed from a file, with "Restricted setting". Tap the switch once anyway, then go back to SpeechKit and tap **Open App info** → **⋮** (top right) → **Allow restricted settings**, confirm, and turn it on again in Accessibility.
-3. If it says **Mic permission missing**, tap **Allow mic**. The panel shows **On and running** when it's ready.
+1. Settings → Share & Edge Dictation → **Turn on Edge Dictation**. Android's Accessibility settings open. Find **SpeechKit 404 Edge Dictation** (under Installed apps or Downloaded apps) and turn it on.
+2. Android 13 and later block this the first time for apps installed from a file ("Restricted setting", or "App was denied access"). Back in SpeechKit, open **Blocked or "App was denied access"?** and follow its steps:
+   1. In Accessibility, tap the greyed-out SpeechKit row once and hit **Close** or **OK**. (Android only shows the next option after this.)
+   2. Back in SpeechKit, tap **Open App info**.
+   3. **⋮** (top right) → **Allow restricted settings**, and confirm.
+   4. Come back and turn it on in Accessibility.
+3. If it says **Mic permission missing**, tap **Allow mic**. The panel shows **On** when it's ready, with a **?** for a short "How it works".
 
 **Edge Dictation: tap the Edge Tab, talk, tap again.** The tab is dark with the app's cyan mic peeking out of the edge. Nothing else pops up while you talk: the tab itself shows what's happening.
 
@@ -203,7 +222,6 @@ When it's done you feel a tick and see a short line beside the tab for a couple 
 - Every dictation is also saved to History (unless History's **Save new** is off), so a misheard one is in the Edge Drawer to fix or copy again.
 - If something stops it (no mic permission, models missing, Android holding the mic back), the line says why, with an amber edge and a short buzz.
 - Password boxes are never touched.
-- Talk mode: **Tap to talk** (tap, talk, tap again; the text goes in when you stop and pauses to think never end it), **Hold to talk** (talk while holding the tab) or **Continuous** (the text goes in at each pause).
 - A "SpeechKit 404 is listening" notification with **Stop** shows while it listens.
 
 **Swipe the tab out** (toward the middle of the screen) for the transcript shelf, over the app you're in:
@@ -211,7 +229,7 @@ When it's done you feel a tick and see a short line beside the tab for a couple 
 - Top: **Mic** (dictates right in the drawer: the words are copied and land at the top of the list, and **Keep talking** adds more to the same one), **+ Clipboard** (adds what's on the clipboard to the shelf) and **×**. **Search** filters the list.
 - Cards are your History transcripts, pinned first then newest. Each shows a preview, when, how many words, and **Copy**. Tap a card to see all of it, then **Copy** (copies and closes), **Insert** (puts it in the text box that was focused when you opened the drawer), **Pin** and **Delete** (tap twice).
 
-**Hold and drag the tab up or down** to move it. Settings → Share → Edge Drawer also sets the side, size and how visible it is when idle. **History keeps** sets how many transcripts History holds: **500**, **2,000** or **No limit** (the default); pinned ones are always kept.
+**Hold and drag the tab up or down** to move it. Under **Customize Edge Tab**: the **Side**, **Tab size** and **Idle visibility** (Faint, Normal, Strong). **Talk mode**: **Tap** (tap, talk, tap again; pauses to think never end it), **Hold** (talk while holding the tab) or **Continuous** (the text goes in at each pause).
 
 Things Android does that the app can't change: putting text in some web pages and custom boxes needs a paste, and Android 13 and later show their own "Copied" popup each time. + Clipboard briefly gives the drawer focus so Android lets it read the clipboard, which closes the other app's keyboard for a moment. If Android won't give the mic to the tab, SpeechKit opens an invisible screen for a split second to get it; if that fails too, the line beside the tab says so.
 
@@ -223,7 +241,7 @@ Parakeet stays loaded for about 2.5 minutes after you stop so the next dictation
 |---|---|
 | Paste button (Speak) | Under the Speak text box, the clipboard icon |
 | Paste button (YouTube) | Clip → the clipboard icon inside the YouTube link box |
-| Dictate into any app | The Edge Drawer tab (turn it on in Settings → Share → Edge Drawer) |
+| Dictate into any app | Edge Dictation: the Edge Tab (turn it on in Settings → Share & Edge Dictation → Edge Dictation) |
 | Voice picker | Speak → the voice chip, top left of the card |
 | Speed | Speak → the speed chip ("1.00x") next to the voice |
 | Save as MP3 / M4A / WAV | Speak → **Save file** → pick the format |
@@ -238,30 +256,30 @@ Parakeet stays loaded for about 2.5 minutes after you stop so the next dictation
 | Saved videos, MP3s and clips | History → **Media** (tap to open in Clip; Transcribe, Share, Delete) |
 | Open the saved-files folder | History → **Media** → **Open folder**, or **Open folder** on a "Video saved" notification |
 | Close a video in Clip | The **×** next to its title |
-| Keep YouTube videos to reopen later | Settings → **Engine** → **Clip cache** |
+| Keep YouTube videos to reopen later | Settings → **Storage** → **Clip cache** |
 | Dictation / live mic | Text → **Start talking** |
 | Copy a transcript | Text → **Copy** (top right of the card), or the copy icon on a History entry |
 | The old tabs (Files, YouTube, Live) | Files and YouTube are now in Clip; Live is **Start talking** in Text |
 | History | The clock icon, top left |
 | Settings | The gear icon, top right |
-| Voice quality / fix static | Settings → **Engine** → **Voice quality** |
-| NPU | Settings → Engine, or offered during first setup on Snapdragon 8 Elite phones |
-| Update yt-dlp | Settings → Engine → **YouTube downloader** → **Update** |
+| Voice quality / fix static | Settings → **Voices** → **Voice quality** |
+| NPU | Settings → Dictation, or offered during first setup on Snapdragon 8 Elite phones |
+| Update yt-dlp | Settings → Storage → **YouTube downloader** → **Update** |
 | Themes, colors, animated background | Settings → **Appearance** |
 | Turn off saving history | History → **Save new** switch |
-| Which build you have | The strip under the top bar shows "SpeechKit 404 · build N" when nothing is running (and "· bN" while something runs). Tap it for the code version too. The bottom of Settings shows both. The number matches the build-N release tag on GitHub |
-| Copy diagnostics (for bug reports) | Bottom of Settings, under **Bug reports** (or tap the thin status strip under the top bar) |
-| Crash report | Bottom of Settings, **Copy crash report** (only shows after a crash on this build) |
-| Mic noise filter | Settings → **Engine** → **Mic noise filter** |
-| Battery use / Unrestricted | Settings → **Engine** → **Battery use** → **Open** |
+| Which build you have | The strip under the top bar shows "SpeechKit 404 · build N" when nothing is running (and "· bN" while something runs). Tap it for the code version too. Settings → About shows both. The number matches the build-N release tag on GitHub |
+| Copy diagnostics (for bug reports) | Settings → **About** → **Bug reports** (or tap the thin status strip under the top bar) |
+| Crash report | Settings → **About** → **Copy crash report** (only shows after a crash on this build) |
+| Mic noise filter | Settings → **Dictation** → **Mic noise filter** |
+| Battery use / Unrestricted | Settings → **Dictation** → **Battery use** → **Open** |
 | Stop dictation from the lock screen | The SpeechKit 404 notification → **Stop** |
-| Check for updates | Settings → **Engine** → **App updates** |
-| Share actions (Transcribe, Save as MP3, Save video, Read aloud) | Settings → **Share** |
+| Check for updates | Settings → **About** → **App updates** |
+| Share actions (Transcribe, Save as MP3, Save video, Read aloud) | Settings → **Share & Edge Dictation** |
 
 ## Troubleshooting
 
 **How do I find my build number?**
-Look at the thin strip under the top bar: "SpeechKit 404 · build N". N is the same number as the `build-N` release on GitHub. Open Settings and press **Copy diagnostics** at the bottom (it's also behind the strip) to copy the build, code version, phone and engine details in one go; paste that into a bug report. The build is also at the bottom of Settings.
+Look at the thin strip under the top bar: "SpeechKit 404 · build N". N is the same number as the `build-N` release on GitHub. Open Settings → About and press **Copy diagnostics** (it's also behind the strip) to copy the build, code version, phone and engine details in one go; paste that into a bug report. The build is also at the bottom of Settings.
 
 **A transcript finished but the box is empty.**
 From build 21 the app never leaves the box silently empty. It shows a line like "No speech found… (95.0 s of audio, loudest 0.80, 0 speech parts, 0 with text (0 chars), 0 blank, build 22)". That line says which step lost the text:
@@ -274,7 +292,7 @@ Send that whole line when reporting it.
 It needs Android 8.0 or newer on a 64-bit ARM (arm64) device, which is nearly every Android phone since about 2017. It won't install on x86 Chromebooks, emulators or old 32-bit-only phones. 4 GB of memory is enough for the Lighter voices; 8 GB or more is best for High quality. Install the `.apk` from the [Releases page](https://github.com/Uni404x64/parakeet-kokoro-android/releases/latest); no GitHub account is needed.
 
 **Voices sound staticky, hissy, crackly, fuzzy, or "like a broken speaker".**
-This comes from the Lighter voice model (int8, compressed), not from the phone, the speaker or the player. Saved files sound the same. Fix: Settings → Engine → Voice quality → **High quality**. If it still sounds bad: lower the volume, try another voice, keep speed near 1.0x.
+This comes from the Lighter voice model (int8, compressed), not from the phone, the speaker or the player. Saved files sound the same. Fix: Settings → Voices → Voice quality → **High quality**. If it still sounds bad: lower the volume, try another voice, keep speed near 1.0x.
 
 **Setup looks stuck between downloads.**
 It's unpacking. Watch the "Unpacking" percentage or the moving bar. Give it a minute or two per model.
@@ -295,22 +313,22 @@ After you pick a format, Android's save screen opens. Choose a folder and tap Sa
 The video's audio is in another language and YouTube offered no English track (dubbed or original), so there is nothing English for Parakeet to read. If the YouTube app plays it in English for you, send the link and that message line in an issue, because the English dub should have been picked.
 
 **YouTube link fails.**
-Check internet, then Settings → Engine → YouTube downloader → **Update**. Private, members-only and age-restricted videos may not work.
+Check internet, then Settings → Storage → YouTube downloader → **Update**. Private, members-only and age-restricted videos may not work.
 
 **Transcription is slow.**
-On Snapdragon 8 Elite phones, turn on the NPU (Settings → Engine). Otherwise try **CPU threads** at 4. Long files take a while; the progress bar shows how far it's got.
+On Snapdragon 8 Elite phones, turn on the NPU (Settings → Dictation). Otherwise try **CPU threads** at 4. Long files take a while; the progress bar shows how far it's got.
 
 **The app closes when using the NPU.**
-The next launch switches back to the CPU by itself and says so in Settings → Engine.
+The next launch switches back to the CPU by itself and says so in Settings → Dictation.
 
 **The app closed with "this app has a bug".**
-Builds 56 and 60 closed as soon as they opened; build 63 and later fix it, so update first. If it happens again, open the app and go to the bottom of Settings: tap **Copy crash report** and paste it into your bug report.
+Builds 56 and 60 closed as soon as they opened; build 63 and later fix it, so update first. If it happens again, open the app and go to Settings → About: tap **Copy crash report** and paste it into your bug report.
 
 **Dictation or read-aloud stops after a while with the screen off.**
-Some phones (Samsung especially) slow apps down in the background. Open Settings → Engine → **Battery use**, tap **Open**, then Battery, and choose **Unrestricted**.
+Some phones (Samsung especially) slow apps down in the background. Open Settings → Dictation → **Battery use**, tap **Open**, then Battery, and choose **Unrestricted**.
 
 **Dictation keeps going and nothing appears, or noise sets it off.**
-Set Settings → Engine → **Mic noise filter** to **Noisy room**, then tap Start talking again. Long talk is still cut every 10 to 15 seconds, so text keeps coming.
+Set Settings → Dictation → **Mic noise filter** to **Noisy room**, then tap Start talking again. Long talk is still cut every 10 to 15 seconds, so text keeps coming.
 
 **Dictation (Start talking) hears nothing.**
 Allow the microphone in Android settings → Apps → SpeechKit 404 → Permissions.

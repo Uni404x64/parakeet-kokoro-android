@@ -45,6 +45,7 @@ import com.uni404.speechkit.audio.MicSetup
 import com.uni404.speechkit.data.Prefs
 import com.uni404.speechkit.engine.Models
 import com.uni404.speechkit.ui.Muted
+import com.uni404.speechkit.ui.Sub
 import com.uni404.speechkit.ui.Panel
 import com.uni404.speechkit.ui.SectionTitle
 
@@ -134,7 +135,7 @@ fun EdgeDrawerSettings() {
         if (running) {
             Text("Talk mode")
             Choices(listOf("Tap", "Hold", "Continuous"), mode) { mode = it; prefs.talkMode = it }
-            Muted(
+            Sub(
                 when (mode) {
                     EdgePrefs.MODE_HOLD -> "Talk while holding the tab."
                     EdgePrefs.MODE_CONTINUOUS -> "Text goes in at each pause."
@@ -187,8 +188,8 @@ fun MicAndMediaSettings() {
         Text("Mic for dictation")
         Choices(listOf("Auto", "Phone mic", "Bluetooth"), source) { source = it; prefs.micSource = it }
         when (source) {
-            MicSetup.SOURCE_PHONE -> Muted("Ignores headsets and hubs.")
-            MicSetup.SOURCE_BLUETOOTH -> Muted("Earbuds or headset mic. Phone mic after 4 s.")
+            MicSetup.SOURCE_PHONE -> Sub("Ignores headsets and hubs.")
+            MicSetup.SOURCE_BLUETOOTH -> Sub("Earbuds mic; phone mic after 4 s.")
             else -> {}
         }
         Text("Music and videos while dictating")

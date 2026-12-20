@@ -46,7 +46,7 @@ Updates install over the top and keep your history, themes and pronunciations. I
 Everything happens on one screen.
 
 - **Top bar:** **History** (clock, left), the three modes **Speak | Clip | Text** (middle) and **Settings** (gear, right). Tap a mode, or swipe the card left or right to move between them.
-- **Status strip** (thin line under the top bar): shows the build number when nothing is running. While something runs it says what, with a small live meter (your mic level, the voice being read, or how loud the clip is at that spot) and a CPU or NPU badge. Tap it for details and a **Copy diagnostics** button for bug reports; the same button sits at the bottom of Settings, next to **Copy crash report**.
+- **Status strip** (thin line under the top bar): shows the build number when nothing is running. While something runs it says what, with a small live meter (your mic level, the voice being read, or how loud the clip is at that spot) and a CPU or NPU badge. Tap it for details and a **Copy diagnostics** button for bug reports; the same button is in Settings → About, next to **Copy crash report**.
 - **The card** fills the rest of the screen, with the main buttons at the bottom where your thumb is.
 
 ### Speak: read text aloud
@@ -72,17 +72,20 @@ Everything happens on one screen.
 ### History and Settings
 
 - **History** has two chips. **Transcripts** keeps every transcript and dictation on your phone: search it, copy, share, read aloud, delete, or tap one to open it. Long dictations are saved as you go, so nothing is lost if the phone dies. **Media** lists your saved videos, MP3s and clips (straight from Movies/SpeechKit404 and Music/SpeechKit404) plus YouTube videos kept in the Clip cache: tap to open one in Clip, or transcribe, share or delete it. **Open folder** opens your file manager there.
-- **Settings** has three parts:
+- **Settings** is a full page with six groups:
   - **Appearance:** themes and colors, text size, corner roundness and the optional animated background (Neural net, Matrix rain or Scope), which can react to your voice.
-  - **Engine:** voice quality, CPU threads, the NPU on Snapdragon 8 Elite phones, the **Mic noise filter** (Quiet room, Normal, Noisy room), **Battery use**, **Check for updates**, the YouTube downloader's version, and the **Clip cache** (keeps YouTube videos loaded in Clip for 24 hours by default, up to 2 GB; Off, 7 days or Until full, any size; never touches saved files).
-  - **Share:** the optional share actions below.
-- If the app ever crashes, the next time you open it the error shows at the bottom of Settings with a **Copy crash report** button, next to **Copy diagnostics**. Reports from older builds are cleared when you update.
+  - **Voices:** Kokoro voice quality and CPU threads.
+  - **Dictation:** the NPU on Snapdragon 8 Elite phones, the **Mic noise filter** (Quiet room, Normal, Noisy room), which mic to use (including Bluetooth), music while dictating, and **Battery use**.
+  - **Storage:** the YouTube downloader, the **Clip cache** (keeps YouTube videos loaded in Clip for 24 hours by default, up to 2 GB; Off, 7 days or Until full, any size; never touches saved files) and how many transcripts History keeps.
+  - **Share & Edge Dictation:** the optional share actions and Edge Dictation below.
+  - **About:** the build, **Check for updates**, the user guide, **Copy diagnostics**, **Copy crash report** and credits.
+- If the app ever crashes, the next time you open it the error shows in Settings → About with a **Copy crash report** button, next to **Copy diagnostics**. Reports from older builds are cleared when you update.
 
 ### With the screen off
 
 Dictation, read-aloud and model downloads keep going when you lock the screen or switch apps. A quiet notification shows what's running and for how long. Tap it to come back, or tap **Stop** to end dictation or read-aloud from the lock screen. Swiping the app out of Recents saves your dictation and stops everything.
 
-If long sessions stop with the screen off, open **Settings → Engine → Battery use**, tap **Open**, then Battery, and choose **Unrestricted**.
+If long sessions stop with the screen off, open **Settings → Dictation → Battery use**, tap **Open**, then Battery, and choose **Unrestricted**.
 
 ### Sharing from other apps
 
@@ -90,7 +93,7 @@ If long sessions stop with the screen off, open **Settings → Engine → Batter
 - Share a YouTube link to choose **Load video for clipping** or **Transcribe audio now**.
 - Share a video or audio file to open it in Clip, ready to cut or transcribe.
 
-**Share actions** (Settings → Share, all off until you switch them on) add shortcuts to the share menu:
+**Share actions** (Settings → Share & Edge Dictation, all off until you switch them on) add shortcuts to the share menu:
 
 - **Transcribe**, **Save as MP3** and **Save video** run in the background, so you stay in YouTube or wherever you were. A notification shows the title, progress and Cancel. Transcripts land in History, and the finished notification has **Copy**, **Open** and **Share**. MP3s go to Music/SpeechKit404 and videos to Movies/SpeechKit404 (at the quality picked in Clip); tapping their finished notification opens the file in Clip, and its buttons are **Open folder** and **Share**. They run one at a time, with up to 5 waiting. A download that stalls, runs too long or doesn't fit in free space ends with a notification saying so.
 - **Open in Clip** skips the question and loads the link or file straight into Clip.
@@ -100,7 +103,7 @@ Background actions need notifications on; without them the app opens instead. A 
 
 ### Edge Drawer
 
-An optional tab on the edge of the screen (the Edge Tab), over any app. **Tap** it, talk, **tap** again: Parakeet types it into the focused text box, or copies it to the clipboard when none is focused. The tab glows with your voice while it listens, and a tick plus a short "Typed:" or "Copied:" line confirm it. Every dictation is saved to History too. **Swipe it out** for your transcripts: search, pin, copy, or insert into the text box. **Drag** it up or down to move it. Turn it on in Settings → Share → **Edge Drawer**, which walks you through Android's Accessibility settings, including the one-time "Allow restricted settings" step Android 13 and later need for apps installed from a file.
+An optional tab on the edge of the screen (the Edge Tab), over any app. **Tap** it, talk, **tap** again: Parakeet types it into the focused text box, or copies it to the clipboard when none is focused. The tab glows with your voice while it listens, and a tick plus a short "Typed:" or "Copied:" line confirm it. Every dictation is saved to History too. **Swipe it out** for your transcripts: search, pin, copy, or insert into the text box. **Drag** it up or down to move it. Turn it on in Settings → Share & Edge Dictation → **Edge Dictation**, which walks you through Android's Accessibility settings, including the one-time "Allow restricted settings" step Android 13 and later need for apps installed from a file.
 
 - Talk modes: **Tap to talk** (default), **Hold to talk**, **Continuous** (text goes in at each pause).
 - It reads only the focused text box, only to put your words in it, and never touches password boxes. Offline like everything else.
@@ -126,7 +129,7 @@ Uni || j ˈ u n i      # exact phonemes, Kokoro dictionary style
 
 ## Voice quality: High quality or Lighter
 
-Kokoro comes in two sizes. First launch asks which one you want and suggests one from your phone's memory: High quality on phones with about 8 GB or more, Lighter below that. You can switch any time in **Settings → Engine → Voice quality**.
+Kokoro comes in two sizes. First launch asks which one you want and suggests one from your phone's memory: High quality on phones with about 8 GB or more, Lighter below that. You can switch any time in **Settings → Voices → Voice quality**.
 
 | Model | Download | Sound | For |
 |---|---|---|---|
@@ -141,7 +144,7 @@ Pick the other one in Settings and it downloads, then switches. Once both are do
 
 **You're on the Lighter voice model. It's not a broken phone, speaker or player.** Lighter is int8 (compressed) so it fits older phones. The compression adds hiss above about 9 kHz and thins out the mids, so speech can sound staticky on every voice, in the app *and* in saved MP3/M4A/WAV files.
 
-**Fix:** open **Settings → Engine → Voice quality** and pick **High quality**. It downloads once (~350 MB) and the static goes away. It needs about 350 MB more memory, which is fine on phones with 8 GB or more.
+**Fix:** open **Settings → Voices → Voice quality** and pick **High quality**. It downloads once (~350 MB) and the static goes away. It needs about 350 MB more memory, which is fine on phones with 8 GB or more.
 
 If it still sounds bad on High quality: lower the volume if it's maxed out, try another voice, and keep the **Speed** slider near 1.0.
 
@@ -155,19 +158,19 @@ Kokoro skips words missing from its dictionary. The app underlines them in the S
 
 ### YouTube download failed ("yt-dlp version is older than 90 days", "formats have been skipped", "SABR")
 
-YouTube changed something and the downloader needs an update. The app updates it by itself every few days and retries once when a download fails, so usually trying again is enough. You can also update it by hand in **Settings → Engine → YouTube downloader → Update**. If it still fails, the video is probably private, age-restricted or blocked in your region.
+YouTube changed something and the downloader needs an update. The app updates it by itself every few days and retries once when a download fails, so usually trying again is enough. You can also update it by hand in **Settings → Storage → YouTube downloader → Update**. If it still fails, the video is probably private, age-restricted or blocked in your region.
 
 ### The app closed with "this app has a bug"
 
-Builds 56 and 60 closed as soon as they opened; build 63 and later fix that, so update first. If it ever happens again, open the app: the error is at the bottom of Settings. Tap **Copy crash report** and paste it into a bug report.
+Builds 56 and 60 closed as soon as they opened; build 63 and later fix that, so update first. If it ever happens again, open the app: the error is in Settings → About. Tap **Copy crash report** and paste it into a bug report.
 
 ### Dictation or read-aloud stops with the screen off
 
-Some phones, Samsung especially, slow apps down in the background. Open **Settings → Engine → Battery use**, tap **Open**, then Battery, and choose **Unrestricted**.
+Some phones, Samsung especially, slow apps down in the background. Open **Settings → Dictation → Battery use**, tap **Open**, then Battery, and choose **Unrestricted**.
 
 ### Dictation picks up noise or never stops listening
 
-Set **Settings → Engine → Mic noise filter** to **Noisy room**, then tap **Start talking** again. If a slow phone ever has to skip audio, the Text screen says how many seconds.
+Set **Settings → Dictation → Mic noise filter** to **Noisy room**, then tap **Start talking** again. If a slow phone ever has to skip audio, the Text screen says how many seconds.
 
 ### A model download keeps failing
 
@@ -187,13 +190,13 @@ Both speech engines run natively through [sherpa-onnx](https://github.com/k2-fsa
 
 | Part | Runs on |
 |---|---|
-| Parakeet transcription | **Hexagon NPU** via Qualcomm QNN (optional ~420 MB NPU pack, offered during first setup, or download from Settings → Engine) |
+| Parakeet transcription | **Hexagon NPU** via Qualcomm QNN (optional ~420 MB NPU pack, offered during first setup, or download from Settings → Dictation) |
 | Kokoro voices | CPU (sherpa-onnx has no NPU path for Kokoro) |
 | Silero speech detector | CPU (tiny, doesn't matter) |
 | yt-dlp | CPU |
 
 - The NPU model takes fixed 20-second chunks. Speech is split at pauses so that's invisible.
-- If the NPU fails to start, or crashes the app, the next launch drops back to CPU by itself and says so in Settings → Engine.
+- If the NPU fails to start, or crashes the app, the next launch drops back to CPU by itself and says so in Settings → Dictation.
 - Any other phone just uses the CPU.
 
 ### How it's built
