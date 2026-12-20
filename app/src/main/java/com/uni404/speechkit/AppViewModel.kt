@@ -591,10 +591,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun sampleVoice(v: Voice) {
         if (speakState != SpeakState.IDLE) stopSpeak()
         pauseWav()
-        val line = when {
-            v.language.endsWith("English") -> "Hi, I'm ${v.name}. This is how I sound reading your text."
-            else -> "Hi, I'm ${v.name}. This voice works best with English text in this app."
-        }
+        val line = "Hi, I'm ${v.name}. This is how my voice sounds."
         runSpeech(line, v, RunKind.SAMPLE)
     }
 
@@ -860,7 +857,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         yt.reset()
         yt.running = true
         startSource(TextSource.YOUTUBE)
-        yt.phase = if (YouTube.isReady) "Fetching video info…" else "Setting up the YouTube downloader (first time only, a few seconds)…"
+        yt.phase = if (YouTube.isReady) "Fetching video info…" else "Setting up the YouTube downloader…"
         ytCancelled = false
         ytJob = scope.launch(Dispatchers.Default) {
             var file: File? = null
@@ -910,7 +907,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.Main + NonCancellable) {
                     yt.running = false
                     yt.error = if (ytCancelled || t is CancellationException) "Cancelled"
-                    else "YouTube download failed: ${YouTube.explain(t)}\nyt-dlp is checked and updated automatically. If it still fails, the video may be private, age-restricted or region-locked, or YouTube changed something very recently."
+                    else "YouTube download failed: ${YouTube.explain(t)}"
                 }
             } finally {
                 file?.delete()
@@ -985,11 +982,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 // Segments are queued to the main thread in order, so they are all in by now.
                 android.util.Log.i("SpeechKit", "$kind: engine $stats; box has ${st.segments.size} parts, ${TextFormat.plain(st.segments).length} chars")
                 if (!gotText) st.error =
-                    if (heardNothing) "No sound came through: the audio decoded as silence. ($stats)"
-                    else if (foreignTrack) "No English found. This video's audio track is ${track?.lang}" +
-                        (if (track?.offered?.none { it.lowercase().startsWith("en") } == true) " and YouTube offered no English track" else "") +
-                        ", and Parakeet only understands English. ($stats)"
-                    else "No speech found. Parakeet only understands English, and very quiet or music-heavy audio can come back empty. ($stats)"
+                    if (heardNothing) "Audio was silent."
+                    else if (foreignTrack) "No English audio track (${track?.lang})."
+                    else "No speech found."
             }
             if (saveHistoryOn) {
                 val text = withContext(Dispatchers.Main) { TextFormat.paragraphs(st.segments.toList()) to st.title }
@@ -1865,7 +1860,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         addListener(object : androidx.media3.common.Player.Listener {
                             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                                 reportError("Clip playback", error, quiet = true)
-                                clipError = "This phone can't play that file (${error.errorCodeName}). Trimming and export may still work."
+                                clipError = "Can't play this file here. Export may still work."
                             }
                         })
                         setMediaItem(MediaItem.fromUri(uri))

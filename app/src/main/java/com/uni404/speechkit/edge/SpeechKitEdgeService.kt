@@ -319,10 +319,10 @@ class SpeechKitEdgeService : AccessibilityService() {
     /** What stops a dictation from starting, in words, or null. */
     private fun readiness(): String? {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
-            return "Mic permission needed. Open SpeechKit 404 once and allow the mic."
+            return "Allow the mic in SpeechKit 404."
         if (!(Models.isInstalled(this, Models.PARAKEET) && Models.isInstalled(this, Models.VAD)))
-            return "Download the models in SpeechKit 404 first."
-        if (JobRunner.busy) return "Parakeet is busy with a share action. Try again when it's done."
+            return "Download the models in SpeechKit 404."
+        if (JobRunner.busy) return "Parakeet is busy. Try again soon."
         if (SessionWork.state.value.mic) return "SpeechKit 404 is already listening in the app."
         return null
     }
@@ -393,7 +393,7 @@ class SpeechKitEdgeService : AccessibilityService() {
         }
         if (!ok) {
             lastEvent = "mic service refused: ${EdgeMicService.lastError ?: "no reason given"}"
-            failMic("Android didn't let SpeechKit 404 use the mic from the edge tab.")
+            failMic("Android blocked the mic.")
             return
         }
         // A Bluetooth mic can take a few seconds to switch on: wait for it (MicSetup gives up and
@@ -412,14 +412,14 @@ class SpeechKitEdgeService : AccessibilityService() {
                 }
             }
             lastEvent = "mic stayed silent"
-            failMic("Android kept the mic silent for the edge tab.")
+            failMic("Android blocked the mic.")
         } else if (d.active) {
             lastEvent = if (viaScreen) "listening via the invisible screen" else "listening from the tab"
         }
     }
 
     private fun failMic(why: String) {
-        failMsg = "$why Open SpeechKit 404 and use Start talking, or try the tab again."
+        failMsg = "$why Try again, or use Start talking."
         ui.status = failMsg
         ui.failed = true
         dictation?.cancel()
@@ -474,7 +474,7 @@ class SpeechKitEdgeService : AccessibilityService() {
             fail != null -> { showMessage(fail); handle?.result(false) }
             error != null -> { showMessage("Parakeet stopped: $error"); handle?.result(false) }
             r == null || r.all.isBlank() -> {
-                showMessage("Didn't catch anything. Tap the tab and try again.")
+                showMessage("Didn't catch that.")
                 handle?.result(false)
             }
             else -> finish(r, lostSec)
@@ -494,7 +494,7 @@ class SpeechKitEdgeService : AccessibilityService() {
         val clip = if (continueBase.isBlank()) r.note else EdgeText.append(continueBase, r.note)
         val copied = r.keepNote && copy(clip)
         val line = when {
-            r.lostTarget && copied -> "The text box went away, so it's copied: " + EdgeText.preview(r.note)
+            r.lostTarget && copied -> "Text box closed. Copied: " + EdgeText.preview(r.note)
             r.keepNote && !copied -> "Couldn't copy it. It's in the Edge Drawer: " + EdgeText.preview(r.note)
             r.keepNote -> "Copied: " + EdgeText.preview(r.note)
             else -> "Typed: " + EdgeText.preview(r.all)
@@ -668,7 +668,7 @@ class SpeechKitEdgeService : AccessibilityService() {
                     ?.getItemAt(0)?.coerceToText(this@SpeechKitEdgeService)?.toString()
             }.getOrNull()?.trim()
             if (!wasSearching) focusable(false)
-            if (text.isNullOrEmpty()) { ui.shelfNote = "The clipboard is empty, or Android didn't share it."; return@launch }
+            if (text.isNullOrEmpty()) { ui.shelfNote = "Clipboard is empty."; return@launch }
             shelfOp { it.add("clip", "Clipboard", text) }
             ui.shelfNote = "Added from the clipboard."
         }
@@ -682,7 +682,7 @@ class SpeechKitEdgeService : AccessibilityService() {
             safe("Insert") {
                 if (!inject(t, item.text)) {
                     copy(item.text)
-                    showMessage("Couldn't put it in that text box, so it's copied instead.")
+                    showMessage("Couldn't insert. Copied instead.")
                 }
             }
         }, 200)

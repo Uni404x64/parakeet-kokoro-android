@@ -102,7 +102,7 @@ object JobRunner {
         runCatching { File(app.cacheDir, "jobs").deleteRecursively() }
         lost.forEach {
             CrashLog.error(app, "Share action lost", IllegalStateException("${it.kind} '${it.title}' was still running when the app closed"))
-            notifyDone(it.id, "Stopped: ${it.title}", "Android closed SpeechKit 404 before this finished. Share it again to retry.", null)
+            notifyDone(it.id, "Stopped: ${it.title}", "Stopped: Android closed the app. Share again.", null)
         }
         scope.launch { for (item in channel) run(item) }
     }
@@ -138,11 +138,9 @@ object JobRunner {
     fun startFailureMessage(why: String?): String {
         val detail = why?.let { " ($it)" } ?: ""
         return if (why != null && why.startsWith("ForegroundServiceStartNotAllowedException"))
-            "Android didn't allow SpeechKit 404 to start background work just now$detail. " +
-                "Open the app once, then share it again."
+            "Android blocked background work$detail. Open the app, then share again."
         else
-            "SpeechKit 404 couldn't start its background work because of a bug in the app$detail. " +
-                "Opening the app won't fix this one. Open Settings, tap Copy diagnostics at the bottom, and send that in a bug report."
+            "Couldn't start$detail. Please send Copy diagnostics (Settings → About)."
     }
 
     /** One line for Copy diagnostics. */
@@ -163,7 +161,7 @@ object JobRunner {
         if (url == null && uri == null) return
         val item = Item(ids.incrementAndGet(), kind, url, uri, if (url != null) "YouTube video" else displayName(ctx, uri!!))
         when (val r = queue.offer(item)) {
-            is JobQueue.Offer.Full -> { toast(ctx, "SpeechKit 404 is busy with $CAP items. Try again in a moment."); return }
+            is JobQueue.Offer.Full -> { toast(ctx, "Busy with $CAP items. Try again soon."); return }
             is JobQueue.Offer.Duplicate -> { toast(ctx, "That's already in the queue."); return }
             is JobQueue.Offer.Accepted -> if (r.position > 1) toast(ctx, "Queued (${r.position} in line)")
         }
@@ -203,7 +201,7 @@ object JobRunner {
             // foregroundResult already told the user when it was refused; this is the timeout.
             if (queue.snapshot().any { it === item }) {
                 queue.done(item)
-                val why = item.failReason ?: "Android didn't start the background service in time. Open SpeechKit 404 once, then share it again."
+                val why = item.failReason ?: "Background service didn't start. Open the app, share again."
                 CrashLog.error(app, "Share action not started", IllegalStateException(why))
                 notifyDone(item.id, "Couldn't start: ${item.title}", why, null)
                 publish()
@@ -301,7 +299,7 @@ object JobRunner {
                     val need = Watchdog.spaceNeeded(yt.sizeBytes)
                     val free = runCatching { android.os.StatFs(app.cacheDir.absolutePath).availableBytes }.getOrDefault(Long.MAX_VALUE)
                     if (free < need) {
-                        item.failReason = "Not enough free space: this video needs about %.1f GB free and the phone has %.1f GB. Try 720p in Clip's quality picker, or free up space."
+                        item.failReason = "Needs %.1f GB free, %.1f GB available. Try 720p."
                             .format(need / 1e9, free / 1e9)
                         YouTube.cancel(YouTube.BG_PROC)
                     }
@@ -332,7 +330,7 @@ object JobRunner {
 
     private suspend fun transcribe(item: Item) {
         check(Models.isInstalled(app, Models.PARAKEET) && Models.isInstalled(app, Models.VAD)) {
-            "The speech models aren't downloaded yet. Open SpeechKit 404 once to set it up."
+            "Open SpeechKit 404 to download the models."
         }
         val input = source(item, audioOnly = true, share = 0.3f)
         val engine = SpeechKitApp.engine(app)
@@ -369,7 +367,7 @@ object JobRunner {
         item.touch()
         val saved = withContext(Dispatchers.IO) { ClipTools.publish(app, out, Links.fileName(item.title, "mp3"), ClipOut.MP3) }
         remember(item, saved)
-        notifyDone(item.id, "MP3 saved: ${item.title}", "Saved to ${saved.where}. Tap to open it in Clip.", null, saved)
+        notifyDone(item.id, "MP3 saved: ${item.title}", "Saved to ${saved.where}.", null, saved)
     }
 
     private suspend fun video(item: Item) {
@@ -378,7 +376,7 @@ object JobRunner {
         item.touch()
         val saved = withContext(Dispatchers.IO) { ClipTools.publish(app, input, Links.fileName(item.title, "mp4"), ClipOut.MP4) }
         remember(item, saved)
-        notifyDone(item.id, "Video saved: ${item.title}", "Saved to ${saved.where}. Tap to open it in Clip.", null, saved)
+        notifyDone(item.id, "Video saved: ${item.title}", "Saved to ${saved.where}.", null, saved)
     }
 
     // ---------------------------------------------------------------- helpers

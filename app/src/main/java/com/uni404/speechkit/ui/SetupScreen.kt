@@ -32,30 +32,30 @@ fun SetupScreen(vm: AppViewModel) {
     val mb = missing.sumOf { it.approxMb }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("SpeechKit 404", style = MaterialTheme.typography.headlineMedium)
-        Text("Text to speech and speech to text, fully on your phone. No account, no cloud, no fees.")
+        Text("Speech on your phone. No account, no cloud.")
         Panel {
             SectionTitle("One-time download")
-            Muted("Wi-Fi recommended. After this, everything works offline except YouTube downloads.")
+            Muted("Wi-Fi recommended. Offline after this.")
             if (!vm.downloading && Models.missingCore(ctx).contains(Models.KOKORO)) {
                 Text("Voice quality", style = MaterialTheme.typography.titleSmall)
-                Muted("This phone has about ${"%.0f".format(vm.phoneRamGb)} GB of memory. You can switch any time in Settings > Engine > Voice quality.")
+                Muted("Picked for your ${"%.0f".format(vm.phoneRamGb)} GB phone. Change it in Settings → Voices.")
                 VoiceChoice(
                     selected = hq, value = true, title = "High quality (about ${Models.KOKORO_HQ.approxMb} MB)",
-                    desc = "Clean, natural sound. Best for phones with 8 GB of memory or more.",
+                    desc = "Cleanest. 8 GB+ RAM.",
                 ) { hq = true }
                 VoiceChoice(
                     selected = !hq, value = false, title = "Lighter (about ${Models.KOKORO.approxMb} MB)",
-                    desc = "Smaller and easier on older or low-memory phones. Can sound slightly hissy.",
+                    desc = "Smaller, a bit hissy.",
                 ) { hq = false }
             }
             Muted("Downloads, about $mb MB in total:")
             missing.forEach { Muted("• ${it.title}, about ${it.approxMb} MB") }
             if (vm.downloading) {
                 DownloadRows(vm)
-                Muted("Unpacking takes a minute or two after each download finishes. The moving bar means it's still working.")
+                Muted("Unpacking takes a minute per file.")
             } else if (vm.npuOffered) {
                 // Snapdragon 8 Elite: offer the NPU pack right here, so nobody has to hunt for it.
-                Muted("Your phone has a Snapdragon 8 Elite. The optional NPU pack (about ${Models.PARAKEET_NPU_SM8750.approxMb} MB more) makes transcription faster. You can add or remove it later in Settings > Engine.")
+                Muted("Optional NPU pack: faster transcription (+${Models.PARAKEET_NPU_SM8750.approxMb} MB).")
                 Button(onClick = { vm.downloadCore(withNpu = true, hq = hq) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Download with the NPU pack (about ${mb + Models.PARAKEET_NPU_SM8750.approxMb} MB)")
                 }

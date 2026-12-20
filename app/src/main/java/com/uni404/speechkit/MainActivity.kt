@@ -64,7 +64,7 @@ import com.uni404.speechkit.audio.Telemetry
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
-import com.uni404.speechkit.ui.SettingsSheet
+import com.uni404.speechkit.ui.SettingsPage
 import com.uni404.speechkit.ui.SetupScreen
 import com.uni404.speechkit.ui.SpeakScreen
 import com.uni404.speechkit.ui.SpeechKitTheme
@@ -185,13 +185,14 @@ private fun Root(vm: AppViewModel) {
                 }
             }
         }
+        // Settings: a full page over the app; Back closes it.
+        if (vm.showSettings) SettingsPage(vm) { vm.showSettings = false }
         SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).systemBarsPadding().imePadding().padding(bottom = 76.dp))
     }
     }
     // Clip's player never keeps playing behind another mode (its page now stays composed).
     LaunchedEffect(vm.mode) { if (vm.mode != Mode.CLIP) vm.clipPlayer?.pause() }
     if (vm.showHistory) HistorySheet(vm) { vm.showHistory = false }
-    if (vm.showSettings) SettingsSheet(vm) { vm.showSettings = false }
 }
 
 /**
