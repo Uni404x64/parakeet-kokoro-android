@@ -4,6 +4,17 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+- **Edge Dictation:** the floating card next to the tab is gone. Tap the tab, talk, tap again: the words go into the text box you're in, or onto the clipboard if none is focused. You feel a tick and see a short "Typed: …" or "Copied: …" line for a couple of seconds. Every dictation is saved to History, so a misheard one is in the Edge Drawer.
+- **The Edge Tab** got a redesign: a compact dark tab with the app's cyan mic peeking out of the edge. Amber while the mic starts, red and glowing with your voice while listening, breathing while Parakeet finishes, brighter when a text box has focus, and a short pulse when it first appears. It stays clear of Android's Back swipe wherever you drag it.
+- Edge Drawer: its mic now copies what you said and adds it to the list; **Keep talking** adds to the same one.
+
+### Removed
+- The **Copy notes when done** switch: copying is now how dictation works when no text box is focused.
+
+### Fixed
+- Pinned cards in the Edge Drawer had black text on a dark card.
+
 ### Fixed
 - Edge Drawer and Start talking could add made-up words at the very end of a dictation. Parakeet was being fed the tap that stopped it and the room noise after your last word. The last 150 ms (the stop tap) is now left out, the end is cut back to your last real sound, and an end piece with no real sound isn't read at all.
 
