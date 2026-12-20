@@ -19,7 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.k2fsa.sherpa.onnx.GenerationConfig
 import com.uni404.speechkit.audio.AudioDecoder
 import com.uni404.speechkit.audio.Exporter
 import com.uni404.speechkit.audio.Player
@@ -385,6 +384,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var kokoroHqInstalled by mutableStateOf(Models.isInstalled(app, Models.KOKORO_HQ))
         private set
 
+    /** English voices use Misaki and Kokoro's raw model; off is the old sherpa-onnx reader. */
+    var naturalReader by mutableStateOf(prefs.naturalReader)
+        private set
+
+    fun chooseNaturalReader(on: Boolean) {
+        if (on == naturalReader) return
+        naturalReader = on
+        prefs.naturalReader = on
+        engineChange {}
+        scanWords(0)
+    }
+
     private fun refreshKokoro() {
         kokoroStdInstalled = Models.isInstalled(ctx, Models.KOKORO)
         kokoroHqInstalled = Models.isInstalled(ctx, Models.KOKORO_HQ)
@@ -490,11 +501,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun scanWords(delayMs: Long = 700) {
         scanJob?.cancel()
         val text = speakText
-        val british = Voices.byId(voiceId).british
         scanJob = scope.launch(Dispatchers.Default) {
             kotlinx.coroutines.delay(delayMs)
             if (text.isBlank()) { ui { unknownWords.clear(); guessedWords.clear() }; return@launch }
-            val r = runCatching { engine.textPrep.prepare(text, british) }.getOrNull() ?: return@launch
+            val r = runCatching { engine.prepareText(text, Voices.byId(voiceId)) }.getOrNull() ?: return@launch
             ui {
                 if (speakText != text) return@ui
                 unknownWords.clear(); unknownWords.addAll(r.unknown.distinctBy { it.lowercase() })
@@ -623,13 +633,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             var p: Player? = null
             var generationDone = false
             try {
-                val prepared = engine.textPrep.prepare(text, voice.british)
+                val prepared = engine.prepareText(text, voice)
                 if (kind != RunKind.SAMPLE) mine {
                     unknownWords.clear(); unknownWords.addAll(prepared.unknown)
                     guessedWords.clear(); guessedWords.addAll(prepared.guessed)
                 }
                 val chunks = chunkText(prepared.text)
-                val sampleRate = engine.withTts(voice) { it.sampleRate() }
+                val sampleRate = engine.ttsSampleRate(voice)
                 if (kind != RunKind.FILE) {
                     p = Player(ctx, sampleRate, telemetry).also { pl ->
                         withContext(Dispatchers.Main) { if (myId == runId) player = pl }
@@ -656,17 +666,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 var playing = false
                 for ((i, chunk) in chunks.withIndex()) {
                     if (stopped()) break
-                    engine.withTts(voice) { tts ->
-                        // The return value repeats the whole chunk's audio; the callback already has it.
-                        tts.generateWithConfigAndCallback(chunk, GenerationConfig(sid = voice.sid, speed = speedNow)) { samples ->
-                            val copy = samples.copyOf()
-                            wav?.write(copy)
-                            p?.let { pl ->
-                                pl.enqueue(copy)
-                                if (!playing) { playing = true; mine { if (speakState == SpeakState.LOADING) speakState = SpeakState.PLAYING } }
-                            }
-                            if (stopped()) 0 else 1
+                    engine.speakChunk(voice, prepared, chunk, speedNow) { copy ->
+                        wav?.write(copy)
+                        p?.let { pl ->
+                            pl.enqueue(copy)
+                            if (!playing) { playing = true; mine { if (speakState == SpeakState.LOADING) speakState = SpeakState.PLAYING } }
                         }
+                        !stopped()
                     }
                     val now = SystemClock.elapsedRealtime()
                     if (kind != RunKind.SAMPLE && (now - lastUi > 250 || i == chunks.lastIndex)) {

@@ -93,7 +93,7 @@ private fun parseHex(s: String): Long? {
 /** Settings' groups, in the order the list shows them. */
 enum class SettingsGroup(val title: String, val sub: String) {
     APPEARANCE("Appearance", "Theme, colors, background"),
-    VOICES("Voices", "Kokoro quality, CPU threads"),
+    VOICES("Voices", "Kokoro quality, pronunciation, threads"),
     DICTATION("Dictation", "Parakeet, mic, noise filter"),
     STORAGE("Storage", "Downloader, Clip cache, History"),
     SHARE_EDGE("Share & Edge Dictation", "Share menu, Edge Tab"),
@@ -397,6 +397,14 @@ private fun VoicesSection(vm: AppViewModel) {
         SectionTitle("Kokoro")
         LockedNote(vm)
         KokoroQuality(vm, locked)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Natural pronunciation")
+                Sub("Reads English the way Kokoro learned it.")
+            }
+            Switch(checked = vm.naturalReader, onCheckedChange = { vm.chooseNaturalReader(it) }, enabled = !locked)
+        }
+        vm.engine.naturalError?.let { Text("Didn't start, so the classic reader is on: $it", color = MaterialTheme.colorScheme.error) }
         var threadsUi by remember(vm.threads) { mutableStateOf(vm.threads) }
         LabeledSlider(
             "CPU threads", threadsUi.toString(), threadsUi.toFloat(), 1f..8f,
@@ -537,6 +545,8 @@ private const val GUIDE_URL = "https://github.com/Uni404x64/parakeet-kokoro-andr
 
 private val CREDITS = listOf(
     "Kokoro-82M by hexgrad (Apache-2.0)",
+    "Misaki by hexgrad (Apache-2.0)",
+    "NLTK perceptron tagger (MIT)",
     "Parakeet TDT 0.6B v2 by NVIDIA (CC-BY-4.0)",
     "Silero VAD (MIT)",
     "sherpa-onnx by k2-fsa (Apache-2.0)",

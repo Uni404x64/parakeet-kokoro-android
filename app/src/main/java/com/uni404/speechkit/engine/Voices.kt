@@ -5,6 +5,8 @@ data class Voice(val sid: Int, val code: String) {
     val name: String = code.substringAfter('_').replaceFirstChar { it.uppercase() }
     val female: Boolean = code.getOrNull(1) == 'f'
     val british: Boolean = code.startsWith("b")
+    /** American or British English, the voices Misaki reads for. */
+    val english: Boolean = code[0] == 'a' || code[0] == 'b'
     val language: String = when (code[0]) {
         'a' -> "American English"
         'b' -> "British English"
