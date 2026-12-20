@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-93] - 2026-12-20
+
 ### Added
 - Clip: **Snap to quiet** (in Fine adjust, on by default). A trim handle let go within 0.15 s of a quiet spot moves onto it, with a small tick.
 
@@ -280,7 +282,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-91...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-93...main
+[build-93]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-93
 [build-91]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-91
 [build-89]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-89
 [build-87]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-87
