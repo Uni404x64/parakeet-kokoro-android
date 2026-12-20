@@ -180,7 +180,7 @@ If something goes wrong, an action always ends with a notification that says why
 
 ### Edge Drawer (in Share)
 
-A slim tab on the edge of the screen that sits over any app. It replaces the old voice keyboard, which is gone (if it was your keyboard, Android switches back to your normal one).
+A small tab on the edge of the screen (the **Edge Tab**) that sits over any app: tap it for **Edge Dictation**, swipe it out for the **Edge Drawer**. It replaces the old voice keyboard, which is gone (if it was your keyboard, Android switches back to your normal one).
 
 **Turning it on** (once):
 
@@ -188,24 +188,32 @@ A slim tab on the edge of the screen that sits over any app. It replaces the old
 2. Android 13 and later block this the first time for apps installed from a file, with "Restricted setting". Tap the switch once anyway, then go back to SpeechKit and tap **Open App info** → **⋮** (top right) → **Allow restricted settings**, confirm, and turn it on again in Accessibility.
 3. If it says **Mic permission missing**, tap **Allow mic**. The panel shows **On and running** when it's ready.
 
-**Tap the tab** to dictate. It lights up blue while a text box has focus and turns red while listening.
+**Edge Dictation: tap the Edge Tab, talk, tap again.** The tab is dark with the app's cyan mic peeking out of the edge. Nothing else pops up while you talk: the tab itself shows what's happening.
 
-- If a normal text box is focused, the words go into it where the cursor is (a selection is replaced), with spaces added. Otherwise it's a **note**: when you stop, it's saved to History and copied (switch that off with **Copy notes when done**), and a **Copy | Continue | ×** strip shows; **Continue** adds more to the same note.
-- Where the words go is decided when you start and stays put, so tapping around other apps mid-note never moves it. The **Field / Note** chip on the pill flips it.
-- A small pill next to the tab shows what's been heard and a grey preview of what you're still saying, plus **Stop**.
-- If the text box goes away before the words get in, nothing is lost: they're saved as a note with Copy.
+- **Amber:** listening has started but the mic hasn't sent sound yet (Bluetooth mics take a moment).
+- **Red, glowing with your voice:** it's hearing you.
+- **Cyan, breathing:** you tapped stop and Parakeet is finishing the last words.
+- Brighter while a text box has focus, and a short pulse when the tab first appears.
+
+When it's done you feel a tick and see a short line beside the tab for a couple of seconds:
+
+- **Typed: …** if a normal text box was focused when you started. The words went in where the cursor is (a selection is replaced), with spaces added.
+- **Copied: …** if no text box was focused. The words are on the clipboard, ready to paste anywhere.
+- Where the words go is decided when you start, so tapping around other apps meanwhile never moves them. If the text box goes away before the words get in, they're copied instead.
+- Every dictation is also saved to History (unless History's **Save new** is off), so a misheard one is in the Edge Drawer to fix or copy again.
+- If something stops it (no mic permission, models missing, Android holding the mic back), the line says why, with an amber edge and a short buzz.
 - Password boxes are never touched.
 - Talk mode: **Tap to talk** (tap, talk, tap again; the text goes in when you stop and pauses to think never end it), **Hold to talk** (talk while holding the tab) or **Continuous** (the text goes in at each pause).
 - A "SpeechKit 404 is listening" notification with **Stop** shows while it listens.
 
 **Swipe the tab out** (toward the middle of the screen) for the transcript shelf, over the app you're in:
 
-- Top: **Mic** (dictates a note right in the drawer), **+ Clipboard** (adds what's on the clipboard to the shelf) and **×**. **Search** filters the list.
+- Top: **Mic** (dictates right in the drawer: the words are copied and land at the top of the list, and **Keep talking** adds more to the same one), **+ Clipboard** (adds what's on the clipboard to the shelf) and **×**. **Search** filters the list.
 - Cards are your History transcripts, pinned first then newest. Each shows a preview, when, how many words, and **Copy**. Tap a card to see all of it, then **Copy** (copies and closes), **Insert** (puts it in the text box that was focused when you opened the drawer), **Pin** and **Delete** (tap twice).
 
-**Drag the tab up or down** to move it. Settings → Share → Edge Drawer also sets the side, size and how visible it is when idle. **History keeps** sets how many transcripts History holds: **500**, **2,000** or **No limit** (the default); pinned ones are always kept.
+**Hold and drag the tab up or down** to move it. Settings → Share → Edge Drawer also sets the side, size and how visible it is when idle. **History keeps** sets how many transcripts History holds: **500**, **2,000** or **No limit** (the default); pinned ones are always kept.
 
-Things Android does that the app can't change: putting text in some web pages and custom boxes needs a paste, and Android 13 and later show their own "Copied" popup each time. + Clipboard briefly gives the drawer focus so Android lets it read the clipboard, which closes the other app's keyboard for a moment. If Android won't give the mic to the tab, SpeechKit opens an invisible screen for a split second to get it; if that fails too, the pill says so.
+Things Android does that the app can't change: putting text in some web pages and custom boxes needs a paste, and Android 13 and later show their own "Copied" popup each time. + Clipboard briefly gives the drawer focus so Android lets it read the clipboard, which closes the other app's keyboard for a moment. If Android won't give the mic to the tab, SpeechKit opens an invisible screen for a split second to get it; if that fails too, the line beside the tab says so.
 
 Parakeet stays loaded for about 2.5 minutes after you stop so the next dictation starts fast, then it's freed unless the app or a share action is using it.
 

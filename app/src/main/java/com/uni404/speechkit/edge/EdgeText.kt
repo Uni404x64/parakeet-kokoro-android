@@ -37,6 +37,16 @@ object EdgeText {
         return base + prefix(base.lastOrNull(), m) + m
     }
 
+    /** The first few words of [text] for the "Copied:" line: about 5 words, 40 characters at most. */
+    fun preview(text: String, words: Int = 5, max: Int = 40): String {
+        val w = text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (w.isEmpty()) return ""
+        var out = w.take(words).joinToString(" ")
+        var cut = w.size > words
+        if (out.length > max) { out = out.take(max).trimEnd(); cut = true }
+        return if (cut) "$out…" else out
+    }
+
     data class Splice(val text: String, val cursor: Int, val inserted: String)
 
     /**

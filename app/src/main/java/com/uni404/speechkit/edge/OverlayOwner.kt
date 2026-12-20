@@ -78,9 +78,6 @@ object OverlayWindows {
             setContent(content)
         }
 
-    /** A plain Compose window (the pill): the ComposeView is the root. */
-    fun pill(ctx: Context, owner: OverlayOwner, content: @Composable () -> Unit): View = compose(ctx, owner, content)
-
     /** The drawer: a frame that closes on Back or a tap outside, around the Compose content. */
     fun drawer(ctx: Context, owner: OverlayOwner, onClose: () -> Unit, content: @Composable () -> Unit): OverlayFrame =
         OverlayFrame(ctx, onClose).also { f ->

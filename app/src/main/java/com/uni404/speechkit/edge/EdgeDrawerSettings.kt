@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -59,7 +58,6 @@ fun EdgeDrawerSettings() {
     var size by remember { mutableIntStateOf(prefs.size) }
     var opacity by remember { mutableIntStateOf(prefs.opacity) }
     var mode by remember { mutableIntStateOf(prefs.talkMode) }
-    var autoCopy by remember { mutableStateOf(prefs.autoCopy) }
     var cap by remember { mutableIntStateOf(Prefs(ctx).historyCap) }
     fun refresh() {
         enabled = edgeEnabledInAndroid(ctx)
@@ -82,7 +80,7 @@ fun EdgeDrawerSettings() {
 
     Panel {
         SectionTitle("Edge Drawer")
-        Muted("A slim tab on the edge of the screen, over any app. Tap it to dictate with Parakeet into the text box you're in, or into a note if there isn't one. Swipe it out for your transcripts, to copy or insert them. Drag it up or down to move it.")
+        Muted("Edge Dictation: a small tab on the screen edge, over any app. Tap it and talk; it glows with your voice. Tap again: the words go into the text box you're in, or onto the clipboard. Swipe it out for your transcripts. Hold and drag to move it.")
         when {
             running -> Text("On and running.")
             enabled -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -110,9 +108,9 @@ fun EdgeDrawerSettings() {
         Choices(listOf("Tap to talk", "Hold to talk", "Continuous"), mode) { mode = it; prefs.talkMode = it }
         Muted(
             when (mode) {
-                EdgePrefs.MODE_HOLD -> "Talk while you hold the tab; the text goes in when you let go."
-                EdgePrefs.MODE_CONTINUOUS -> "Tap to start and stop; the text goes in at each pause while you talk."
-                else -> "Tap to start, tap again to stop; the text goes in when you stop. Pauses to think never end it."
+                EdgePrefs.MODE_HOLD -> "Talk while you hold the tab. The text goes in when you let go."
+                EdgePrefs.MODE_CONTINUOUS -> "Tap to start and stop. The text goes in at each pause."
+                else -> "Tap to start, tap to stop. Pauses to think never end it."
             }
         )
         Text("Side")
@@ -121,14 +119,8 @@ fun EdgeDrawerSettings() {
         Choices(listOf("Small", "Medium", "Large"), size) { size = it; prefs.size = it }
         Text("How visible when idle")
         Choices(listOf("Faint", "Normal", "Strong"), opacity) { opacity = it; prefs.opacity = it }
-        Muted("It lights up blue while a text box has focus, and red while listening.")
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Copy notes when done")
-                Muted("A note (dictated with no text box focused) is saved to History and copied too.")
-            }
-            Switch(checked = autoCopy, onCheckedChange = { autoCopy = it; prefs.autoCopy = it })
-        }
+        Muted("Brighter while a text box has focus. Amber while the mic starts, red while listening.")
+        Muted("Every dictation is saved to History too, so a misheard one is never lost.")
         Text("History keeps")
         val caps = listOf(500, 2000, 0)
         Choices(listOf("500", "2,000", "No limit"), caps.indexOf(cap).let { if (it < 0) 2 else it }) { i ->

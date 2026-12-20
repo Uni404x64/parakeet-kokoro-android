@@ -22,7 +22,7 @@ Everything else works in airplane mode.
 - **YouTube transcripts:** paste a link, get the full text, and copy it into an AI chat, your notes or a document.
 - **Clips and voiceovers for video editing:** grab and trim parts of a video one after another, type a script and save it as a voiceover, then drop both into CapCut or any other editor.
 - **Private dictation and transcription:** speak or open a recording and get text, without sending anything to a cloud service.
-- **Dictation in any app:** the optional Edge Drawer, a tab on the screen edge, types what you say with Parakeet into the text box you're in, or saves it as a note, offline.
+- **Dictation in any app:** the optional Edge Tab on the screen edge. Tap, talk, tap again: Parakeet types it into the text box you're in, or puts it on the clipboard, offline.
 - **Listening instead of reading:** paste a long article, script or chapter and have it read aloud, or save it as an MP3 to play later.
 
 ## Get it
@@ -100,7 +100,7 @@ Background actions need notifications on; without them the app opens instead. A 
 
 ### Edge Drawer
 
-An optional tab on the edge of the screen, over any app. **Tap** it to dictate with Parakeet into the focused text box (or into a note saved to History and copied, when no text box is focused). **Swipe it out** for your transcripts: search, pin, copy, or insert into the text box. **Drag** it up or down to move it. Turn it on in Settings → Share → **Edge Drawer**, which walks you through Android's Accessibility settings, including the one-time "Allow restricted settings" step Android 13 and later need for apps installed from a file.
+An optional tab on the edge of the screen (the Edge Tab), over any app. **Tap** it, talk, **tap** again: Parakeet types it into the focused text box, or copies it to the clipboard when none is focused. The tab glows with your voice while it listens, and a tick plus a short "Typed:" or "Copied:" line confirm it. Every dictation is saved to History too. **Swipe it out** for your transcripts: search, pin, copy, or insert into the text box. **Drag** it up or down to move it. Turn it on in Settings → Share → **Edge Drawer**, which walks you through Android's Accessibility settings, including the one-time "Allow restricted settings" step Android 13 and later need for apps installed from a file.
 
 - Talk modes: **Tap to talk** (default), **Hold to talk**, **Continuous** (text goes in at each pause).
 - It reads only the focused text box, only to put your words in it, and never touches password boxes. Offline like everything else.
