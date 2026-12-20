@@ -1448,6 +1448,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Which handle the nudge buttons move: true = In. */
     var clipNudgeIn by mutableStateOf(true)
     var clipLoop by mutableStateOf(false)
+    private var clipSnapState by mutableStateOf(prefs.clipSnap)
+    /** Snap a let-go trim handle onto a quiet spot nearby (Clip → Fine adjust). */
+    var clipSnap: Boolean
+        get() = clipSnapState
+        set(v) { clipSnapState = v; prefs.clipSnap = v }
     var clipOutFormat by mutableStateOf(ClipOut.MP4)
     // Saved, so it survives a restart and Share > Save video uses the same choice (build 71 reset it every launch).
     private var clipQualityState by mutableStateOf(prefs.clipQuality)
@@ -1900,6 +1905,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private val minClipMs = 100L
+    /** Moves the In (or Out) handle onto a quiet spot within 150 ms, if there is one. True if it moved. */
+    fun snapClipEdge(isIn: Boolean): Boolean {
+        if (!clipSnap) return false
+        val l = clipEnv ?: return false
+        val at = if (isIn) clipIn else clipOut
+        val to = com.uni404.speechkit.clip.QuietSnap.snap(l.env, l.stepMs, at, clipDurationMs) ?: return false
+        if (to == at) return false
+        if (isIn) moveClipIn(to) else moveClipOut(to)
+        return (if (isIn) clipIn else clipOut) == to
+    }
+
     fun moveClipIn(ms: Long) { clipIn = ms.coerceIn(0L, (clipOut - minClipMs).coerceAtLeast(0L)); clipNudgeIn = true }
     fun moveClipOut(ms: Long) { clipOut = ms.coerceIn(clipIn + minClipMs, clipDurationMs); clipNudgeIn = false }
     fun nudgeClip(deltaMs: Long) {
