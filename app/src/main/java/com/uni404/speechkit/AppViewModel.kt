@@ -195,6 +195,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var bgReactive by mutableStateOf(prefs.bgReactive)
         private set
     fun setBackgroundReactive(on: Boolean) { bgReactive = on; prefs.bgReactive = on }
+    /** Panel opacity: how much the background shows through cards, bars and sheets. */
+    var surfaceAlpha by mutableStateOf(com.uni404.speechkit.ui.SurfaceAlpha(prefs.alphaCards, prefs.alphaBars, prefs.alphaSheets))
+        private set
+    /** While a slider moves only the screen changes; [commit] saves it. */
+    fun setSurfaceAlpha(a: com.uni404.speechkit.ui.SurfaceAlpha, commit: Boolean) {
+        surfaceAlpha = a
+        if (commit) { prefs.alphaCards = a.cards; prefs.alphaBars = a.bars; prefs.alphaSheets = a.sheets }
+    }
 
     /**
      * Work that isn't real time (exports, downloads, file transcription, making a file): the

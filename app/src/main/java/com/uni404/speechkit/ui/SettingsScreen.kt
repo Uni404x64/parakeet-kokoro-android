@@ -111,15 +111,21 @@ fun SettingsPage(vm: AppViewModel, onClose: () -> Unit) {
     val spec = LocalSpec.current
     androidx.compose.material3.Surface(
         modifier = Modifier.fillMaxSize(),
-        color = spec.background.c(),
+        color = spec.background.c().copy(alpha = LocalSurfaceAlpha.current.sheets),
         contentColor = spec.text.c(),
     ) {
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { if (group != null) group = null else onClose() }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+            androidx.compose.material3.Surface(
+                color = spec.surface.c().copy(alpha = LocalSurfaceAlpha.current.bars),
+                contentColor = spec.text.c(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { if (group != null) group = null else onClose() }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                    }
+                    Text(group?.title ?: "Settings", style = MaterialTheme.typography.titleLarge)
                 }
-                Text(group?.title ?: "Settings", style = MaterialTheme.typography.titleLarge)
             }
             Column(
                 Modifier.weight(1f).fillMaxWidth()
@@ -175,6 +181,27 @@ private fun BackgroundPanel(vm: AppViewModel) {
     }
 }
 
+/** Panel opacity: how much of the animated background shows through cards, bars and sheets. */
+@Composable
+private fun OpacityPanel(vm: AppViewModel) {
+    val a = vm.surfaceAlpha
+    Panel {
+        SectionTitle("Panel opacity")
+        Muted("Lower it to see the background through.")
+        fun pct(v: Float) = "%d%%".format((v * 100).roundToInt())
+        LabeledSlider("Cards", pct(a.cards), a.cards, 0.1f..1f, { vm.setSurfaceAlpha(vm.surfaceAlpha, true) }) {
+            vm.setSurfaceAlpha(vm.surfaceAlpha.copy(cards = it), false)
+        }
+        LabeledSlider("Bars", pct(a.bars), a.bars, 0.1f..1f, { vm.setSurfaceAlpha(vm.surfaceAlpha, true) }) {
+            vm.setSurfaceAlpha(vm.surfaceAlpha.copy(bars = it), false)
+        }
+        LabeledSlider("Sheets and Edge Drawer", pct(a.sheets), a.sheets, 0.1f..1f, { vm.setSurfaceAlpha(vm.surfaceAlpha, true) }) {
+            vm.setSurfaceAlpha(vm.surfaceAlpha.copy(sheets = it), false)
+        }
+        TextButton(onClick = { vm.setSurfaceAlpha(SurfaceAlpha(), true) }, enabled = a != SurfaceAlpha()) { Text("Reset opacity") }
+    }
+}
+
 @Composable
 private fun AppearanceSection(vm: AppViewModel) {
     val t = vm.theme
@@ -185,6 +212,7 @@ private fun AppearanceSection(vm: AppViewModel) {
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         BackgroundPanel(vm)
+        OpacityPanel(vm)
         Panel {
             SectionTitle("Presets")
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

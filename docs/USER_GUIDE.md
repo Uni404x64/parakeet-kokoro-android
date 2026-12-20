@@ -144,6 +144,7 @@ A full page with six groups: **Appearance**, **Voices**, **Dictation**, **Storag
 ### Appearance
 
 - **Background**: **Off**, **Neural net**, **Matrix rain** or **Scope** (an old oscilloscope tracing loops: your pitch picks the shape, loudness its size), and an **Intensity** slider. With a background on, **Audio-reactive background** (on by default) makes it react to your voice and to playback.
+- **Panel opacity**: **Cards** (the main card and every panel), **Bars** (the mode switcher, bottom button bar, status popup and Settings' top bar) and **Sheets and Edge Drawer** (History, the Settings page and the Edge Drawer), 10% to 100%, and **Reset opacity**. Lower them so the background shows through; text, icons and borders stay sharp. While you drag, Settings itself changes over the live background.
 - **Presets**: Midnight, AMOLED, 404 Red, Synthwave, Terminal, Paper.
 - **Dark mode** switch.
 - **Colors**: tap a color to edit it with **Hue**, **Saturation** and **Brightness** sliders, or type a **Hex** code.
