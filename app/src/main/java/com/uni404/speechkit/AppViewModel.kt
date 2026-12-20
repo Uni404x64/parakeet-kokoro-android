@@ -396,6 +396,44 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         scanWords(0)
     }
 
+    // ---- word timings: the reader view, tap a word to jump, .srt subtitles
+    /** Each word of the last reading and when it's said (natural reader only). */
+    var timedWords by mutableStateOf<List<com.uni404.speechkit.engine.SpeechTimeline.TimedWord>>(emptyList())
+        private set
+    /** Which text/voice/speed [timedWords] belong to, once the reading finished. */
+    private var timedKey: String? = null
+
+    /** The words match the text box as it stands (or the reading is still going). */
+    val wordsCurrent: Boolean get() = timedWords.isNotEmpty() &&
+        (if (speakState != SpeakState.IDLE) timedKey == null else timedKey != null && timedKey == lastWavKey && audioIsCurrent)
+
+    /** Where playback is now, live or in the finished audio, in ms. */
+    fun readerPositionMs(): Int = player?.let { (it.playedSamples() * 1000 / com.uni404.speechkit.engine.KokoroOrt.SAMPLE_RATE).toInt() } ?: wavPosMs
+
+    /** Tap a word: play the finished audio from there. While still reading, there's no file to jump in yet. */
+    fun playFromWord(w: com.uni404.speechkit.engine.SpeechTimeline.TimedWord) {
+        if (speakState != SpeakState.IDLE || lastWav == null) { toast = "You can jump to a word once the reading finishes"; return }
+        seekWav(w.startMs)
+        if (!wavPlaying) toggleWavPlay()
+    }
+
+    fun suggestedSrtName(): String = suggestedFileName().substringBeforeLast('.') + ".srt"
+
+    /** Writes subtitles for the last reading, timed to its audio file. */
+    fun saveSrt(dest: Uri) {
+        val text = com.uni404.speechkit.engine.SpeechTimeline.srt(timedWords)
+        scope.launch(Dispatchers.IO) {
+            val msg = runCatching { ctx.contentResolver.openOutputStream(dest)!!.use { it.write(text.toByteArray()) }; "Saved subtitles" }
+                .getOrElse { "Couldn't save subtitles: ${it.message?.take(200)}" }
+            withContext(Dispatchers.Main) { toast = msg }
+        }
+    }
+
+    /** The voice for "quoted speech", or -1 for the main voice. */
+    var quoteVoice by mutableStateOf(prefs.quoteVoice)
+        private set
+    fun chooseQuoteVoice(id: Int) { quoteVoice = id; prefs.quoteVoice = id }
+
     /** Very short lines use a longer line's style row (livelier, less flat). */
     var steadyShortLines by mutableStateOf(prefs.steadyShortLines)
         private set
@@ -710,9 +748,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val t0 = SystemClock.elapsedRealtime()
                 var lastUi = 0L
                 var playing = false
+                val timeline = if (kind != RunKind.SAMPLE) com.uni404.speechkit.engine.SpeechTimeline(sampleRate) else null
+                if (timeline != null) mine { timedWords = emptyList(); timedKey = null }
                 for ((i, chunk) in chunks.withIndex()) {
                     if (stopped()) break
-                    engine.speakPiece(voice, prepared, chunk, speedNow, polish) { copy ->
+                    engine.speakPiece(voice, prepared, chunk, speedNow, polish, timeline) { copy ->
                         wav?.write(copy)
                         p?.let { pl ->
                             pl.enqueue(copy)
@@ -725,7 +765,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         lastUi = now
                         val frac = (i + 1f) / chunks.size
                         val secs = wav?.seconds ?: 0f
+                        val ws = timeline?.words()
                         mine {
+                            if (ws != null) timedWords = ws
                             speakProgress = frac
                             if (!stopSpeaking) speakStatus = if (kind == RunKind.FILE) "Making the file… %.0f%% (%s so far)".format(frac * 100, TextFormat.clock(secs))
                             else "Speaking with ${voice.name}"
@@ -745,6 +787,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     if (keep && w != null) {
                         lastWav = w.file
                         lastWavKey = wavKey
+                        timeline?.let { timedWords = it.words(); timedKey = wavKey }
                         if (pendingSave && kind == RunKind.FILE) { pendingSave = false; saveRequest++ }
                         lastRtf = "Kokoro on CPU, %.1fx realtime".format(w.seconds / genSec.coerceAtLeast(0.01f))
                         speakStatus = "Made %s of audio in %.1fs (%.1fx realtime)".format(

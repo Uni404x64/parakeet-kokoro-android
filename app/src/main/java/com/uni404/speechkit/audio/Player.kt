@@ -144,6 +144,9 @@ class Player(ctx: Context, private val sampleRate: Int, private val tel: Telemet
         }
     }
 
+    /** Samples the speaker has actually played so far (for word highlighting). */
+    fun playedSamples(): Long = runCatching { track.playbackHeadPosition.toLong() and 0xFFFFFFFFL }.getOrDefault(0L)
+
     fun start() = thread.start()
     fun enqueue(samples: FloatArray) { if (!stopped && samples.isNotEmpty()) { framesQueued += samples.size; queue.put(samples) } }
     fun finish() = queue.put(END)

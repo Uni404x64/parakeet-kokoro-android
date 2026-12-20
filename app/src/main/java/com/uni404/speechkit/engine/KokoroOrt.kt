@@ -59,6 +59,19 @@ class KokoroOrt(model: File, voices: File, tokens: File, threads: Int) : AutoClo
         speakers = styles.capacity() / (ROWS * DIM)
     }
 
+    /**
+     * Token ids for [phonemes], plus for each id after the leading 0 the index of the
+     * character it came from (symbols Kokoro doesn't have are dropped).
+     */
+    fun idsWithSource(phonemes: String): Pair<LongArray, IntArray> {
+        val ids = ArrayList<Long>(phonemes.length + 2)
+        val src = ArrayList<Int>(phonemes.length)
+        ids += 0L
+        for ((i, c) in phonemes.withIndex()) vocab[c]?.let { ids += it; src += i }
+        ids += 0L
+        return ids.toLongArray() to src.toIntArray()
+    }
+
     /** Token ids for a phoneme string; symbols Kokoro doesn't have are dropped. */
     fun ids(phonemes: String): LongArray {
         val out = ArrayList<Long>(phonemes.length + 2)

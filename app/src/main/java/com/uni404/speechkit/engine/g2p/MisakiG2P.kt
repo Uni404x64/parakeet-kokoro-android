@@ -26,7 +26,12 @@ class MisakiG2P(
     /** A word or punctuation mark and what Kokoro will say for it. */
     class Word(val text: String, val phonemes: String, val rating: Int, val whitespace: String)
 
-    class Result(val phonemes: String, val words: List<Word>) {
+    class Result(
+        val phonemes: String,
+        val words: List<Word>,
+        /** For each character of [phonemes], the index in [words] it came from (-1 for a space). */
+        val owner: IntArray = IntArray(0),
+    ) {
         /** Words read from spelling rules alone; worth a pronunciation fix. */
         val guessed: List<String> get() = words.filter { it.rating == 1 }.map { it.text }
     }
@@ -109,11 +114,16 @@ class MisakiG2P(
             Word(item.text, ps, item.parts.minOf { it.rating }, item.whitespace)
         }
         val out = StringBuilder()
-        for (wd in words) {
-            out.append(wd.phonemes)
-            if (wd.whitespace.isNotEmpty() && out.isNotEmpty() && !out.last().isWhitespace()) out.append(' ')
+        val owner = ArrayList<Int>()
+        for ((wi, wd) in words.withIndex()) {
+            out.append(wd.phonemes); repeat(wd.phonemes.length) { owner += wi }
+            if (wd.whitespace.isNotEmpty() && out.isNotEmpty() && !out.last().isWhitespace()) { out.append(' '); owner += -1 }
         }
-        return Result(out.toString().trim(), words)
+        // trim like String.trim, keeping the owners in step
+        var a = 0; var b = out.length
+        while (a < b && out[a].isWhitespace()) a++
+        while (b > a && out[b - 1].isWhitespace()) b--
+        return Result(out.substring(a, b), words, owner.subList(a, b).toIntArray())
     }
 
     // ------------------------------------------------------------ tokens

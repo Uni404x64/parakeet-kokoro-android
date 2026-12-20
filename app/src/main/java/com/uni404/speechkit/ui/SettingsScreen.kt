@@ -412,6 +412,12 @@ private fun VoicesSection(vm: AppViewModel) {
             }
             Switch(checked = vm.steadyShortLines, onCheckedChange = { vm.chooseSteadyShortLines(it) }, enabled = vm.naturalReader)
         }
+        Text("Quotes in another voice")
+        Sub("Reads \"quoted speech\" in a second voice.")
+        VoicePicker(
+            vm.quoteVoice.takeIf { it >= 0 }?.let { com.uni404.speechkit.engine.Voices.byId(it).name } ?: "Off",
+            vm.customVoices.toList() + com.uni404.speechkit.engine.Voices.MIXABLE, Modifier.fillMaxWidth(), noneLabel = "Off",
+        ) { vm.chooseQuoteVoice(if (it.id < 0) -1 else it.id) }
         var labOpen by remember { mutableStateOf(false) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

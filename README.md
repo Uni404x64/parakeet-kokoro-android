@@ -153,6 +153,14 @@ Settings → Voices → **Voice lab** makes your own voices from the American an
 
 **Natural short lines** (on by default) gives very short lines a longer line's style, since Kokoro's lowest style rows sound flat.
 
+### Word timings, subtitles and dialogue
+
+Kokoro's raw model reports how long it spent on every phoneme, so the app knows when each word is said. Speak shows the line being read with the current word lit; after the reading, tap a word to play from there. Speak → ⋮ → **Save subtitles (.srt)** saves CapCut-ready subtitles timed to the audio (words as spoken, so numbers are written out).
+
+One text can use several voices, switched with no reload: `[emma]…[/emma]` tags (any voice name, code or Voice lab voice; `[/]` ends one), script lines like `Emma: Where were you?`, and **Quotes in another voice** (Settings → Voices) for Narrator plus Dialogue.
+
+The voice picker shows hexgrad's grades for each voice (from Kokoro's VOICES.md: how much good training audio it had) and lists the best first.
+
 ### Pacing and Studio polish
 
 With Natural pronunciation on, text is read in pieces of about 160 to 260 characters (short sentences packed together, long ones broken at ; : or a dash before a comma; headings, list items and paragraphs always end a piece). Kokoro's silent padding is cut from each piece and replaced by a pause that fits the text: about 0.12 s after a clause, 0.3 s after a sentence, 0.38 s after a list item, 0.6 s after a paragraph, 0.65 s after a heading. Type `[pause 1.5s]` for your own. Pasted Markdown (headings, bullets, bold, links) reads cleanly.

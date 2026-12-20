@@ -94,6 +94,9 @@ fun SpeakScreen(vm: AppViewModel) {
     val saveTo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(vm.saveFormat.mime)) { uri ->
         uri?.let { vm.saveAudio(it) }
     }
+    val saveSrt = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-subrip")) { uri ->
+        uri?.let { vm.saveSrt(it) }
+    }
     LaunchedEffect(vm.saveRequest) { if (vm.saveRequest > 0) saveTo.launch(vm.suggestedFileName()) }
     LaunchedEffect(Unit) { vm.scanWords(0) }
     val idle = vm.speakState == SpeakState.IDLE
@@ -147,6 +150,11 @@ fun SpeakScreen(vm: AppViewModel) {
                     DropdownMenuItem(text = { Text("Hear a sample") }, leadingIcon = { Icon(Icons.Filled.VolumeUp, null) },
                         onClick = { menu = false; vm.sampleVoice(v) })
                     DropdownMenuItem(text = { Text("Pronunciations") }, onClick = { menu = false; showWords = true })
+                    DropdownMenuItem(
+                        text = { Text("Save subtitles (.srt)") },
+                        enabled = vm.wordsCurrent && vm.speakState == SpeakState.IDLE,
+                        onClick = { menu = false; saveSrt.launch(vm.suggestedSrtName()) },
+                    )
                 }
             }
         }
@@ -187,6 +195,8 @@ fun SpeakScreen(vm: AppViewModel) {
         if (vm.speakStatus.isNotEmpty() && vm.speakStatus.contains("error", ignoreCase = true)) {
             Text(vm.speakStatus, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
+
+        if (vm.wordsCurrent) WordReader(vm)
 
         // The finished audio, until closed or the next run replaces it.
         var stripClosed by remember(vm.lastWav) { mutableStateOf(false) }
@@ -232,6 +242,40 @@ fun SpeakScreen(vm: AppViewModel) {
     if (showWords) PronunciationsSheet(vm, onDismiss = { showWords = false })
     fixWord?.let { w ->
         FixWordDialog(w, onHear = { vm.previewSaying(it) }, onDismiss = { fixWord = null }) { sl -> vm.addSoundsLike(w, sl); fixWord = null }
+    }
+}
+
+/**
+ * The words being read, one line at a time, the spoken word lit. Tap a word to play the
+ * finished audio from there. Timings come from Kokoro's own phoneme durations.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun WordReader(vm: AppViewModel) {
+    var pos by remember { mutableStateOf(0) }
+    LaunchedEffect(vm.speakState, vm.wavPlaying) {
+        while (true) { pos = vm.readerPositionMs(); kotlinx.coroutines.delay(80) }
+    }
+    val words = vm.timedWords
+    val at = words.indexOfLast { it.startMs <= pos }.coerceAtLeast(0)
+    val line = words.getOrNull(at)?.sentence ?: 0
+    val shown = words.withIndex().filter { it.value.sentence == line }
+    Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), shape = MaterialTheme.shapes.medium) {
+        androidx.compose.foundation.layout.FlowRow(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            shown.forEach { (i, w) ->
+                val lit = i == at && pos < w.endMs + 250
+                Text(
+                    w.text,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (lit) FontWeight.Bold else FontWeight.Normal,
+                    color = if (lit) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.clickable { vm.playFromWord(w) }.padding(vertical = 2.dp),
+                )
+            }
+        }
     }
 }
 
@@ -391,6 +435,7 @@ private fun VoiceDialog(vm: AppViewModel, onDismiss: () -> Unit) {
                                 if (lang != "American English" && lang != "British English" && lang != "Chinese" && lang != "My voices") {
                                     Muted("Reads English with this accent.")
                                 }
+                                if (lang == "American English") Muted("Grades are hexgrad's: how much good audio each voice had.")
                             }
                         }
                         items(list, key = { it.id }) { v ->
@@ -404,6 +449,14 @@ private fun VoiceDialog(vm: AppViewModel, onDismiss: () -> Unit) {
                                     color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                     fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
                                 )
+                                v.grade?.let { g ->
+                                    val best = g.startsWith("A") || g.startsWith("B")
+                                    Text(
+                                        g, style = MaterialTheme.typography.labelMedium,
+                                        color = if (best) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = if (best) FontWeight.SemiBold else FontWeight.Normal,
+                                    )
+                                }
                                 IconButton(onClick = { vm.sampleVoice(v) }) { Icon(Icons.Filled.VolumeUp, "Sample ${v.name}") }
                             }
                         }
