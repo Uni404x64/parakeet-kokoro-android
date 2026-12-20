@@ -2,27 +2,32 @@
 
 **[Download the latest APK from Releases](https://github.com/Uni404x64/parakeet-kokoro-android/releases/latest)**
 
-SpeechKit 404 is a free Android app that turns text into speech, turns speech into text, and trims video and audio clips, all on your phone.
+**Talk into any app, 100% offline.** Tap the Edge Tab on the side of your screen, talk, tap again: NVIDIA Parakeet types your words into the text box you're in, or puts them on the clipboard. It works over every app, needs no cloud and no account, and doesn't replace your keyboard.
 
-- **Read text aloud** with Kokoro: 54 natural voices. Listen right away, or save the audio as MP3, M4A or WAV.
-- **Transcribe** with NVIDIA Parakeet: talk into the mic, open an audio or video file, or paste a YouTube link. Copy the text with one tap.
-- **Trim clips** from a YouTube video or your own files, and save them as MP4, MP3, M4A or WAV. No ads, no watermark.
+<!-- HERO GIF SLOT: docs/media/edge-dictation.gif — tap the Edge Tab in a chat app, the tab glows with the voice, tap again, the text lands in the message box. About 6 s, portrait, under 3 MB. -->
 
-It's free and open source, with no account, no sign-in and no API keys. The voices, the transcription and the clip trimming all run on the phone itself, so your audio and text never leave it.
+What else it does, all on the phone:
+
+1. **Edge Dictation, system-wide:** the headline feature. Dictate into messages, notes, browsers and forms from the screen edge. Swipe the tab out for the **Edge Drawer**, your saved transcripts, to copy or insert again.
+2. **Offline text to speech with Kokoro:** 54 natural voices. Paste text and listen, save it as MP3, M4A or WAV, or select text in any app and pick **Read aloud**.
+3. **Clip and share-to-transcribe:** trim parts out of a YouTube video or your own files (MP4, MP3, M4A or WAV, no watermark), or share a link or file and get the transcript in the background.
+
+<!-- SCREENSHOT SLOTS: docs/media/speak.png (Speak with a voice picked), docs/media/clip.png (Clip timeline with a selection), docs/media/drawer.png (Edge Drawer open over an app). -->
+
+It's free and open source (GPL-3.0), with no account, no sign-in and no API keys. Dictation, the voices and the clip trimming all run on the phone itself, so your audio and text never leave it.
 
 **When it uses the internet:**
 - Once at first launch, to download the voice and transcription models (about 600 to 800 MB), plus the optional NPU pack (about 420 MB) on Snapdragon 8 Elite phones like the Galaxy S25. The same goes for switching voice quality or adding the NPU pack later in Settings.
 - When you fetch a YouTube link. The YouTube downloader also updates itself then, at most every few days.
-- When you tap **Check for updates** in Settings: it asks GitHub which build is newest. It never checks by itself and never installs anything.
+- When you tap **Check for updates** in Settings → About: it asks GitHub which build is newest. It never checks by itself and never installs anything.
 
-Everything else works in airplane mode.
+Everything else, Edge Dictation included, works in airplane mode.
 
 ## What people use it for
 
-- **YouTube transcripts:** paste a link, get the full text, and copy it into an AI chat, your notes or a document.
+- **Dictating anywhere:** replies, notes, search boxes and long messages, by voice, with nothing sent to a cloud service.
+- **YouTube transcripts:** share or paste a link, get the full text, and copy it into an AI chat, your notes or a document.
 - **Clips and voiceovers for video editing:** grab and trim parts of a video one after another, type a script and save it as a voiceover, then drop both into CapCut or any other editor.
-- **Private dictation and transcription:** speak or open a recording and get text, without sending anything to a cloud service.
-- **Dictation in any app:** the optional Edge Tab on the screen edge. Tap, talk, tap again: Parakeet types it into the text box you're in, or puts it on the clipboard, offline.
 - **Listening instead of reading:** paste a long article, script or chapter and have it read aloud, or save it as an MP3 to play later.
 
 ## Get it
@@ -48,6 +53,26 @@ Everything happens on one screen.
 - **Top bar:** **History** (clock, left), the three modes **Speak | Clip | Text** (middle) and **Settings** (gear, right). Tap a mode, or swipe the card left or right to move between them.
 - **Status strip** (thin line under the top bar): shows the build number when nothing is running. While something runs it says what, with a small live meter (your mic level, the voice being read, or how loud the clip is at that spot) and a CPU or NPU badge. Tap it for details and a **Copy diagnostics** button for bug reports; the same button is in Settings → About, next to **Copy crash report**.
 - **The card** fills the rest of the screen, with the main buttons at the bottom where your thumb is.
+
+### Edge Dictation: talk into any app
+
+Turn it on once: Settings → Share & Edge Dictation → **Turn on Edge Dictation**, then switch on **SpeechKit 404 Edge Dictation** in Android's Accessibility list.
+
+**Android 13 to 16 block this the first time** for apps installed from a file ("Restricted setting" or "App was denied access"). The app's **Blocked or "App was denied access"?** helper walks you through it:
+
+1. In Accessibility, tap the greyed-out SpeechKit row once and hit **Close** or **OK**. Android only offers the next option after this.
+2. Back in SpeechKit, tap **Open App info**.
+3. Tap **⋮** (top right) → **Allow restricted settings**, and confirm.
+4. Come back and turn it on.
+
+Then:
+
+- **Edge Tab:** the small dark tab on the screen edge, with the app's cyan mic peeking out. Tap it and talk; it turns red and glows with your voice (amber while the mic is starting). Tap again to stop.
+- **Where the words go:** into the text box that was focused when you started, at the cursor. With no text box focused, they're copied to the clipboard. A tick and a short "Typed: …" or "Copied: …" line confirm it.
+- **Edge Drawer:** swipe the tab toward the middle for your transcripts (every dictation is saved there too): search, pin, copy, or insert into the text box.
+- Hold and drag the tab to move it. Talk modes: **Tap** (default), **Hold**, **Continuous** (text goes in at each pause). Bluetooth earbuds work too (Settings → Dictation → Mic).
+- It reads only the focused text box, only to put your words in it, and never touches password boxes. Offline like everything else.
+- **Sideload only:** Android calls this an accessibility service. Using one this way is fine for an app you install from GitHub, but it wouldn't pass Google Play's accessibility policy, so a Play version would need a different design.
 
 ### Speak: read text aloud
 
@@ -101,15 +126,6 @@ If long sessions stop with the screen off, open **Settings → Dictation → Bat
 
 Background actions need notifications on; without them the app opens instead. A switch can take a moment to show up in the share menu: close and reopen the menu.
 
-### Edge Drawer
-
-An optional tab on the edge of the screen (the Edge Tab), over any app. **Tap** it, talk, **tap** again: Parakeet types it into the focused text box, or copies it to the clipboard when none is focused. The tab glows with your voice while it listens, and a tick plus a short "Typed:" or "Copied:" line confirm it. Every dictation is saved to History too. **Swipe it out** for your transcripts: search, pin, copy, or insert into the text box. **Drag** it up or down to move it. Turn it on in Settings → Share & Edge Dictation → **Edge Dictation**, which walks you through Android's Accessibility settings, including the one-time "Allow restricted settings" step Android 13 and later need for apps installed from a file.
-
-- Talk modes: **Tap to talk** (default), **Hold to talk**, **Continuous** (text goes in at each pause).
-- It reads only the focused text box, only to put your words in it, and never touches password boxes. Offline like everything else.
-- **Sideload only:** Android calls this an accessibility service. Using one this way is fine for an app you install from GitHub, but it wouldn't pass Google Play's accessibility policy, so a Play version would need a different design.
-
-It replaces the old Voice keyboard, which has been removed.
 
 ## Text cleanup and pronunciations
 

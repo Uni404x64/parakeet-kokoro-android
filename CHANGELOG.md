@@ -4,6 +4,9 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+- README and user guide now lead with Edge Dictation (talk into any app, fully offline, no keyboard swap), then Kokoro read-aloud, then Clip and share-to-transcribe. One set of names everywhere: **Edge Dictation** (the feature), **Edge Tab** (the tab on the edge), **Edge Drawer** (your transcripts). The Android 13 to 16 restricted-settings steps are spelled out in both.
+
 ## [build-109] - 2026-12-20
 
 ### Changed

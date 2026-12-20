@@ -2,14 +2,17 @@
 
 This is the full walkthrough of the app: every mode, button, menu and setting, where to find it, and what to do when something goes wrong. It's written so that a person, or an AI assistant helping someone, can answer "where is X?" or "why does Y happen?" from this page alone. It matches the current release.
 
-SpeechKit 404 is a free Android app that does two things fully on the phone, with no account and no internet once set up:
+SpeechKit 404 is a free Android app that works fully on the phone, with no account and no internet once set up:
 
-- **Text to speech (TTS):** reads text aloud with Kokoro voices, and saves it as an audio file.
-- **Speech to text (STT):** turns audio, video, YouTube links and your own voice into text with NVIDIA Parakeet.
+- **Edge Dictation:** talk into any app from the **Edge Tab** on the screen edge; NVIDIA Parakeet types it into the text box you're in, or copies it. The **Edge Drawer** keeps your transcripts. See [Edge Dictation](#edge-dictation-in-share--edge-dictation).
+- **Text to speech (TTS):** reads text aloud with Kokoro voices, saves it as an audio file, and adds **Read aloud** to other apps' share and selection menus.
+- **Speech to text and clips:** turns audio, video, YouTube links and your own voice into text, and trims clips out of videos.
+
+Names used here: **Edge Dictation** is the feature, the **Edge Tab** is the small tab on the screen edge, and the **Edge Drawer** is the list of transcripts you swipe out from it.
 
 ## The layout in one minute
 
-- **Top bar:** **History** (clock icon, top left), the **Speak | Clip | Text** switcher in the middle, **Settings** (gear, top right). Tap a mode, or swipe the card left or right in any mode. The lit pill slides along with your swipe. In Clip, swiping on the timeline scrubs, zooms or moves the handles, never the page.
+- **Top bar:** **History** (clock icon, top left), the **Speak | Clip | Text** switcher in the middle, **Settings** (gear, top right). Tap a mode, or swipe the card left or right in any mode. The highlight slides along with your swipe. In Clip, swiping on the timeline scrubs, zooms or moves the handles, never the page.
 - **Status strip** (thin line under the top bar): when nothing is running it shows "SpeechKit 404 · build N". While something runs it shows what, like "NPU · 42%", "Downloading 63%" or "Exporting clip 2/3… 40%", with a short "· bN" build tag at the end, so a screenshot always shows the build. While sound is live it also shows a small meter:
   - **Dictation:** the bar is your mic level, and its color shifts with your voice pitch. It flashes red if the mic clips (too loud). A line under the bar stays full while you talk and shrinks during a pause; when it runs out, that sentence is sent to Parakeet and the meter blinks. The card's edge glows with your voice too.
   - **Speak:** the bar follows the voice as you hear it. The line under it shows how many seconds are already made ahead of playback (full line = 10 s).
@@ -161,7 +164,7 @@ A full page with six groups: **Appearance**, **Voices**, **Dictation**, **Storag
 
 - **Use the NPU** (Snapdragon 8 Elite only) and **NPU model pack** with **Download** / **Remove**. Parakeet runs on the NPU; Kokoro and the speech detector stay on the CPU. If the NPU fails, it says "NPU didn't start" and uses the CPU; if it crashed the app, the next launch switches back to the CPU and says "NPU crashed last time. Toggle to retry."
 - **Mic noise filter**: **Quiet room**, **Normal** or **Noisy room**, for how easily dictation's mic opens. Noisy room ignores fans, machinery and chatter. It applies from the next Start talking.
-- **Mic for dictation**: **Auto**, **Phone mic** (always the phone's own, even with a headset or USB-C hub plugged in) or **Bluetooth** (a connected headset's or earbuds' mic, at call quality; LE Audio earbuds are used first). With Bluetooth, dictation waits for Android to confirm the headset mic is switched on (the Edge Tab stays amber, Start talking says "Connecting the Bluetooth mic…"), so a quiet room never makes it give up. If Android hasn't confirmed it within 4 seconds, it switches to the phone mic and says so. **Music and videos while dictating**: **Lower volume** (default), **Pause** or **Leave alone**. Both apply to Start talking and the Edge Drawer.
+- **Mic for dictation**: **Auto**, **Phone mic** (always the phone's own, even with a headset or USB-C hub plugged in) or **Bluetooth** (a connected headset's or earbuds' mic, at call quality; LE Audio earbuds are used first). With Bluetooth, dictation waits for Android to confirm the headset mic is switched on (the Edge Tab stays amber, Start talking says "Connecting the Bluetooth mic…"), so a quiet room never makes it give up. If Android hasn't confirmed it within 4 seconds, it switches to the phone mic and says so. **Music and videos while dictating**: **Lower volume** (default), **Pause** or **Leave alone**. Both apply to Start talking and Edge Dictation.
 - **Battery use**: says **Optimized** or **Unrestricted**. On Optimized, Android may slow long sessions with the screen off. **Open** takes you to the app's system page; tap Battery and pick Unrestricted.
 
 ### Storage
@@ -224,9 +227,9 @@ When it's done you feel a tick and see a short line beside the tab for a couple 
 - Password boxes are never touched.
 - A "SpeechKit 404 is listening" notification with **Stop** shows while it listens.
 
-**Swipe the tab out** (toward the middle of the screen) for the transcript shelf, over the app you're in:
+**Swipe the tab out** (toward the middle of the screen) for the **Edge Drawer**, your transcripts, over the app you're in:
 
-- Top: **Mic** (dictates right in the drawer: the words are copied and land at the top of the list, and **Keep talking** adds more to the same one), **+ Clipboard** (adds what's on the clipboard to the shelf) and **×**. **Search** filters the list.
+- Top: **Mic** (dictates right in the drawer: the words are copied and land at the top of the list, and **Keep talking** adds more to the same one), **+ Clipboard** (adds what's on the clipboard to the list) and **×**. **Search** filters the list.
 - Cards are your History transcripts, pinned first then newest. Each shows a preview, when, how many words, and **Copy**. Tap a card to see all of it, then **Copy** (copies and closes), **Insert** (puts it in the text box that was focused when you opened the drawer), **Pin** and **Delete** (tap twice).
 
 **Hold and drag the tab up or down** to move it. Under **Customize Edge Tab**: the **Side**, **Tab size** and **Idle visibility** (Faint, Normal, Strong). **Talk mode**: **Tap** (tap, talk, tap again; pauses to think never end it), **Hold** (talk while holding the tab) or **Continuous** (the text goes in at each pause).
