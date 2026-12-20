@@ -127,10 +127,11 @@ fun SettingsPage(vm: AppViewModel, onClose: () -> Unit) {
                     Text(group?.title ?: "Settings", style = MaterialTheme.typography.titleLarge)
                 }
             }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
             Column(
-                Modifier.weight(1f).fillMaxWidth()
+                Modifier.fillMaxSize()
                     .verticalScroll(rememberScrollState(), overscrollEffect = null)
-                    .padding(horizontal = 12.dp).padding(bottom = 24.dp),
+                    .padding(horizontal = 12.dp).padding(top = 14.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (group) {
@@ -142,6 +143,15 @@ fun SettingsPage(vm: AppViewModel, onClose: () -> Unit) {
                     SettingsGroup.SHARE_EDGE -> { ShareSection(); com.uni404.speechkit.edge.EdgeDrawerSettings() }
                     SettingsGroup.ABOUT -> AboutSection(vm)
                 }
+            }
+            // A soft fade under the header, so rows scrolling up under a see-through bar don't cut off hard.
+            Box(
+                Modifier.fillMaxWidth().height(14.dp).background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(spec.surface.c().copy(alpha = LocalSurfaceAlpha.current.bars), androidx.compose.ui.graphics.Color.Transparent)
+                    )
+                )
+            )
             }
         }
     }
@@ -342,7 +352,9 @@ private fun ColorEditor(slot: ColorSlot, value: Long, resetKey: Any, onPreview: 
         onPreview(v)
     }
     Column(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background, MaterialTheme.shapes.medium).padding(12.dp),
+        Modifier.fillMaxWidth()
+            .background(LocalSpec.current.background.c().copy(alpha = LocalSurfaceAlpha.current.cards), MaterialTheme.shapes.medium)
+            .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

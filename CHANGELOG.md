@@ -4,6 +4,11 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+- Edge Dictation: when a text box needs the paste fallback, a clip on the clipboard that the copying app marked sensitive (a password, say) is no longer put back afterwards, so Android's clipboard preview never shows it unmasked.
+- Settings: the first row no longer sits flush against the top bar, on the main page and in every group, and rows scrolling up under a see-through bar now fade out instead of cutting off.
+- Settings → Appearance: the color editor box now follows **Panel opacity → Cards** like every other card.
+
 ## [build-111] - 2026-12-20
 
 ### Added
