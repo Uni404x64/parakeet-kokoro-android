@@ -21,24 +21,17 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
-import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import android.widget.FrameLayout
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.setViewTreeLifecycleOwner
-import androidx.lifecycle.setViewTreeViewModelStoreOwner
-import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.uni404.speechkit.CrashLog
 import com.uni404.speechkit.SessionWork
 import com.uni404.speechkit.SpeechKitApp
@@ -87,14 +80,15 @@ class SpeechKitEdgeService : AccessibilityService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + errors)
     private lateinit var wm: WindowManager
     private lateinit var prefs: EdgePrefs
-    private val owner = OverlayOwner()
+    // A fresh one per connection: a destroyed lifecycle can never be started again.
+    private var owner = OverlayOwner()
     val ui = EdgeUiState()
 
     private var handle: HandleView? = null
     private var handleLp: WindowManager.LayoutParams? = null
     private var pill: View? = null
     private var pillLp: WindowManager.LayoutParams? = null
-    private var drawer: DrawerFrame? = null
+    private var drawer: OverlayFrame? = null
     private var drawerLp: WindowManager.LayoutParams? = null
 
     // One dictation at a time.
@@ -118,7 +112,7 @@ class SpeechKitEdgeService : AccessibilityService() {
             instance = this
             wm = getSystemService(WindowManager::class.java)
             prefs = EdgePrefs(this)
-            owner.start()
+            owner = OverlayOwner().also { it.start() }
             addHandle()
             prefs.sp.registerOnSharedPreferenceChangeListener(prefListener)
             running = true
@@ -224,6 +218,8 @@ class SpeechKitEdgeService : AccessibilityService() {
         var level = 0f
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
+        // A clear swipe toward the middle opens the drawer; a slightly sloppy tap doesn't.
+        private val swipeOut = 28 * ctx.resources.displayMetrics.density
         private var downX = 0f
         private var downY = 0f
         private var downRawY = 0f
@@ -270,7 +266,7 @@ class SpeechKitEdgeService : AccessibilityService() {
                         val dx = e.rawX - downX
                         val dy = e.rawY - downRawY
                         val inward = if (right) -dx else dx
-                        if (mode == 0 && inward > slop * 2 && inward > abs(dy)) {
+                        if (mode == 0 && inward > swipeOut && inward > abs(dy) * 1.5f) {
                             mode = 2
                             main.removeCallbacks(holdStart)
                             if (holdStarted) { holdStarted = false; stopDictation() }
@@ -546,18 +542,15 @@ class SpeechKitEdgeService : AccessibilityService() {
 
     // ------------------------------------------------------------------ the pill
 
-    private fun composeWindow(content: @androidx.compose.runtime.Composable () -> Unit): ComposeView =
-        ComposeView(this).apply {
-            setViewTreeLifecycleOwner(owner)
-            setViewTreeSavedStateRegistryOwner(owner)
-            setViewTreeViewModelStoreOwner(owner)
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
-            setContent(content)
-        }
+    /** Adds a Compose overlay only once its root has its owners (else it would crash on attach). */
+    private fun addOverlay(root: View, lp: WindowManager.LayoutParams) {
+        check(OverlayWindows.ready(root)) { "overlay window has no lifecycle owner" }
+        wm.addView(root, lp)
+    }
 
     private fun showPill() {
         if (pill != null) return
-        val v = composeWindow {
+        val v = OverlayWindows.pill(this, owner) {
             EdgePill(
                 ui,
                 onStop = { stopDictation() },
@@ -582,7 +575,7 @@ class SpeechKitEdgeService : AccessibilityService() {
         lp.gravity = (if (prefs.right) Gravity.END else Gravity.START) or Gravity.TOP
         lp.x = dp(prefs.widthDp + 18)
         lp.y = (handleLp?.y ?: 0) - dp(8)
-        if (add) runCatching { wm.addView(v, lp) }.onFailure { report("Pill", it); pill = null }
+        if (add) runCatching { addOverlay(v, lp) }.onFailure { report("Pill", it); pill = null }
         else runCatching { wm.updateViewLayout(v, lp) }
     }
 
@@ -602,20 +595,6 @@ class SpeechKitEdgeService : AccessibilityService() {
 
     // ------------------------------------------------------------------ the drawer
 
-    /** A root that closes the drawer on Back and on a tap outside it. */
-    private inner class DrawerFrame(ctx: Context) : FrameLayout(ctx) {
-        override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-            if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) { closeDrawer(); return true }
-            return super.dispatchKeyEvent(event)
-        }
-
-        // Caught before the content sees it: an outside tap carries no position, so it could land on the cards.
-        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-            if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) { closeDrawer(); return true }
-            return super.dispatchTouchEvent(event)
-        }
-    }
-
     fun openDrawer() = safe("Drawer") {
         if (drawer != null) return@safe
         // Remember the text box before the drawer can take focus from it.
@@ -624,8 +603,7 @@ class SpeechKitEdgeService : AccessibilityService() {
         ui.query = ""; ui.searching = false; ui.expanded = null; ui.deleteAsk = null
         ui.drawerOpen = true
         if (!listening) hidePill()
-        val frame = DrawerFrame(this)
-        frame.addView(composeWindow {
+        val frame = OverlayWindows.drawer(this, owner, onClose = { closeDrawer() }) {
             EdgeDrawer(
                 ui,
                 right = prefs.right,
@@ -639,14 +617,14 @@ class SpeechKitEdgeService : AccessibilityService() {
                 onDelete = { item -> shelfOp { it.delete(item.id) } },
                 onContinue = { continueNote() },
             )
-        })
+        }
         val lp = overlayParams(
             minOf(dp(360), (resources.displayMetrics.widthPixels * 0.88f).toInt()), WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
         )
         lp.gravity = (if (prefs.right) Gravity.END else Gravity.START) or Gravity.TOP
-        wm.addView(frame, lp)
+        addOverlay(frame, lp)
         drawer = frame; drawerLp = lp
         loadShelf()
     }
