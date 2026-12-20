@@ -6,13 +6,20 @@ import com.uni404.speechkit.engine.g2p.MisakiG2P
  * Misaki's inline marks in the text box:
  *   [Kokoro](/kˈOkəɹO/)   say the word with exactly these phonemes
  *   [read](+2)            stress: -2 none, -1 weaker, +1 or +2 stronger, ±0.5 a little
+ *   [pause 1.5s]          a pause of that length (or 500ms; [pause] alone is half a second)
  * Each mark becomes a letters-only placeholder word that the number and symbol cleanup
  * leaves alone, and Misaki swaps it back.
  */
 object InlineMarks {
     private val LINK = Regex("\\[([^\\]]+)\\]\\(([^)]*)\\)")
+    private val PAUSE = Regex("(?i)\\[pause(?:\\s+(\\d+(?:\\.\\d+)?)\\s*(ms|s|sec|seconds?)?)?\\]")
 
-    class Marked(val text: String, val overrides: Map<String, MisakiG2P.Override>)
+    class Marked(
+        val text: String,
+        val overrides: Map<String, MisakiG2P.Override>,
+        /** [pause 1.5s] placeholders and their seconds. */
+        val pauses: Map<String, Float> = emptyMap(),
+    )
 
     fun extract(text: String): Marked {
         val out = HashMap<String, MisakiG2P.Override>()
@@ -28,11 +35,19 @@ object InlineMarks {
             out[key] = ov
             " $key "
         }
-        return Marked(t, out)
+        val pauses = HashMap<String, Float>()
+        val t2 = PAUSE.replace(t) { m ->
+            val v = m.groupValues[1].toFloatOrNull() ?: 0.5f
+            val sec = if (m.groupValues[2].lowercase() == "ms") v / 1000f else v
+            val key = placeholder(n++)
+            pauses[key] = sec.coerceIn(0.05f, 10f)
+            " $key "
+        }
+        return Marked(t2, out, pauses)
     }
 
     /** The marked words as plain text, for the classic reader. */
-    fun strip(text: String): String = LINK.replace(text) { it.groupValues[1] }
+    fun strip(text: String): String = PAUSE.replace(LINK.replace(text) { it.groupValues[1] }, " ")
 
     private fun stress(f: String): Double? = when (f) {
         "0.5", "+0.5" -> 0.5
