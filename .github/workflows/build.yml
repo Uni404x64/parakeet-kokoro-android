@@ -12,6 +12,9 @@ on:
 
 permissions:
   contents: write
+  # Release builds get a signed build-provenance attestation (actions/attest).
+  id-token: write
+  attestations: write
 
 concurrency:
   group: build-${{ github.ref }}
@@ -155,6 +158,19 @@ jobs:
           name: SpeechKit404-apk
           path: ${{ steps.apk.outputs.file }}
 
+      # Release builds only: a SHA-256 checksum file and a GitHub build-provenance attestation,
+      # so anyone can check the APK came from this workflow and this commit. Signing is unchanged
+      # (the same release key from the repo secrets), so updates still install over earlier builds.
+      - name: Checksums
+        if: ${{ steps.sign.outputs.signed == 'true' && (contains(github.event.head_commit.message, '[release]') || inputs.release) }}
+        run: sha256sum "${{ steps.apk.outputs.file }}" | tee SHA256SUMS.txt
+
+      - name: Build provenance
+        if: ${{ steps.sign.outputs.signed == 'true' && (contains(github.event.head_commit.message, '[release]') || inputs.release) }}
+        uses: actions/attest@v4
+        with:
+          subject-path: ${{ steps.apk.outputs.file }}
+
       # Only commits marked [release] (or a manual run with "release" ticked) become a
       # GitHub release. Every build still leaves its APK as a workflow artifact above.
       - name: Publish as a release
@@ -175,6 +191,7 @@ jobs:
             : > body.md; gen=--generate-notes
           fi
           echo "Install the .apk on your phone; it installs over earlier builds. Built from ${GITHUB_SHA::7}. Full history: [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/main/CHANGELOG.md)." >> body.md
-          gh release create "build-${GITHUB_RUN_NUMBER}" "${{ steps.apk.outputs.file }}" \
+          echo "Check it: \`sha256sum -c SHA256SUMS.txt\`, or \`gh attestation verify <apk> --repo ${GITHUB_REPOSITORY}\` for the build provenance." >> body.md
+          gh release create "build-${GITHUB_RUN_NUMBER}" "${{ steps.apk.outputs.file }}" SHA256SUMS.txt \
             --title "SpeechKit 404 build ${GITHUB_RUN_NUMBER} (${KIND})" \
             --notes-file body.md $gen $latest

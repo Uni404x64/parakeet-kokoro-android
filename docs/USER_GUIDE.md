@@ -222,7 +222,7 @@ When it's done you feel a tick and see a short line beside the tab for a couple 
 
 - **Typed: …** if a normal text box was focused when you started. The words went in where the cursor is (a selection is replaced), with spaces added.
 - **Copied: …** if no text box was focused. The words are on the clipboard, ready to paste anywhere.
-- Where the words go is decided when you start, so tapping around other apps meanwhile never moves them. If the text box goes away before the words get in, they're copied instead.
+- **Where the words go:** if you started in a text box, they stay locked to it, so tapping around other apps meanwhile never moves them. If you started with no text box focused (say, watching a video), you can switch apps and tap into a text box before you stop: the words go into that one instead of the clipboard. Password boxes are never used. If the text box goes away before the words get in, they're copied instead.
 - Every dictation is also saved to History (unless History's **Save new** is off), so a misheard one is in the Edge Drawer to fix or copy again.
 - If something stops it (no mic permission, models missing, Android holding the mic back), the line says why, with an amber edge and a short buzz.
 - Password boxes are never touched.
@@ -232,6 +232,7 @@ When it's done you feel a tick and see a short line beside the tab for a couple 
 
 - Top: **Mic** (dictates right in the drawer: the words are copied and land at the top of the list, and **Keep talking** adds more to the same one), **+ Clipboard** (adds what's on the clipboard to the list) and **×**. **Search** filters the list.
 - Cards are your History transcripts, pinned first then newest. Each shows a preview, when, how many words, and **Copy**. Tap a card to see all of it, then **Copy** (copies and closes), **Insert** (puts it in the text box that was focused when you opened the drawer), **Pin** and **Delete** (tap twice).
+- To close it: swipe it back toward its edge, tap outside it, press Back, or tap **×**.
 
 **Hold and drag the tab up or down** to move it. Under **Customize Edge Tab**: the **Side**, **Tab size** and **Idle visibility** (Faint, Normal, Strong). **Talk mode**: **Tap** (tap, talk, tap again; pauses to think never end it), **Hold** (talk while holding the tab) or **Continuous** (the text goes in at each pause).
 

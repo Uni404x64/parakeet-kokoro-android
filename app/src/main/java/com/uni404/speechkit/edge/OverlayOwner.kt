@@ -78,16 +78,34 @@ object OverlayWindows {
             setContent(content)
         }
 
-    /** The drawer: a frame that closes on Back or a tap outside, around the Compose content. */
-    fun drawer(ctx: Context, owner: OverlayOwner, onClose: () -> Unit, content: @Composable () -> Unit): OverlayFrame =
-        OverlayFrame(ctx, onClose).also { f ->
+    /**
+     * The drawer: a frame that closes on Back, a tap outside, or a swipe back toward its edge
+     * ([right] = anchored on the right), around the Compose content.
+     */
+    fun drawer(ctx: Context, owner: OverlayOwner, onClose: () -> Unit, right: Boolean = true, content: @Composable () -> Unit): OverlayFrame =
+        OverlayFrame(ctx, onClose, right).also { f ->
             owner.host(f)
             f.addView(compose(ctx, owner, content))
         }
 }
 
-/** A root that closes the drawer on Back and on a tap outside it. */
-class OverlayFrame(ctx: Context, private val onClose: () -> Unit) : FrameLayout(ctx) {
+/** Swipe-to-close rule for the Edge Drawer, free of Android state so it can be tested. */
+object EdgeSwipe {
+    /** A drag of [dx], [dy] px closes the drawer: clearly sideways, toward its edge, past [minPx]. */
+    fun closes(dx: Float, dy: Float, right: Boolean, minPx: Float): Boolean {
+        val toward = if (right) dx else -dx
+        return toward > minPx && toward > kotlin.math.abs(dy) * 1.5f
+    }
+}
+
+/** A root that closes the drawer on Back, on a tap outside it, and on a swipe back toward its edge. */
+class OverlayFrame(ctx: Context, private val onClose: () -> Unit, private val right: Boolean = true) : FrameLayout(ctx) {
+    private val minSwipe = 64 * ctx.resources.displayMetrics.density
+    private var downX = 0f
+    private var downY = 0f
+    private var tracking = false
+    private var closing = false
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) { onClose(); return true }
         return super.dispatchKeyEvent(event)
@@ -97,6 +115,22 @@ class OverlayFrame(ctx: Context, private val onClose: () -> Unit) : FrameLayout(
     @SuppressLint("ClickableViewAccessibility")
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) { onClose(); return true }
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { downX = event.rawX; downY = event.rawY; tracking = true; closing = false }
+            MotionEvent.ACTION_POINTER_DOWN -> tracking = false // pinch or two fingers: not a swipe
+            MotionEvent.ACTION_MOVE -> if (tracking && !closing &&
+                EdgeSwipe.closes(event.rawX - downX, event.rawY - downY, right, minSwipe)
+            ) {
+                closing = true
+                // Let the content know its touch ended, then close.
+                val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+                super.dispatchTouchEvent(cancel)
+                cancel.recycle()
+                onClose()
+                return true
+            }
+        }
+        if (closing) return true
         return super.dispatchTouchEvent(event)
     }
 }
