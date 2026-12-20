@@ -21,7 +21,16 @@ object Seams {
      * soft first or last sound is never eaten.
      */
     fun trim(a: FloatArray, rate: Int, padLead: Int, padTail: Int): FloatArray {
-        if (a.size < rate / 20) return a
+        val r = speech(a, rate, padLead, padTail)
+        if (r.first == 0 && r.last == a.size - 1) return a
+        val out = a.copyOfRange(r.first, r.last + 1)
+        fade(out, rate)
+        return out
+    }
+
+    /** Where the speech in [a] starts and ends (see [trim]); the whole of [a] when unsure. */
+    fun speech(a: FloatArray, rate: Int, padLead: Int, padTail: Int): IntRange {
+        if (a.size < rate / 20) return a.indices
         val win = rate / 200 // 5 ms
         val margin = rate * MARGIN_MS / 1000
         val leadLimit = (padLead + win * 4).coerceIn(0, a.size / 2)
@@ -32,10 +41,8 @@ object Seams {
         while (end - win >= a.size - tailLimit && rms(a, end - win, win) < THRESH) end -= win
         start = (start - margin).coerceAtLeast(0)
         end = (end + margin).coerceAtMost(a.size)
-        if (end - start < win * 4) return a
-        val out = a.copyOfRange(start, end)
-        fade(out, rate)
-        return out
+        if (end - start < win * 4) return a.indices
+        return start until end
     }
 
     fun fade(a: FloatArray, rate: Int) {

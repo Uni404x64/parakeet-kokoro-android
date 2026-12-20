@@ -124,7 +124,7 @@ private fun RecipeEditor(vm: AppViewModel, editing: Voice?, onDone: () -> Unit) 
 
     SectionTitle("Delivery")
     Muted("Delivery means pacing and pitch movement.")
-    VoicePicker(delivery?.let { "From ${Voices.ALL[it].name}" } ?: "From the mix", Voices.MIXABLE, Modifier.fillMaxWidth(), allowMix = true) {
+    VoicePicker(delivery?.let { "From ${Voices.ALL[it].name}" } ?: "From the mix", Voices.MIXABLE, Modifier.fillMaxWidth(), noneLabel = "From the mix") {
         delivery = it.sid.takeIf { s -> s >= 0 }
     }
     Row { Text("Calm ↔ Animated", Modifier.weight(1f)); Muted(dial(animate, "Calm", "Animated")) }
@@ -148,7 +148,7 @@ private fun dial(v: Float, low: String, high: String) = when {
 }
 
 @Composable
-private fun VoicePicker(label: String, voices: List<Voice>, modifier: Modifier, allowMix: Boolean = false, onPick: (Voice) -> Unit) {
+internal fun VoicePicker(label: String, voices: List<Voice>, modifier: Modifier, noneLabel: String? = null, onPick: (Voice) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
@@ -156,9 +156,9 @@ private fun VoicePicker(label: String, voices: List<Voice>, modifier: Modifier, 
             Icon(Icons.Filled.ArrowDropDown, null)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            if (allowMix) DropdownMenuItem(text = { Text("From the mix") }, onClick = { open = false; onPick(Voice(-1, "x_mix")) })
+            if (noneLabel != null) DropdownMenuItem(text = { Text(noneLabel) }, onClick = { open = false; onPick(Voice(-1, "x_none")) })
             voices.forEach { v ->
-                DropdownMenuItem(text = { Text("${v.label} · ${if (v.british) "UK" else "US"}") }, onClick = { open = false; onPick(v) })
+                DropdownMenuItem(text = { Text("${v.label} · ${if (v.british) "UK" else "US"}${v.grade?.let { g -> " · $g" } ?: ""}") }, onClick = { open = false; onPick(v) })
             }
         }
     }

@@ -24,6 +24,8 @@ data class Voice(val sid: Int, val code: String, val recipe: VoiceRecipe? = null
         else -> "Other"
     }
     val label: String get() = if (recipe != null) "$name · mix" else "$name · ${if (female) "F" else "M"}"
+    /** hexgrad's overall grade for this voice (how much good training audio it had), or null. */
+    val grade: String? get() = if (recipe != null) null else Voices.GRADES[code]
 }
 
 object Voices {
@@ -38,11 +40,27 @@ object Voices {
     )
     val ALL: List<Voice> = CODES.mapIndexed { i, c -> Voice(i, c) }
 
-    /** English first, since the bundled lexicons are English and Chinese. */
+    /**
+     * Overall grades from hexgrad's VOICES.md for Kokoro v1.0: estimates of the quality and
+     * amount of each voice's training audio. A is best; most voices are C or D.
+     */
+    val GRADES: Map<String, String> = mapOf(
+        "af_heart" to "A", "af_bella" to "A-", "af_nicole" to "B-", "af_aoede" to "C+", "af_kore" to "C+",
+        "af_sarah" to "C+", "af_alloy" to "C", "af_nova" to "C", "af_sky" to "C-", "af_jessica" to "D", "af_river" to "D",
+        "am_fenrir" to "C+", "am_michael" to "C+", "am_puck" to "C+", "am_echo" to "D", "am_eric" to "D", "am_liam" to "D",
+        "am_onyx" to "D", "am_santa" to "D-", "am_adam" to "F+",
+        "bf_emma" to "B-", "bf_isabella" to "C", "bf_alice" to "D", "bf_lily" to "D",
+        "bm_fable" to "C", "bm_george" to "C", "bm_lewis" to "D+", "bm_daniel" to "D",
+    )
+
+    private val GRADE_ORDER = listOf("A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-", "F+", "F")
+    private fun gradeRank(v: Voice) = v.grade?.let { GRADE_ORDER.indexOf(it) } ?: 99
+
+    /** English first, since the bundled lexicons are English and Chinese; best-graded voices first. */
     val BY_LANGUAGE: Map<String, List<Voice>> =
         ALL.groupBy { it.language }.toList()
             .sortedBy { (lang, _) -> listOf("American English", "British English", "Chinese").indexOf(lang).let { if (it < 0) 99 else it } }
-            .toMap()
+            .associate { (lang, list) -> lang to list.sortedWith(compareBy({ gradeRank(it) }, { it.sid })) }
 
     /** Your own voices (Voice lab), loaded at start. */
     @Volatile var custom: List<Voice> = emptyList()
@@ -53,6 +71,16 @@ object Voices {
         if (id >= CUSTOM_BASE) custom.firstOrNull { it.id == id } ?: ALL[3] else ALL.getOrElse(id) { ALL[3] }
 
     fun sidOf(code: String): Int? = CODES.indexOf(code).takeIf { it >= 0 }
+
+    /** A voice by what someone would type in a script: your own voice's name, a code, or a name. */
+    fun byName(raw: String): Voice? {
+        val n = raw.trim()
+        if (n.isEmpty()) return null
+        custom.firstOrNull { it.name.equals(n, true) }?.let { return it }
+        sidOf(n.lowercase())?.let { return ALL[it] }
+        val named = ALL.filter { it.name.equals(n, true) }
+        return named.firstOrNull { it.english } ?: named.firstOrNull()
+    }
 
     /** Voices that can go in a mix: the American and British ones. */
     val MIXABLE: List<Voice> get() = ALL.filter { it.english }
