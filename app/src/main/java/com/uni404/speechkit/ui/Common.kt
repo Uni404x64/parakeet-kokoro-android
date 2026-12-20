@@ -90,6 +90,10 @@ fun SectionTitle(text: String) {
     Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
 }
 
+/** The one line under a control (a switch, button or chips). Kept to 8 words; SettingsCopyTest checks. */
+@Composable
+fun Sub(text: String) = Muted(text)
+
 @Composable
 fun Muted(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

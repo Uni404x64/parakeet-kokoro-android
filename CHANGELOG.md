@@ -4,6 +4,12 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+- **Settings is now a full page** instead of a sheet: the gear opens it, Back closes it. Six groups: **Appearance**, **Voices**, **Dictation**, **Storage**, **Share & Edge Dictation** and **About**. **History keeps** moved to Storage (with **Delete all transcripts**); the build, **Check for updates**, a **User guide** link, **Copy diagnostics**, **Copy crash report** and **Credits** live in About.
+- **Edge Dictation settings** show only what you need: while it's off, one **Turn on Edge Dictation** button and a **Blocked or "App was denied access"?** helper with the four steps (tap the greyed-out row first). Once it's on: talk mode, **Customize Edge Tab** (side, size, idle visibility) and a **?** with how it works. In Android's Accessibility list it's now called **SpeechKit 404 Edge Dictation**.
+- Shorter words everywhere: one short line at most under each setting, plain one-line errors and notifications. The details moved to the user guide.
+- The voice sample is now a full sentence: "Hi, I'm (name). This is how my voice sounds."
+
 ## [build-104] - 2026-12-20
 
 ### Fixed
