@@ -20,6 +20,8 @@ class TextPrep(private val ctx: Context, private val kokoroDir: () -> File) {
         val guessed: List<String>,
         /** Placeholder or custom word -> what Misaki should say for it (natural reader only). */
         val overrides: Map<String, MisakiG2P.Override> = emptyMap(),
+        /** [pause 1s] placeholders and their seconds (natural reader only). */
+        val pauses: Map<String, Float> = emptyMap(),
     )
 
     val customFile = File(ctx.filesDir, "lexicon-custom.txt")
@@ -69,15 +71,20 @@ class TextPrep(private val ctx: Context, private val kokoroDir: () -> File) {
      * entries go straight to Misaki instead of a dictionary file.
      */
     @Synchronized
-    fun prepareNatural(text: String, g2p: MisakiG2P): Prepared {
+    fun prepareNatural(text: String, g2p: MisakiG2P, verbatim: Boolean = false): Prepared {
         val entries = parse(customText())
         val subs = entries.filter { it.soundsLike != null }.associate { it.word to it.soundsLike!! }
         val overrides = HashMap<String, MisakiG2P.Override>()
         for (e in entries) e.phonemes?.let { overrides[e.word.lowercase()] = MisakiG2P.Override(e.word, phonemes = it.replace(" ", "")) }
         val marked = InlineMarks.extract(text)
         overrides.putAll(marked.overrides)
-        val r = TextNormalizer.normalize(marked.text, { w -> w in overrides || g2p.knows(w) }, subs, keepCaps = true)
-        return Prepared(r.text, r.unknown, r.guessed, overrides)
+        // headings and list items get their own pauses; Markdown's symbols aren't read (unless verbatim)
+        val shaped = if (verbatim) marked.text else TextPacker.structure(marked.text)
+        val r = TextNormalizer.normalize(
+            shaped, { w -> w in overrides || InlineMarks.isPlaceholder(w) || g2p.knows(w) }, subs,
+            keepCaps = true, verbatim = verbatim,
+        )
+        return Prepared(r.text, r.unknown, r.guessed, overrides, marked.pauses)
     }
 
     @Synchronized

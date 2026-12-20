@@ -16,6 +16,8 @@ import com.k2fsa.sherpa.onnx.QnnConfig
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
+import com.uni404.speechkit.audio.Seams
+import com.uni404.speechkit.audio.StudioPolish
 import com.uni404.speechkit.data.Prefs
 import com.uni404.speechkit.engine.g2p.G2pAssets
 import com.uni404.speechkit.engine.g2p.MisakiG2P
@@ -67,7 +69,47 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
     /** Gets text ready for [voice]'s reader. */
     fun prepareText(text: String, voice: Voice): TextPrep.Prepared {
         val g = if (natural(voice)) g2p(voice) else null
-        return if (g != null) textPrep.prepareNatural(text, g) else textPrep.prepare(text, voice.british)
+        return if (g != null) textPrep.prepareNatural(text, g, prefs.readVerbatim) else textPrep.prepare(text, voice.british)
+    }
+
+    /**
+     * The pieces Kokoro reads one at a time, each with the pause that follows it. The natural
+     * reader packs sentences to 160-260 characters; the classic reader keeps its old 600.
+     */
+    fun pieces(prepared: TextPrep.Prepared, voice: Voice): List<TextPacker.Piece> =
+        if (natural(voice)) TextPacker.pack(prepared.text, prepared.pauses)
+        else classicChunks(prepared.text).map { TextPacker.Piece(it, 0) }
+
+    /** Studio polish for one reading, or null when it's off. */
+    fun newPolish(): StudioPolish? = if (prefs.studioPolish) StudioPolish(KokoroOrt.SAMPLE_RATE) else null
+
+    private fun classicChunks(text: String, max: Int = 600): List<String> {
+        val out = ArrayList<String>()
+        for (para in text.split(Regex("\\n\\s*\\n+")).map { it.trim() }.filter { it.isNotEmpty() }) {
+            if (para.length <= max) { out += para; continue }
+            val sentences = para.split(Regex("(?<=[.!?;:])\\s+"))
+            val sb = StringBuilder()
+            fun flush() { if (sb.isNotBlank()) out += sb.toString().trim(); sb.clear() }
+            for (s in sentences) {
+                if (s.length > max) {
+                    flush()
+                    // very long sentence: break at commas, then hard at spaces
+                    var rest = s
+                    while (rest.length > max) {
+                        val cut = rest.lastIndexOf(", ", max).takeIf { it > max / 3 }?.plus(1)
+                            ?: rest.lastIndexOf(' ', max).takeIf { it > 0 } ?: max
+                        out += rest.substring(0, cut).trim()
+                        rest = rest.substring(cut).trim()
+                    }
+                    if (rest.isNotEmpty()) sb.append(rest).append(' ')
+                } else {
+                    if (sb.length + s.length > max) flush()
+                    sb.append(s).append(' ')
+                }
+            }
+            flush()
+        }
+        return out
     }
 
     fun ttsSampleRate(voice: Voice): Int =
@@ -90,11 +132,14 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
     }
 
     /**
-     * Says one chunk of prepared text, handing audio to [onAudio] as each piece is ready.
-     * [onAudio] returns false to stop. Words and their phonemes go to [onWords] (natural only).
+     * Says one piece, handing audio to [onAudio] as it's ready; [onAudio] returns false to stop.
+     * Natural reader: each Kokoro pass is cut to its speech, then the piece's pause follows
+     * (faint room tone with Studio polish, silence without). [polish] runs on both readers.
+     * Words and their phonemes go to [onWords] (natural only).
      */
-    fun speakChunk(
-        voice: Voice, prepared: TextPrep.Prepared, chunk: String, speed: Float,
+    fun speakPiece(
+        voice: Voice, prepared: TextPrep.Prepared, piece: TextPacker.Piece, speed: Float,
+        polish: StudioPolish?,
         onWords: ((List<MisakiG2P.Word>) -> Unit)? = null,
         onAudio: (FloatArray) -> Boolean,
     ) {
@@ -102,31 +147,43 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
         if (g == null) {
             withTts(voice) { tts ->
                 // The return value repeats the whole chunk's audio; the callback already has it.
-                tts.generateWithConfigAndCallback(chunk, GenerationConfig(sid = voice.sid, speed = speed)) { samples ->
-                    if (onAudio(samples.copyOf())) 1 else 0
+                tts.generateWithConfigAndCallback(piece.text, GenerationConfig(sid = voice.sid, speed = speed)) { samples ->
+                    val a = samples.copyOf()
+                    if (onAudio(polish?.process(a) ?: a)) 1 else 0
                 }
             }
             return
         }
-        val r = g.phonemize(chunk, prepared.overrides)
+        val r = g.phonemize(piece.text, prepared.overrides)
         onWords?.invoke(r.words)
-        for (piece in KokoroPhonemes.split(r.phonemes)) {
+        val parts = KokoroPhonemes.split(r.phonemes)
+        val rate = KokoroOrt.SAMPLE_RATE
+        for ((i, ps) in parts.withIndex()) {
             val out = synchronized(ttsLock) {
                 val k = try { ortLocked() } catch (t: Throwable) {
-                    // never leave the user with no voice: say this chunk the classic way
+                    // never leave the user with no voice: say this piece the classic way
                     Log.e(TAG, "Kokoro on ONNX Runtime failed to load, using sherpa-onnx", t)
                     naturalError = t.message ?: t.javaClass.simpleName
                     ort?.close(); ort = null; ortKey = ""
                     null
                 } ?: run {
                     // inline marks back to their plain words for sherpa-onnx
-                    val plain = prepared.overrides.entries.fold(chunk) { t, (k, v) -> if (InlineMarks.isPlaceholder(k)) t.replace(k, v.text) else t }
-                    return speakChunk(voice, prepared, plain, speed, onWords, onAudio)
+                    val plain = prepared.overrides.entries.fold(piece.text) { t, (k, v) -> if (InlineMarks.isPlaceholder(k)) t.replace(k, v.text) else t }
+                    return speakPiece(voice, prepared, piece.copy(text = plain), speed, polish, onWords, onAudio)
                 }
-                val ids = k.ids(piece)
+                val ids = k.ids(ps)
                 if (ids.size <= 2) null else k.run(ids, k.style(voice.sid, ids.size - 2), speed)
             } ?: continue
-            if (!onAudio(out.audio)) return
+            val f = out.frames
+            val speech = Seams.trim(
+                out.audio, rate,
+                padLead = (f.firstOrNull() ?: 0L).toInt() * KokoroOrt.FRAME,
+                padTail = (f.lastOrNull() ?: 0L).toInt() * KokoroOrt.FRAME,
+            )
+            if (!onAudio(polish?.process(speech) ?: speech)) return
+            val pauseMs = if (i < parts.lastIndex) TextPacker.PAUSE_CLAUSE else piece.pauseMs
+            val gap = Seams.pause((pauseMs / speed.coerceAtLeast(0.25f)).toInt(), rate, roomTone = polish != null)
+            if (gap.isNotEmpty() && !onAudio(gap)) return
         }
     }
 

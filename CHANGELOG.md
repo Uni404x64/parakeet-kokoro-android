@@ -4,6 +4,16 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+- **Smoother reading** with Natural pronunciation on:
+  - Text is read in pieces of about 160 to 260 characters: short sentences are packed together so their melody has room, long ones break at a semicolon, colon or dash before a comma, and a heading, list item or paragraph always ends its own piece.
+  - Kokoro's uneven silent padding is cut from every piece (using the model's own timing for its start and end tokens), with a short fade so cuts never click, and then a pause that fits the text: about 0.12 s after a clause, 0.3 s after a sentence, 0.38 s after a list item, 0.6 s after a paragraph and 0.65 s after a heading. Pauses get shorter as the speed goes up.
+  - `[pause 1.5s]` (or `[pause 500ms]`, or just `[pause]`) in the text box adds a pause right there.
+  - Pasted Markdown reads cleanly: `# headings`, `- bullets` and `1.` lists get their pauses, and `**bold**`, `_italics_`, `` `code` ``, `[links](…)` and `> quotes` lose their symbols.
+- **Studio polish** (Settings → Voices, on by default): a small mastering chain on every voice: each piece leveled toward the same loudness, a high-pass at 75 Hz, +1.5 dB warmth at 200 Hz and presence at 3.5 kHz, a de-esser on the 6.5 to 7.5 kHz band, a soft-knee compressor so quiet last syllables stay clear, and a peak limiter at -1 dBFS. Pauses carry a faint room tone (about -60 dBFS) instead of dead digital silence.
+- **Read symbols as written** (Settings → Voices, off by default): says slash, dot, underscore, hash and the like in code, paths and links, and leaves Markdown as typed.
+- Units and multipliers are spoken: 64GB, 512 MB, 44.1kHz, 120fps, 10 ms, 5 km, 1.15x, 24/7, 1/2, 3/4.
+
 ## [build-120] - 2026-12-20
 
 ### Added

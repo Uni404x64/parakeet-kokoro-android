@@ -19,13 +19,20 @@ object TextNormalizer {
      * [keepCaps]: leave short ALL-CAPS words (NPU, NASA) whole, for the natural reader, which
      * spells or reads them itself with the right stress.
      */
-    fun normalize(input: String, known: (String) -> Boolean, subs: Map<String, String>, keepCaps: Boolean = false): Result {
+    fun normalize(
+        input: String, known: (String) -> Boolean, subs: Map<String, String>,
+        keepCaps: Boolean = false,
+        /** Say symbols in code, paths and links out loud (slash, dot, underscore) instead of dropping them. */
+        verbatim: Boolean = false,
+    ): Result {
         var t = input
         t = cleanUnicode(t)
         t = applySubs(t, subs)
+        if (verbatim) t = verbatimSymbols(t)
         t = symbols(t)
         t = money(t)
         t = percents(t)
+        t = units(t)
         t = ordinals(t)
         t = times(t)
         t = decades(t)
@@ -84,6 +91,46 @@ object TextNormalizer {
         t = t.replace(Regex("(?i)\\b([a-z0-9-]+)\\.(com|org|net|io|dev|app|ai|co|gov|edu|tv|gg|me|uk)\\b(/\\S*)?")) { "${it.groupValues[1]} dot ${it.groupValues[2]}" }
         return t
     }
+
+    /** github.com/Uni404x64 -> github dot com slash Uni404x64 */
+    private fun verbatimSymbols(s: String): String {
+        var t = s
+        t = t.replace("://", " colon slash slash ")
+        t = t.replace(Regex("(?<=[A-Za-z0-9])\\.(?=[A-Za-z])"), " dot ")
+        val names = mapOf(
+            '/' to "slash", '\\' to "backslash", '_' to "underscore", '|' to "pipe", '~' to "tilde", '*' to "star",
+            '<' to "less than", '>' to "greater than", '=' to "equals", '{' to "open brace", '}' to "close brace",
+            '^' to "caret", '`' to "backtick",
+        )
+        t = t.map { c -> names[c]?.let { " $it " } ?: c.toString() }.joinToString("")
+        t = t.replace(Regex("#(?!\\d)"), " hash ").replace(Regex("(?<=\\S)@(?=\\S)"), " at ")
+        return t
+    }
+
+    /** 64GB, 1.15x, 44.1kHz, 120fps, 24/7, 1/2 -> words. */
+    private fun units(s: String): String {
+        var t = s
+        t = t.replace(Regex("\\b24/7\\b"), " twenty four seven ")
+        val fractions = mapOf("1/2" to "one half", "1/3" to "one third", "2/3" to "two thirds", "1/4" to "one quarter", "3/4" to "three quarters")
+        t = Regex("(?<![\\d/])([123])/([234])(?![\\d/])").replace(t) { fractions[it.value]?.let { f -> " $f " } ?: it.value }
+        t = Regex("(\\d+(?:\\.\\d+)?)\\s?(" + UNITS.keys.joinToString("|") { Regex.escape(it) } + ")\\b").replace(t) { m ->
+            val (num, unit) = m.destructured
+            val (one, many) = UNITS.getValue(unit)
+            " ${numberPhrase(num)} ${if (num == "1") one else many} "
+        }
+        // 1.15x, 2x faster -> one point one five times
+        t = Regex("(?<![\\w.])(\\d+(?:\\.\\d+)?)x\\b").replace(t) { " ${numberPhrase(it.groupValues[1])} times " }
+        return t
+    }
+
+    private val UNITS = mapOf(
+        "KB" to ("kilobyte" to "kilobytes"), "MB" to ("megabyte" to "megabytes"), "GB" to ("gigabyte" to "gigabytes"),
+        "TB" to ("terabyte" to "terabytes"), "kHz" to ("kilohertz" to "kilohertz"), "MHz" to ("megahertz" to "megahertz"),
+        "GHz" to ("gigahertz" to "gigahertz"), "Hz" to ("hertz" to "hertz"), "ms" to ("millisecond" to "milliseconds"),
+        "fps" to ("frame per second" to "frames per second"), "mph" to ("mile per hour" to "miles per hour"),
+        "km" to ("kilometer" to "kilometers"), "kg" to ("kilogram" to "kilograms"), "cm" to ("centimeter" to "centimeters"),
+        "mm" to ("millimeter" to "millimeters"), "mAh" to ("milliamp hour" to "milliamp hours"), "lbs" to ("pound" to "pounds"),
+    )
 
     private val SCALE = mapOf(
         "k" to "thousand", "thousand" to "thousand",

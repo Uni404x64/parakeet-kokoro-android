@@ -69,7 +69,10 @@ Then Android asks where to save it (any folder, Google Drive, etc.). If the text
 
 English voices use **Natural pronunciation** (Settings → Voices, on by default): Kokoro's own pronunciation engine, Misaki. It reads words like *read*, *record*, *live*, *lead* and *close* the right way for the sentence, says "thee apple" but "thuh hat", and gives British voices British vowels. Words it has no entry for are built from known parts (downloader = download + er) or, as a last resort, guessed from the spelling; guessed words stay underlined. The app also turns numbers, money, dates, times and web addresses into words.
 
-- **Inline fix, right in the text**: `[Kokoro](/kˈOkəɹO/)` says that word with exactly those phonemes; `[read](+2)` stresses it more, `[the](-2)` not at all (-2, -1, -0.5, +0.5, +1, +2). Natural pronunciation only.
+- **Inline fix, right in the text**: `[Kokoro](/kˈOkəɹO/)` says that word with exactly those phonemes; `[read](+2)` stresses it more, `[the](-2)` not at all (-2, -1, -0.5, +0.5, +1, +2). `[pause 1.5s]` adds a pause there. Natural pronunciation only.
+- **Pacing**: Natural pronunciation reads in pieces of about 160 to 260 characters and pauses to fit the text (short after a comma-like break, longer after a sentence, list item, paragraph or heading). Pasted Markdown headings and bullets get those pauses, and their symbols aren't read.
+- **Studio polish** (Settings → Voices): EQ, leveling, a de-esser, a compressor and a limiter on the voice, plus a faint room tone in pauses. Turn it off for Kokoro's raw sound.
+- **Read symbols as written** (Settings → Voices): for code, file paths and links; says slash, dot, underscore and the like.
 
 - **Underlined word**: tap it in the text box, or tap **Fix how it sounds**. A box asks 'How do you say "word"?'.
 - **Sounds like**: type everyday words that sound like it, for example `you knee` for Uni, or `term mucks` for Termux. Tap the speaker icon (**Hear it**) to hear it in the current voice before saving. Then tap **Save**.
