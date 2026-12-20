@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-104] - 2026-12-20
+
 ### Fixed
 - **Bluetooth mic (Settings → Engine → Mic for dictation → Bluetooth):** LE Audio earbuds now work, and are picked first. Dictation waits for Android to confirm the headset mic is actually switched on before trusting it, instead of guessing from the sound level, so a quiet room no longer looks like a dead mic. If Android doesn't confirm within 4 seconds, it moves to the phone mic and tells you. While it connects, the Edge Tab stays amber and Start talking says "Connecting the Bluetooth mic…".
 - Edge Dictation no longer gives up on a Bluetooth mic that takes a few seconds to start.
@@ -317,7 +319,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-102...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-104...main
+[build-104]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-104
 [build-102]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-102
 [build-99]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-99
 [build-97]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-97
