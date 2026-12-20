@@ -73,7 +73,7 @@ Everything happens on one screen.
 
 - **History** has two chips. **Transcripts** keeps every transcript and dictation on your phone: search it, copy, share, read aloud, delete, or tap one to open it. Long dictations are saved as you go, so nothing is lost if the phone dies. **Media** lists your saved videos, MP3s and clips (straight from Movies/SpeechKit404 and Music/SpeechKit404) plus YouTube videos kept in the Clip cache: tap to open one in Clip, or transcribe, share or delete it. **Open folder** opens your file manager there.
 - **Settings** has three parts:
-  - **Appearance:** themes and colors, text size, corner roundness and the optional animated background (Neural net or Matrix rain), which can react to your voice.
+  - **Appearance:** themes and colors, text size, corner roundness and the optional animated background (Neural net, Matrix rain or Scope), which can react to your voice.
   - **Engine:** voice quality, CPU threads, the NPU on Snapdragon 8 Elite phones, the **Mic noise filter** (Quiet room, Normal, Noisy room), **Battery use**, **Check for updates**, the YouTube downloader's version, and the **Clip cache** (keeps YouTube videos loaded in Clip for 24 hours by default, up to 2 GB; Off, 7 days or Until full, any size; never touches saved files).
   - **Share:** the optional share actions below.
 - If the app ever crashes, the next time you open it the error shows at the bottom of Settings with a **Copy crash report** button.

@@ -320,6 +320,7 @@ fun BackgroundCanvas(vm: AppViewModel) {
 
     val net = remember { NeuralNet() }
     val rain = remember { MatrixRain() }
+    val scope = remember { PhosphorScope() }
     var frame by remember { mutableLongStateOf(0L) }
     LaunchedEffect(active, effect) {
         if (!active) return@LaunchedEffect
@@ -336,8 +337,15 @@ fun BackgroundCanvas(vm: AppViewModel) {
         // Audio coupling: loudness drives glow, size and speed; pitch shifts the tint.
         val e = if (reactive && active) tel.level.floatValue else 0f
         val c = if (reactive && active) pitchTint(accent, tel.pitchShift.floatValue, hsv) else accent
-        if (effect == 1) net.step(size.width, size.height, f, 1f + e * 2.2f).let { net.draw(this, c, a, e) }
-        else rain.step(size.width, size.height, density, f, 1f + e * 1.6f).let { rain.draw(this, c, a, e) }
+        when (effect) {
+            1 -> net.step(size.width, size.height, f, 1f + e * 2.2f).let { net.draw(this, c, a, e) }
+            3 -> {
+                val p = if (reactive && active) tel.pitchShift.floatValue else 0f
+                scope.step(size.width, size.height, f, e, p)
+                scope.draw(this, c, a, e)
+            }
+            else -> rain.step(size.width, size.height, density, f, 1f + e * 1.6f).let { rain.draw(this, c, a, e) }
+        }
     }
 }
 

@@ -4,6 +4,9 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+- **Scope** background (Settings → Appearance → Background): an old phosphor oscilloscope tracing looping figures. Your pitch picks the shape, loudness its size and spin, with a fading trail.
+
 ## [build-93] - 2026-12-20
 
 ### Added

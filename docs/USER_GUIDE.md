@@ -19,7 +19,7 @@ SpeechKit 404 is a free Android app that does two things fully on the phone, wit
 - **The card** fills the rest of the screen down to the bottom, so the main buttons sit within thumb reach.
 - **History** and **Settings** open as sheets from the bottom. Swipe them down or tap outside to close.
 - **One shared text:** Speak and Text use the same text. A transcript lands in Text, **Read in Speak** sends it to Speak, and anything you type in Speak is there in Text too.
-- **Background:** an optional animated background (Neural net or Matrix rain) behind the card. It pauses when the app is in the background and dims during heavy work like exports and transcription. With **Audio-reactive background** on (the default), it brightens, speeds up and takes on your voice's color while you talk or a voice plays. Settings → Appearance → **Background**.
+- **Background:** an optional animated background (Neural net, Matrix rain or Scope) behind the card. It pauses when the app is in the background and dims during heavy work like exports and transcription. With **Audio-reactive background** on (the default), it brightens, speeds up and takes on your voice's color while you talk or a voice plays. Settings → Appearance → **Background**.
 
 ## First launch: setup
 
@@ -140,7 +140,7 @@ A sheet with three sections, **Appearance**, **Engine** and **Share**, picked by
 
 ### Appearance
 
-- **Background**: **Off**, **Neural net** or **Matrix rain**, and an **Intensity** slider. With a background on, **Audio-reactive background** (on by default) makes it react to your voice and to playback.
+- **Background**: **Off**, **Neural net**, **Matrix rain** or **Scope** (an old oscilloscope tracing loops: your pitch picks the shape, loudness its size), and an **Intensity** slider. With a background on, **Audio-reactive background** (on by default) makes it react to your voice and to playback.
 - **Presets**: Midnight, AMOLED, 404 Red, Synthwave, Terminal, Paper.
 - **Dark mode** switch.
 - **Colors**: tap a color to edit it with **Hue**, **Saturation** and **Brightness** sliders, or type a **Hex** code.
