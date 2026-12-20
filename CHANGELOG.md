@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-123] - 2026-12-20
+
 ### Added
 - **Smoother reading** with Natural pronunciation on:
   - Text is read in pieces of about 160 to 260 characters: short sentences are packed together so their melody has room, long ones break at a semicolon, colon or dash before a comma, and a heading, list item or paragraph always ends its own piece.
@@ -377,7 +379,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-120...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-123...main
+[build-123]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-123
 [build-120]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-120
 [build-117]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-117
 [build-115]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-115
