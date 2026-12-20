@@ -10,6 +10,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,8 +48,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.heightIn
@@ -51,9 +56,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import kotlin.math.roundToInt
@@ -88,41 +90,66 @@ private fun parseHex(s: String): Long? {
     return if (t.length == 6) 0xFF000000L or n else n
 }
 
-private enum class Section(val label: String) { LOOK("Appearance"), ENGINE("Engine"), SHARE("Share") }
+/** Settings' groups, in the order the list shows them. */
+enum class SettingsGroup(val title: String, val sub: String) {
+    APPEARANCE("Appearance", "Theme, colors, background"),
+    VOICES("Voices", "Kokoro quality, CPU threads"),
+    DICTATION("Dictation", "Parakeet, mic, noise filter"),
+    STORAGE("Storage", "Downloader, Clip cache, History"),
+    SHARE_EDGE("Share & Edge Dictation", "Share menu, Edge Tab"),
+    ABOUT("About", "Build, updates, bug reports, credits"),
+}
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Settings as a full page over the app (the gear opens it, Back closes it): a list of groups,
+ * each opening its own page. Back from a group returns to the list.
+ */
 @Composable
-fun SettingsSheet(vm: AppViewModel, onDismiss: () -> Unit) {
-    var section by rememberSaveable { mutableStateOf(Section.LOOK) }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        // M3 1.4.0 oscillation bug: the sheet takes no insets; the list pads itself instead.
-        contentWindowInsets = { WindowInsets(0.dp) },
+fun SettingsPage(vm: AppViewModel, onClose: () -> Unit) {
+    var group by rememberSaveable { mutableStateOf<SettingsGroup?>(null) }
+    androidx.activity.compose.BackHandler { if (group != null) group = null else onClose() }
+    val spec = LocalSpec.current
+    androidx.compose.material3.Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = spec.background.c(),
+        contentColor = spec.text.c(),
     ) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).padding(horizontal = 12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Section.entries.forEach { s ->
-                    FilterChip(selected = section == s, onClick = { section = s }, label = { Text(s.label) }, modifier = Modifier.weight(1f))
+        Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { if (group != null) group = null else onClose() }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
                 }
+                Text(group?.title ?: "Settings", style = MaterialTheme.typography.titleLarge)
             }
             Column(
                 Modifier.weight(1f).fillMaxWidth()
-                    .nestedScroll(SheetEdgeGuard)
                     .verticalScroll(rememberScrollState(), overscrollEffect = null)
-                    .padding(top = 10.dp, bottom = sheetBottomPadding()),
+                    .padding(horizontal = 12.dp).padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                when (section) {
-                    Section.LOOK -> AppearanceSection(vm)
-                    Section.ENGINE -> EngineSection(vm)
-                    Section.SHARE -> { ShareSection(); com.uni404.speechkit.edge.EdgeDrawerSettings() }
+                when (group) {
+                    null -> SettingsGroup.entries.forEach { g -> GroupRow(g) { group = g } }
+                    SettingsGroup.APPEARANCE -> AppearanceSection(vm)
+                    SettingsGroup.VOICES -> VoicesSection(vm)
+                    SettingsGroup.DICTATION -> DictationSection(vm)
+                    SettingsGroup.STORAGE -> StorageSection(vm)
+                    SettingsGroup.SHARE_EDGE -> { ShareSection(); com.uni404.speechkit.edge.EdgeDrawerSettings() }
+                    SettingsGroup.ABOUT -> AboutSection(vm)
                 }
-                Muted("Word pronunciations live in Speak: tap an underlined word, or open ⋮ > Pronunciations.")
-                Muted("You're on " + com.uni404.speechkit.buildLabel() + ". Release tags on GitHub use the same number (build-N).")
-                LastCrash(vm)
-                Muted("Credits: Kokoro-82M by hexgrad (Apache-2.0). Parakeet TDT 0.6B v2 by NVIDIA (CC-BY-4.0). Silero VAD (MIT). sherpa-onnx by k2-fsa (Apache-2.0). yt-dlp and youtubedl-android. Full list in the README on GitHub.")
             }
+        }
+    }
+}
+
+@Composable
+private fun GroupRow(g: SettingsGroup, onClick: () -> Unit) {
+    Panel(Modifier.clickable(onClick = onClick)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(g.title, style = MaterialTheme.typography.titleMedium)
+                Muted(g.sub)
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
         }
     }
 }
@@ -142,13 +169,9 @@ private fun BackgroundPanel(vm: AppViewModel) {
             { vm.setBackgroundIntensity(vm.bgIntensity, true) },
         ) { vm.setBackgroundIntensity(it, false) }
         if (vm.bgEffect != 0) Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Audio-reactive background", style = MaterialTheme.typography.bodyMedium)
-                Muted("Pulses with your voice while you dictate, and with Kokoro while it reads.")
-            }
+            Text("Audio-reactive background", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             Switch(checked = vm.bgReactive, onCheckedChange = { vm.setBackgroundReactive(it) })
         }
-        Muted("It pauses while the app is in the background and holds still, dimmed, during exports, downloads and file transcription, so it never slows a job down.")
     }
 }
 
@@ -233,7 +256,6 @@ private fun AppearanceSection(vm: AppViewModel) {
                 )
                 Button(onClick = { vm.saveThemeAs(newName); newName = "" }) { Text("Save") }
             }
-            Muted("Everything here is saved on the phone and comes back next time you open the app.")
         }
     }
 }
@@ -320,51 +342,56 @@ private fun ColorEditor(slot: ColorSlot, value: Long, resetKey: Any, onPreview: 
     }
 }
 
+private fun locked(vm: AppViewModel) = vm.busy || vm.settingsBusy
+
 @Composable
-private fun EngineSection(vm: AppViewModel) {
-    val eng = vm.engine
+private fun LockedNote(vm: AppViewModel) {
+    if (locked(vm)) Muted(if (vm.settingsBusy) "Applying…" else "Stop what's running to change these.")
+}
+
+/** Settings → Voices: Kokoro's model and the CPU threads it reads with. */
+@Composable
+private fun VoicesSection(vm: AppViewModel) {
+    val locked = locked(vm)
     Panel {
-        SectionTitle("Engine")
-        Muted("Chip: ${Models.deviceSoc()}")
-        val locked = vm.busy || vm.settingsBusy
-        if (locked) Muted(if (vm.settingsBusy) "Applying…" else "Finish or stop what's running to change engine settings.")
+        SectionTitle("Kokoro")
+        LockedNote(vm)
+        KokoroQuality(vm, locked)
         var threadsUi by remember(vm.threads) { mutableStateOf(vm.threads) }
         LabeledSlider(
             "CPU threads", threadsUi.toString(), threadsUi.toFloat(), 1f..8f,
             onFinished = { vm.setThreadCount(threadsUi) }, enabled = !locked,
         ) { threadsUi = it.roundToInt().coerceIn(1, 8) }
-
-        KokoroQuality(vm, locked)
-        MicNoiseFilter(vm)
-        com.uni404.speechkit.edge.MicAndMediaSettings()
-        BatteryRow()
-        UpdateRow()
         if (vm.downloading) DownloadRows(vm)
         vm.downloadError?.let { Text("Download stopped: $it", color = MaterialTheme.colorScheme.error) }
+    }
+}
 
+/** Settings → Dictation: where Parakeet runs, and the mic. */
+@Composable
+private fun DictationSection(vm: AppViewModel) {
+    val eng = vm.engine
+    val locked = locked(vm)
+    Panel {
+        SectionTitle("Parakeet")
+        LockedNote(vm)
         val qnn = eng.apkHasQnn()
         val sm8750 = Models.isSm8750()
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Use the NPU for transcription")
+                Text("Use the NPU")
                 Muted(
                     when {
-                        !qnn -> "This build has no NPU support, so everything runs on the CPU."
-                        !sm8750 -> "NPU mode needs a Snapdragon 8 Elite (S25 series). This phone uses the CPU."
-                        else -> "Parakeet runs on the Hexagon NPU. Kokoro voices and the speech detector always run on the CPU."
+                        !qnn -> "No NPU in this build."
+                        !sm8750 -> "Needs a Snapdragon 8 Elite."
+                        else -> "Parakeet on the NPU. Voices stay on CPU."
                     }
                 )
             }
             Switch(checked = vm.useNpu, onCheckedChange = { vm.setNpu(it) }, enabled = qnn && sm8750 && !locked)
         }
-        if (vm.npuCrashed) {
-            Text(
-                "The NPU crashed last time, so the app switched back to the CPU. Turn the switch off and on to try it again.",
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-        vm.npuError?.let { Text("NPU didn't start this session: $it", color = MaterialTheme.colorScheme.error) }
-
+        if (vm.npuCrashed) Text("NPU crashed last time. Toggle to retry.", color = MaterialTheme.colorScheme.error)
+        vm.npuError?.let { Text("NPU didn't start: $it", color = MaterialTheme.colorScheme.error) }
         if (qnn && sm8750) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -375,26 +402,115 @@ private fun EngineSection(vm: AppViewModel) {
                 else Button(onClick = { vm.downloadNpuPack() }, enabled = !vm.downloading) { Text("Download") }
             }
         }
+        if (vm.downloading) DownloadRows(vm)
+        vm.downloadError?.let { Text("Download stopped: $it", color = MaterialTheme.colorScheme.error) }
+    }
+    Panel {
+        SectionTitle("Mic")
+        MicNoiseFilter(vm)
+        com.uni404.speechkit.edge.MicAndMediaSettings()
+        BatteryRow()
+    }
+}
 
+/** Settings → Storage: the YouTube downloader, Clip's cache and History. */
+@Composable
+private fun StorageSection(vm: AppViewModel) {
+    Panel {
+        SectionTitle("YouTube")
         LaunchedEffect(Unit) { if (vm.ytVersion.isEmpty()) vm.refreshYtVersion() }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("YouTube downloader")
-                Muted("yt-dlp ${vm.ytVersion}. It updates itself before YouTube downloads; this button forces a check now.")
+                Muted("yt-dlp ${vm.ytVersion}. Updates itself.")
             }
             OutlinedButton(onClick = { vm.updateYtDlp() }, enabled = !vm.ytUpdating) { Text(if (vm.ytUpdating) "Updating…" else "Update") }
         }
-        ClipCacheSettings(vm)
+    }
+    Panel { ClipCacheSettings(vm) }
+    Panel { HistorySettings(vm) }
+}
+
+/** Settings → Storage → History: how many transcripts it keeps, and Delete all. */
+@Composable
+private fun HistorySettings(vm: AppViewModel) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var cap by remember { mutableStateOf(com.uni404.speechkit.data.Prefs(ctx).historyCap) }
+    var ask by remember { mutableStateOf(false) }
+    SectionTitle("History")
+    Text("History keeps")
+    val caps = listOf(500, 2000, 0)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("500", "2,000", "No limit").forEachIndexed { i, l ->
+            FilterChip(
+                selected = caps.indexOf(cap).let { if (it < 0) 2 else it } == i,
+                onClick = {
+                    cap = caps[i]
+                    com.uni404.speechkit.data.Prefs(ctx).historyCap = cap
+                    com.uni404.speechkit.SpeechKitApp.history(ctx).cap = cap
+                },
+                label = { Text(l, maxLines = 1) }, modifier = Modifier.weight(1f),
+            )
+        }
+    }
+    Muted("Pinned ones are always kept.")
+    TextButton(onClick = { ask = true }) { Text("Delete all transcripts") }
+    if (ask) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { ask = false },
+        text = { Text("Delete all transcripts? Pinned ones stay.") },
+        confirmButton = { TextButton(onClick = { vm.clearHistory(); ask = false }) { Text("Delete all") } },
+        dismissButton = { TextButton(onClick = { ask = false }) { Text("Cancel") } },
+    )
+}
+
+/** Settings → About: build, updates, bug reports, guide and credits. */
+@Composable
+private fun AboutSection(vm: AppViewModel) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Panel {
+        SectionTitle("SpeechKit 404")
+        Text(com.uni404.speechkit.buildLabel())
+        Muted("Chip: ${Models.deviceSoc()}")
+        UpdateRow()
+        TextButton(onClick = {
+            runCatching {
+                ctx.startActivity(
+                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(GUIDE_URL))
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }.onFailure { vm.toast = "Couldn't open the browser." }
+        }) { Text("User guide") }
+    }
+    LastCrash(vm)
+    Panel {
+        var open by remember { mutableStateOf(false) }
+        Row(Modifier.fillMaxWidth().clickable { open = !open }, verticalAlignment = Alignment.CenterVertically) {
+            SectionTitle("Credits")
+            Spacer(Modifier.weight(1f))
+            Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null)
+        }
+        if (open) CREDITS.forEach { Muted(it) }
     }
 }
+
+private const val GUIDE_URL = "https://github.com/Uni404x64/parakeet-kokoro-android/blob/main/docs/USER_GUIDE.md"
+
+private val CREDITS = listOf(
+    "Kokoro-82M by hexgrad (Apache-2.0)",
+    "Parakeet TDT 0.6B v2 by NVIDIA (CC-BY-4.0)",
+    "Silero VAD (MIT)",
+    "sherpa-onnx by k2-fsa (Apache-2.0)",
+    "yt-dlp and youtubedl-android",
+    "Full list in the README on GitHub.",
+)
 
 /** Settings → Engine → Clip cache: how long YouTube videos loaded in Clip stay, and how much room they get. */
 @Composable
 private fun ClipCacheSettings(vm: AppViewModel) {
     LaunchedEffect(Unit) { vm.refreshClipCache() }
     val off = vm.clipKeep == com.uni404.speechkit.data.ClipCache.Keep.OFF
-    Text("Clip cache")
-    Muted("Keeps YouTube videos loaded in Clip so you can reopen them from History. Saved files in Movies and Music are never cleared.")
+    SectionTitle("Clip cache")
+    Muted("Keeps loaded YouTube videos to reopen.")
     Muted("Keep loaded videos")
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         com.uni404.speechkit.data.ClipCache.Keep.entries.forEach { k ->
@@ -432,7 +548,7 @@ private fun ClipCacheSettings(vm: AppViewModel) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Using " + formatBytes(vm.clipCacheUsed))
-            Muted(if (off) "Off: a loaded video is kept only until you close it in Clip." else "Android may also clear this when the phone runs low on space.")
+            if (off) Muted("Kept until you close it in Clip.")
         }
         TextButton(onClick = { vm.clearClipCache() }, enabled = vm.clipCacheUsed > 0) { Text("Clear") }
     }
@@ -452,10 +568,9 @@ internal fun formatBytes(b: Long): String = when {
 @Composable
 private fun KokoroQuality(vm: AppViewModel, locked: Boolean) {
     Text("Voice quality")
-    Muted("High quality sounds clean and natural, and suits phones with 8 GB of memory or more. Lighter is smaller and easier on older or low-memory phones, but can sound slightly hissy.")
     val options = listOf(
-        Triple(true, "High quality", "${Models.KOKORO_HQ.approxMb} MB, " + if (vm.kokoroHqInstalled) "downloaded" else "downloads when you pick it"),
-        Triple(false, "Lighter", "${Models.KOKORO.approxMb} MB, " + if (vm.kokoroStdInstalled) "downloaded" else "downloads when you pick it"),
+        Triple(true, "High quality", "Cleanest. 8 GB+ RAM. ${Models.KOKORO_HQ.approxMb} MB" + if (vm.kokoroHqInstalled) "" else ", not downloaded"),
+        Triple(false, "Lighter", "Smaller, a bit hissy. ${Models.KOKORO.approxMb} MB" + if (vm.kokoroStdInstalled) "" else ", not downloaded"),
     )
     options.forEach { (hq, name, info) ->
         val installed = if (hq) vm.kokoroHqInstalled else vm.kokoroStdInstalled
@@ -492,13 +607,11 @@ private fun MicNoiseFilter(vm: AppViewModel) {
                 )
             }
         }
-        Muted(
-            when (vm.micNoise) {
-                0 -> "Picks up soft or distant speech. Noise may keep the mic open, but long talk still gets cut at a pause."
-                2 -> "Ignores fans, machinery and background chatter. Speak up a little."
-                else -> "The usual setting."
-            } + if (vm.liveRunning) " Applies the next time you tap Start talking." else ""
-        )
+        when (vm.micNoise) {
+            0 -> Muted("Catches soft speech.")
+            2 -> Muted("Ignores fans and chatter.")
+            else -> {}
+        }
     }
 }
 
@@ -520,10 +633,7 @@ private fun BatteryRow() {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Battery use: " + if (unrestricted) "Unrestricted" else "Optimized")
-            Muted(
-                if (unrestricted) "Long dictation or read-aloud with the screen off won't be slowed down."
-                else "Android may slow long screen-off sessions. Tap Open, then Battery, and pick Unrestricted."
-            )
+            if (!unrestricted) Muted("May slow with the screen off.")
         }
         androidx.compose.material3.TextButton(onClick = {
             runCatching {
@@ -589,7 +699,7 @@ private fun ShareSection() {
     }
     Panel {
         SectionTitle("Share actions")
-        Muted("Extra entries for Android's share menu and the menu that appears when you select text. Switch on only the ones you use. A change can take a moment to show up in the share menu; close and reopen it if it doesn't.")
+        Muted("Add SpeechKit to the share and selection menus.")
         com.uni404.speechkit.jobs.ShareActions.Action.entries.forEach { a ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -610,7 +720,6 @@ private fun ShareSection() {
                 )
             }
         }
-        Muted("Background actions run one at a time, up to 5 waiting. A notification shows progress with Cancel, and each result: transcripts go to History with Copy, Open and Share; MP3s go to Music/SpeechKit404, videos to Movies/SpeechKit404.")
     }
 }
 
@@ -648,7 +757,7 @@ private fun UpdateRow() {
                         when (it) {
                             is com.uni404.speechkit.jobs.UpdateCheck.Result.UpToDate -> status = "Up to date (build ${it.build})."
                             is com.uni404.speechkit.jobs.UpdateCheck.Result.Newer -> {
-                                status = "Build ${it.build} is out. Download the APK from its release page; it installs over this one."
+                                status = "Build ${it.build} is out."
                                 page = it.url
                             }
                         }
