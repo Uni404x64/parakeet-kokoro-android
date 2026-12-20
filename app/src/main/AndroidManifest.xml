@@ -161,6 +161,11 @@
             android:name=".jobs.CopyReceiver"
             android:exported="false" />
 
+        <!-- The recovered-dictation notification's Continue. -->
+        <receiver
+            android:name=".edge.EdgeRecoveryReceiver"
+            android:exported="false" />
+
         <!-- The progress notification's Cancel: a broadcast works even when the service is gone. -->
         <receiver
             android:name=".jobs.JobCancelReceiver"

@@ -224,7 +224,8 @@ When it's done you feel a tick and see a short line beside the tab for a couple 
 - **Copied: …** if no text box was focused. The words are on the clipboard, ready to paste anywhere.
 - **Where the words go:** if you started in a text box, they stay locked to it, so tapping around other apps meanwhile never moves them. If you started with no text box focused (say, watching a video), you can switch apps and tap into a text box before you stop: the words go into that one instead of the clipboard. Password boxes are never used. If the text box goes away before the words get in, they're copied instead.
 - Every dictation is also saved to History (unless History's **Save new** is off), so a misheard one is in the Edge Drawer to fix or copy again.
-- If something stops it (no mic permission, models missing, Android holding the mic back), the line says why, with an amber edge and a short buzz.
+- If something stops it (no mic permission, models missing, Android holding the mic back), the line says why, with an amber edge and a short buzz. What it heard before that is still saved to History.
+- **If Android kills the app mid-dictation:** once a dictation has run 15 seconds (or has two finished pieces), what you've said is kept in a small file as you go. The next time Edge Dictation starts, it saves that text to History (top of the Edge Drawer) and shows a **Dictation recovered** notification with **Copy** and **Continue** (Continue keeps dictating onto the same entry). On Android 11 and later it says what happened: Android killed it (low memory, Freezer or Memory Limiter), or SpeechKit itself crashed. Short dictations never write that file.
 - Password boxes are never touched.
 - A "SpeechKit 404 is listening" notification with **Stop** shows while it listens.
 

@@ -74,6 +74,7 @@ Then:
 - **Edge Tab:** the small dark tab on the screen edge, with the app's cyan mic peeking out. Tap it and talk; it turns red and glows with your voice (amber while the mic is starting). Tap again to stop.
 - **Where the words go:** into the text box that was focused when you started, at the cursor. Started with no text box (say, watching a video)? Switch apps and tap into a text box before you stop, and the words go there. Otherwise they're copied to the clipboard. A tick and a short "Typed: …" or "Copied: …" line confirm it.
 - **Edge Drawer:** swipe the tab toward the middle for your transcripts (every dictation is saved there too): search, pin, copy, or insert into the text box. Swipe it back toward the edge to close it.
+- If Android kills the app mid-dictation, what you said is saved to History when Edge Dictation comes back, with a notification to **Copy** it or **Continue**.
 - Hold and drag the tab to move it. Talk modes: **Tap** (default), **Hold**, **Continuous** (text goes in at each pause). Bluetooth earbuds work too (Settings → Dictation → Mic).
 - It reads only the focused text box, only to put your words in it, and never touches password boxes. Offline like everything else.
 - **Sideload only:** Android calls this an accessibility service. Using one this way is fine for an app you install from GitHub, but it wouldn't pass Google Play's accessibility policy, so a Play version would need a different design.
