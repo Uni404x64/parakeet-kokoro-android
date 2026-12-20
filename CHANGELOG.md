@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-115] - 2026-12-20
+
 ### Added
 - **Edge Dictation, late focus:** start dictating with no text box focused (say, watching a video), switch apps and tap into a text box before you stop, and the words go into that box instead of the clipboard. Password boxes are never used, and a dictation that started in a text box still stays locked to it.
 - **Edge Drawer:** swipe it back toward its edge to close it.
@@ -347,7 +349,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-113...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-115...main
+[build-115]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-115
 [build-113]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-113
 [build-111]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-111
 [build-109]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-109
