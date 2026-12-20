@@ -74,6 +74,16 @@ English voices use **Natural pronunciation** (Settings → Voices, on by default
 - **Studio polish** (Settings → Voices): EQ, leveling, a de-esser, a compressor and a limiter on the voice, plus a faint room tone in pauses. Turn it off for Kokoro's raw sound.
 - **Read symbols as written** (Settings → Voices): for code, file paths and links; says slash, dot, underscore and the like.
 
+### Voice lab (your own voices)
+
+Settings → Voices → **Voice lab** → **Open**. Needs Natural pronunciation on.
+
+- **New voice**: give it a name, then pick up to three American or British voices for the **Mix**, each with a weight slider. **Add a voice** adds another; the **X** removes one.
+- **Delivery**: **From the mix**, or from another voice, to keep the mix's sound but borrow that voice's pacing and pitch movement.
+- **Calm ↔ Animated**: left for calmer, right for livelier. **Delivery shift**: brisk to unhurried, without changing the speed.
+- **Hear it** plays a sample; **Save** keeps it and picks it. Saved voices are listed in the lab (hear, edit, delete) and at the top of the voice picker under **My voices**.
+- **Natural short lines** (Settings → Voices, on by default): very short lines borrow a longer line's melody so they don't sound flat.
+
 - **Underlined word**: tap it in the text box, or tap **Fix how it sounds**. A box asks 'How do you say "word"?'.
 - **Sounds like**: type everyday words that sound like it, for example `you knee` for Uni, or `term mucks` for Termux. Tap the speaker icon (**Hear it**) to hear it in the current voice before saving. Then tap **Save**.
 - **The saved list**: Speak → **⋮** → **Pronunciations**. It opens a panel from the bottom with every word you've taught it, one per line, like `Uni = you knee`. Edit or delete lines, then **Save**, or **Undo changes**. Advanced: `Uni || j ˈ u n i` gives exact phonemes in Kokoro's dictionary style (with Natural pronunciation the spaces are optional).

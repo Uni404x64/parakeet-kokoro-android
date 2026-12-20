@@ -147,6 +147,12 @@ English voices are read the way Kokoro was trained to hear text: through [Misaki
 
 Chinese and the other languages still use sherpa-onnx's reader.
 
+### Voice lab
+
+Settings → Voices → **Voice lab** makes your own voices from the American and British ones (Natural pronunciation on). Kokoro's style vector has 256 numbers: the model reads the first 128 for timbre and the last 128 for delivery. So you can **mix** up to three voices (a spherical blend, half by half, so the mix doesn't go dull), take the **delivery from** another voice, turn **Calm ↔ Animated** (a direction measured from the eight liveliest voices minus the eight calmest), and **shift the delivery** without changing speed. Saved voices appear under **My voices** in the voice picker.
+
+**Natural short lines** (on by default) gives very short lines a longer line's style, since Kokoro's lowest style rows sound flat.
+
 ### Pacing and Studio polish
 
 With Natural pronunciation on, text is read in pieces of about 160 to 260 characters (short sentences packed together, long ones broken at ; : or a dash before a comma; headings, list items and paragraphs always end a piece). Kokoro's silent padding is cut from each piece and replaced by a pause that fits the text: about 0.12 s after a clause, 0.3 s after a sentence, 0.38 s after a list item, 0.6 s after a paragraph, 0.65 s after a heading. Type `[pause 1.5s]` for your own. Pasted Markdown (headings, bullets, bold, links) reads cleanly.

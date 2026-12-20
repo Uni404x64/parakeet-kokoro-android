@@ -407,6 +407,22 @@ private fun VoicesSection(vm: AppViewModel) {
         vm.engine.naturalError?.let { Text("Didn't start, so the classic reader is on: $it", color = MaterialTheme.colorScheme.error) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
+                Text("Natural short lines")
+                Sub("Short lines borrow a longer line's melody.")
+            }
+            Switch(checked = vm.steadyShortLines, onCheckedChange = { vm.chooseSteadyShortLines(it) }, enabled = vm.naturalReader)
+        }
+        var labOpen by remember { mutableStateOf(false) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Voice lab")
+                Sub(if (vm.customVoices.isEmpty()) "Mix voices and shape their delivery." else "${vm.customVoices.size} of your own voices.")
+            }
+            OutlinedButton(onClick = { labOpen = true }) { Text("Open") }
+        }
+        if (labOpen) VoiceLabDialog(vm) { labOpen = false }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
                 Text("Studio polish")
                 Sub("EQ, leveling and a limiter on the voice.")
             }

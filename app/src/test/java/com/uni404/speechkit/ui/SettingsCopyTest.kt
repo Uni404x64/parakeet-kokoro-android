@@ -13,7 +13,7 @@ class SettingsCopyTest {
     private fun source(path: String) = listOf("src/main/java/com/uni404/speechkit/$path", "app/src/main/java/com/uni404/speechkit/$path")
         .map { File(it) }.first { it.exists() }.readText()
 
-    private val files = listOf("ui/SettingsScreen.kt", "edge/EdgeDrawerSettings.kt").associateWith { source(it) }
+    private val files = listOf("ui/SettingsScreen.kt", "edge/EdgeDrawerSettings.kt", "ui/VoiceLab.kt").associateWith { source(it) }
 
     private fun words(s: String): Int =
         s.replace(Regex("""\$\{[^}]*}"""), "X").replace("\\n", " ").split(Regex("\\s+")).count { it.isNotBlank() }
