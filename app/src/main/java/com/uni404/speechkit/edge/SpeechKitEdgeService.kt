@@ -100,6 +100,9 @@ class SpeechKitEdgeService : AccessibilityService() {
     private var continueId: Long? = null
     private var continueBase = ""
     private var stopAt = 0L
+    /** When this dictation started, and how many finished pieces it has: the draft-file gate. */
+    private var startedAt = 0L
+    private var chunks = 0
     /** Why the mic couldn't be used, shown when the dictation ends. */
     private var failMsg: String? = null
     /** The text box that was focused when the drawer opened, for Insert. */
@@ -119,6 +122,7 @@ class SpeechKitEdgeService : AccessibilityService() {
             flash = EdgeFlash(this, wm)
             addHandle()
             handle?.pulse()
+            recoverDraft()
             prefs.sp.registerOnSharedPreferenceChangeListener(prefListener)
             running = true
             lastEvent = "tab shown"
@@ -345,6 +349,8 @@ class SpeechKitEdgeService : AccessibilityService() {
         continueId = continueNote?.id
         continueBase = continueNote?.text.orEmpty()
         stopAt = 0L
+        startedAt = SystemClock.elapsedRealtime()
+        chunks = 0
         failMsg = null
         micLive = false
         flash?.dismiss()
@@ -450,7 +456,54 @@ class SpeechKitEdgeService : AccessibilityService() {
         } else {
             heard += text
         }
+        chunks++
+        keepDraft(r)
         ui.shown = (ui.shown + " " + text).trim().takeLast(160)
+    }
+
+    // ------------------------------------------------------------------ surviving a kill
+
+    /** Past the gate (15 s or 2 pieces), rewrite the draft file with everything heard so far. */
+    private fun keepDraft(r: EdgeRoute) {
+        if (!EdgeDraft.worthKeeping(SystemClock.elapsedRealtime() - startedAt, chunks)) return
+        val so = EdgeText.append(r.all, EdgeText.join(heard))
+        val full = if (continueBase.isBlank()) so else EdgeText.append(continueBase, so)
+        if (full.isBlank()) return
+        EdgeDraft.write(this, EdgeDraft.Draft(android.os.Process.myPid(), System.currentTimeMillis(), continueId, full))
+    }
+
+    /**
+     * A draft file left behind means the last dictation never finished: Android killed the app,
+     * or it crashed. Save it to History (top of the Edge Drawer) and say what happened, honestly.
+     */
+    private fun recoverDraft() {
+        val d = EdgeDraft.read(this) ?: run { EdgeDraft.delete(this); return }
+        scope.launch {
+            val verdict = withContext(Dispatchers.IO) { EdgeAutopsy.verdict(this@SpeechKitEdgeService, d) }
+            val item = withContext(Dispatchers.IO) {
+                runCatching { SpeechKitApp.history(this@SpeechKitEdgeService).put(d.continueId, "edge", "Edge dictation (recovered)", d.text) }
+                    .onFailure { CrashLog.error(this@SpeechKitEdgeService, "Edge draft recovery", it) }.getOrNull()
+            }
+            if (item == null) return@launch // keep the file; the next start tries again
+            EdgeDraft.delete(this@SpeechKitEdgeService)
+            lastEvent = "recovered a dictation: $verdict"
+            val line = EdgeAutopsy.message(verdict)
+            EdgeRecoveryReceiver.notify(this@SpeechKitEdgeService, item.id, line)
+            flashLine("Recovered your last dictation. It's in the Edge Drawer.", error = false)
+        }
+    }
+
+    /** The recovery notification's Continue: keep talking onto that saved dictation. */
+    fun continueRecovered(id: Long) = main.post {
+        safe("Continue") {
+            scope.launch {
+                val item = withContext(Dispatchers.IO) {
+                    runCatching { SpeechKitApp.history(this@SpeechKitEdgeService).all().firstOrNull { it.id == id } }.getOrNull()
+                }
+                if (item == null) { showMessage("That dictation isn't in History any more."); return@launch }
+                startDictation(fromDrawer = false, continueNote = item)
+            }
+        }
     }
 
     /** Stop listening; the last words are finished and put in. */
@@ -488,8 +541,8 @@ class SpeechKitEdgeService : AccessibilityService() {
         ui.lost = r?.lostTarget == true
         val fail = failMsg
         when {
-            fail != null -> { showMessage(fail); handle?.result(false) }
-            error != null -> { showMessage("Parakeet stopped: $error"); handle?.result(false) }
+            fail != null -> { showMessage(fail); handle?.result(false); saveHeard(r) }
+            error != null -> { showMessage("Parakeet stopped: $error"); handle?.result(false); saveHeard(r) }
             r == null || r.all.isBlank() -> {
                 showMessage("Didn't catch that.")
                 handle?.result(false)
@@ -498,7 +551,19 @@ class SpeechKitEdgeService : AccessibilityService() {
         }
         failMsg = null
         target = null
+        EdgeDraft.delete(this)
         lastEvent = "idle"
+    }
+
+    /** A dictation that stopped on an error still keeps what it heard, in History. */
+    private fun saveHeard(r: EdgeRoute?) {
+        val text = r?.all?.takeIf { it.isNotBlank() } ?: return
+        val full = if (continueBase.isBlank()) text else EdgeText.append(continueBase, text)
+        val id = continueId
+        scope.launch(Dispatchers.IO) {
+            runCatching { SpeechKitApp.history(this@SpeechKitEdgeService).put(id, "edge", "Edge dictation", full) }
+                .onFailure { CrashLog.error(this@SpeechKitEdgeService, "Edge dictation save", it) }
+        }
     }
 
     /**
