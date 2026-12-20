@@ -19,6 +19,14 @@ class EdgeTextTest {
         assertEquals("One. Two.", EdgeText.append("One.", " Two. "))
     }
 
+    @Test fun previewIsTheFirstFewWords() {
+        assertEquals("Hey can you grab the…", EdgeText.preview("Hey can you grab the milk on your way home"))
+        assertEquals("Short one.", EdgeText.preview("  Short   one. "))
+        assertEquals("", EdgeText.preview("   "))
+        val long = EdgeText.preview("Supercalifragilisticexpialidocious antidisestablishmentarianism")
+        assertTrue(long.endsWith("…") && long.length <= 41)
+    }
+
     @Test fun insertsAtTheCursorWithSpacing() {
         val s = EdgeText.splice("Hello world", 5, 5, "there")
         assertEquals("Hello there world", s.text)

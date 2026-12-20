@@ -9,11 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
-import android.graphics.Canvas
-import android.graphics.Paint
 import android.graphics.PixelFormat
-import android.graphics.Rect
-import android.graphics.RectF
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -49,14 +45,15 @@ import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 /**
- * The Edge Drawer: a slim tab on the edge of the screen, drawn as an accessibility overlay so it
- * sits above any app and keyboard.
+ * Edge Dictation: the Edge Tab on the edge of the screen, drawn as an accessibility overlay so
+ * it sits above any app and keyboard.
  *
- * - Tap the tab: dictate with Parakeet. If a normal text box is focused, the words go into it
- *   (where the cursor is); otherwise they become a note saved to History. The choice is locked
- *   when you start, and the pill's Field ↔ Note badge flips it.
- * - Swipe the tab out: the transcript shelf (History's transcripts) to copy or insert.
- * - Drag the tab up or down to move it.
+ * - Tap the tab: it listens and glows with your voice. Tap again: the words go into the text box
+ *   that was focused when you started (where the cursor is), or onto the clipboard if there was
+ *   none. A tick and a short "Typed:" or "Copied:" line confirm it. Every dictation is also saved
+ *   to History, so the Edge Drawer has it if Parakeet misheard.
+ * - Swipe the tab out: the Edge Drawer (History's transcripts) to copy or insert.
+ * - Hold and drag the tab up or down to move it.
  *
  * It reads only the focused text box, only to put dictation in it, and never touches password
  * boxes. Every path catches its own errors and logs them to Copy diagnostics, so a problem here
@@ -86,8 +83,7 @@ class SpeechKitEdgeService : AccessibilityService() {
 
     private var handle: HandleView? = null
     private var handleLp: WindowManager.LayoutParams? = null
-    private var pill: View? = null
-    private var pillLp: WindowManager.LayoutParams? = null
+    private var flash: EdgeFlash? = null
     private var drawer: OverlayFrame? = null
     private var drawerLp: WindowManager.LayoutParams? = null
 
@@ -99,6 +95,8 @@ class SpeechKitEdgeService : AccessibilityService() {
     private var continueId: Long? = null
     private var continueBase = ""
     private var stopAt = 0L
+    /** Why the mic couldn't be used, shown when the dictation ends. */
+    private var failMsg: String? = null
     /** The text box that was focused when the drawer opened, for Insert. */
     private var drawerTarget: AccessibilityNodeInfo? = null
 
@@ -113,7 +111,9 @@ class SpeechKitEdgeService : AccessibilityService() {
             wm = getSystemService(WindowManager::class.java)
             prefs = EdgePrefs(this)
             owner = OverlayOwner().also { it.start() }
+            flash = EdgeFlash(this, wm)
             addHandle()
+            handle?.pulse()
             prefs.sp.registerOnSharedPreferenceChangeListener(prefListener)
             running = true
             lastEvent = "tab shown"
@@ -151,8 +151,9 @@ class SpeechKitEdgeService : AccessibilityService() {
             listening = false
             EdgeMicService.stop(this)
             runCatching { prefs.sp.unregisterOnSharedPreferenceChangeListener(prefListener) }
-            listOfNotNull(handle, pill, drawer).forEach { v -> runCatching { wm.removeViewImmediate(v) } }
-            handle = null; pill = null; drawer = null
+            listOfNotNull(handle, drawer).forEach { v -> runCatching { wm.removeViewImmediate(v) } }
+            flash?.remove()
+            handle = null; flash = null; drawer = null
             owner.stop()
             scope.cancel()
             main.removeCallbacksAndMessages(null)
@@ -178,28 +179,50 @@ class SpeechKitEdgeService : AccessibilityService() {
         layoutHandle(add = true)
     }
 
+    private val glowX get() = dp(14)
+    private val glowY get() = dp(8)
+
     private fun layoutHandle(add: Boolean = false) {
         val v = handle ?: return
         val lp = handleLp ?: return
-        lp.width = dp(prefs.widthDp + 14) // a wider touch area than the visible bar
-        lp.height = dp(prefs.heightDp)
+        // The window is the tab plus room for its glow (inward, above and below).
+        lp.width = dp(prefs.widthDp) + glowX
+        lp.height = dp(prefs.heightDp) + 2 * glowY
         lp.gravity = (if (prefs.right) Gravity.END else Gravity.START) or Gravity.TOP
         lp.x = 0
-        lp.y = (prefs.y * resources.displayMetrics.heightPixels).toInt()
+        lp.y = (prefs.y * resources.displayMetrics.heightPixels).toInt() - glowY
         v.right = prefs.right
-        v.barWidth = dp(prefs.widthDp).toFloat()
+        v.tabW = dp(prefs.widthDp).toFloat()
+        v.tabH = dp(prefs.heightDp).toFloat()
+        v.glowX = glowX.toFloat()
+        v.glowY = glowY.toFloat()
         v.idleAlpha = prefs.idleAlpha
         if (add) wm.addView(v, lp) else runCatching { wm.updateViewLayout(v, lp) }
+        v.refreshExclusion()
         v.invalidate()
-        layoutPill()
     }
+
+    /** What the tab shows, from what's going on. */
+    private fun tabState() {
+        val h = handle ?: return
+        h.state = when {
+            dictation != null && stopAt != 0L -> EdgeTab.State.FINISHING
+            listening && !micLive -> EdgeTab.State.CONNECTING
+            listening -> EdgeTab.State.LISTENING
+            ui.fieldFocused -> EdgeTab.State.LIT
+            else -> EdgeTab.State.IDLE
+        }
+    }
+
+    /** The mic has delivered real sound for this dictation. */
+    private var micLive = false
 
     /** Lights the tab up while a normal, non-password text box has focus. */
     private fun refreshFocus() {
         val t = focusedTextBox()
         val usable = t != null && EdgeRoute.usable(targetInfo(t))
-        handle?.let { if (it.lit != usable) { it.lit = usable; it.invalidate() } }
         ui.fieldFocused = usable
+        tabState()
     }
 
     /** The focused input in another app (never our own windows). */
@@ -210,55 +233,23 @@ class SpeechKitEdgeService : AccessibilityService() {
     private fun targetInfo(n: AccessibilityNodeInfo?): EdgeRoute.Target? =
         n?.let { EdgeRoute.Target(editable = it.isEditable, password = it.isPassword) }
 
-    private inner class HandleView(ctx: Context) : View(ctx) {
-        var right = true
-        var barWidth = 30f
-        var idleAlpha = 0.4f
-        var lit = false
-        var level = 0f
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private inner class HandleView(ctx: Context) : EdgeTab(ctx) {
         private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
         // A clear swipe toward the middle opens the drawer; a slightly sloppy tap doesn't.
         private val swipeOut = 28 * ctx.resources.displayMetrics.density
         private var downX = 0f
-        private var downY = 0f
         private var downRawY = 0f
         private var startY = 0
         private var mode = 0 // 0 undecided, 1 moving the tab, 2 swiped out
         private var holdStarted = false
         private val holdStart = Runnable { safe("Hold") { if (mode == 0) { holdStarted = true; tick(); startDictation(fromDrawer = false) } } }
 
-        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-            super.onLayout(changed, l, t, r, b)
-            // Keeps Android's Back swipe (and Samsung's Edge panel) off the tab.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) systemGestureExclusionRects = listOf(Rect(0, 0, width, height))
-        }
-
-        override fun onDraw(canvas: Canvas) {
-            val on = listening
-            paint.color = when {
-                on -> 0xFFFF5252.toInt()
-                lit -> 0xFF8AB4F8.toInt()
-                else -> 0xFFFFFFFF.toInt()
-            }
-            paint.alpha = ((if (on || lit) 0.95f else idleAlpha) * 255).toInt()
-            val left = if (right) width - barWidth else 0f
-            val r = barWidth / 2f
-            canvas.drawRoundRect(RectF(left, 0f, left + barWidth, height.toFloat()), r, r, paint)
-            if (on && level > 0f) {
-                // A level bar inside the tab while listening.
-                paint.color = 0xFFFFFFFF.toInt(); paint.alpha = 220
-                val h = height * level.coerceIn(0f, 1f)
-                canvas.drawRoundRect(RectF(left + barWidth * 0.3f, (height - h) / 2f, left + barWidth * 0.7f, (height + h) / 2f), r, r, paint)
-            }
-        }
-
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouchEvent(e: MotionEvent): Boolean {
             try {
                 when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
-                        downX = e.rawX; downY = e.y; downRawY = e.rawY; startY = handleLp?.y ?: 0
+                        downX = e.rawX; downRawY = e.rawY; startY = handleLp?.y ?: 0
                         mode = 0; holdStarted = false
                         if (prefs.talkMode == EdgePrefs.MODE_HOLD && !listening) main.postDelayed(holdStart, 180)
                     }
@@ -278,15 +269,17 @@ class SpeechKitEdgeService : AccessibilityService() {
                         if (mode == 1) {
                             val lp = handleLp ?: return true
                             val h = resources.displayMetrics.heightPixels
-                            lp.y = (startY + dy.toInt()).coerceIn((h * 0.05f).toInt(), (h * 0.9f).toInt())
+                            lp.y = (startY + dy.toInt()).coerceIn((h * 0.05f).toInt() - glowY, (h * 0.9f).toInt() - glowY)
                             runCatching { wm.updateViewLayout(this, lp) }
-                            layoutPill()
                         }
                     }
                     MotionEvent.ACTION_UP -> {
                         main.removeCallbacks(holdStart)
                         when {
-                            mode == 1 -> handleLp?.let { prefs.y = it.y.toFloat() / resources.displayMetrics.heightPixels }
+                            mode == 1 -> {
+                                handleLp?.let { prefs.y = (it.y + glowY).toFloat() / resources.displayMetrics.heightPixels }
+                                refreshExclusion()
+                            }
                             mode == 2 -> {}
                             prefs.talkMode == EdgePrefs.MODE_HOLD -> if (holdStarted) stopDictation() else { tick(); toggleDictation() }
                             else -> { tick(); toggleDictation() }
@@ -305,7 +298,15 @@ class SpeechKitEdgeService : AccessibilityService() {
             return true
         }
 
-        private fun tick() = runCatching { performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY) }
+        fun tick() = runCatching { performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY) }
+
+        /** A done tick, or a short buzz when it didn't work. */
+        fun result(ok: Boolean) = runCatching {
+            val c = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                if (ok) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.REJECT
+            } else HapticFeedbackConstants.LONG_PRESS
+            performHapticFeedback(c)
+        }
     }
 
     // ------------------------------------------------------------------ dictation
@@ -324,12 +325,12 @@ class SpeechKitEdgeService : AccessibilityService() {
     }
 
     /**
-     * Starts listening. From the tab: into the focused text box if there's a usable one, else a
-     * note. From the drawer's mic: always a note, which lands on the shelf.
+     * Starts listening. From the tab: into the focused text box if there's a usable one, else the
+     * clipboard. From the drawer's mic: always the clipboard and the shelf.
      */
     fun startDictation(fromDrawer: Boolean, continueNote: HistoryItem? = null) {
         if (listening) return
-        readiness()?.let { showMessage(it); return }
+        readiness()?.let { showMessage(it); handle?.result(false); return }
         val t = if (fromDrawer || continueNote != null) null else focusedTextBox()
         val r = EdgeRoute(targetInfo(t))
         route = r
@@ -338,6 +339,9 @@ class SpeechKitEdgeService : AccessibilityService() {
         continueId = continueNote?.id
         continueBase = continueNote?.text.orEmpty()
         stopAt = 0L
+        failMsg = null
+        micLive = false
+        flash?.dismiss()
         listening = true
         ui.reset()
         ui.listening = true
@@ -345,15 +349,18 @@ class SpeechKitEdgeService : AccessibilityService() {
         ui.dest = r.dest
         ui.shown = continueBase.takeLast(160)
         ui.status = "Starting…"
-        handle?.invalidate()
-        if (!fromDrawer) showPill()
+        tabState()
         lastEvent = "listening (${r.dest.name.lowercase()})"
 
         val d = EdgeDictation(
             this, scope,
             onSegment = { seg -> safe("Text") { onSegment(seg) } },
             onDraft = { ui.draft = it },
-            onLevel = { lv -> ui.level = lv; handle?.let { h -> h.level = lv; h.invalidate() } },
+            onLevel = { lv ->
+                ui.level = lv
+                if (lv > 0f && !micLive && listening) { micLive = true; tabState() }
+                handle?.level = lv
+            },
             onStatus = { ui.status = it },
             onDone = { lost, err -> safe("Finish") { onDone(lost, err) } },
         )
@@ -399,9 +406,10 @@ class SpeechKitEdgeService : AccessibilityService() {
     }
 
     private fun failMic(why: String) {
-        dictation?.cancel()
-        ui.status = "$why Open SpeechKit 404 and use Start talking, or try the tab again. Copy diagnostics has the details."
+        failMsg = "$why Open SpeechKit 404 and use Start talking, or try the tab again."
+        ui.status = failMsg
         ui.failed = true
+        dictation?.cancel()
     }
 
     private fun onSegment(text: String) {
@@ -424,6 +432,7 @@ class SpeechKitEdgeService : AccessibilityService() {
         stopAt = SystemClock.elapsedRealtime()
         ui.listening = false
         ui.status = "Finishing…"
+        tabState()
         d.stop()
     }
 
@@ -433,9 +442,12 @@ class SpeechKitEdgeService : AccessibilityService() {
         val r = route
         dictation = null
         listening = false
+        stopAt = 0L
+        micLive = false
         ui.listening = false
         ui.level = 0f
-        handle?.let { it.level = 0f; it.invalidate() }
+        handle?.level = 0f
+        tabState()
         EdgeMicService.stop(this)
         if (r != null && heard.isNotEmpty()) {
             val where = r.commit(EdgeText.join(heard)) { inject(target, it) }
@@ -443,55 +455,58 @@ class SpeechKitEdgeService : AccessibilityService() {
             heard.clear()
         }
         ui.lost = r?.lostTarget == true
-        val failed = ui.failed
+        val fail = failMsg
         when {
-            error != null -> ui.status = "Parakeet stopped: $error"
-            failed -> {}
-            r == null || r.all.isBlank() -> ui.status = "Didn't catch anything. Tap the tab and try again."
-            r.keepNote -> saveNote(r)
-            else -> {
-                ui.status = if (lostSec > 0) "Done. Skipped ${lostSec}s while Parakeet caught up." else "Done."
-                if (!ui.inDrawer) main.postDelayed({ safe("Pill") { if (!listening) hidePill() } }, 1500)
+            fail != null -> { showMessage(fail); handle?.result(false) }
+            error != null -> { showMessage("Parakeet stopped: $error"); handle?.result(false) }
+            r == null || r.all.isBlank() -> {
+                showMessage("Didn't catch anything. Tap the tab and try again.")
+                handle?.result(false)
             }
+            else -> finish(r, lostSec)
         }
+        failMsg = null
         target = null
         lastEvent = "idle"
     }
 
-    /** A note (or text a text box couldn't take): into History, onto the clipboard if set, with the Copy strip. */
-    private fun saveNote(r: EdgeRoute) {
-        val full = if (continueBase.isBlank()) r.note else EdgeText.append(continueBase, r.note)
+    /**
+     * The end of a dictation that heard something: what didn't go into a text box goes on the
+     * clipboard, everything is saved to History (the Edge Drawer's list), and a tick and a short
+     * line say where it went.
+     */
+    private fun finish(r: EdgeRoute, lostSec: Int) {
+        // Keep talking (from the drawer) adds to the last dictation; the clipboard gets all of it.
+        val clip = if (continueBase.isBlank()) r.note else EdgeText.append(continueBase, r.note)
+        val copied = r.keepNote && copy(clip)
+        val line = when {
+            r.lostTarget && copied -> "The text box went away, so it's copied: " + EdgeText.preview(r.note)
+            r.keepNote && !copied -> "Couldn't copy it. It's in the Edge Drawer: " + EdgeText.preview(r.note)
+            r.keepNote -> "Copied: " + EdgeText.preview(r.note)
+            else -> "Typed: " + EdgeText.preview(r.all)
+        } + if (lostSec > 0) " (skipped ${lostSec}s while Parakeet caught up)" else ""
+        handle?.result(true)
+        ui.status = line
+        ui.failed = false
+        if (!ui.inDrawer) flashLine(line, error = false)
+        val full = if (continueBase.isBlank()) r.all else EdgeText.append(continueBase, r.all)
         val id = continueId
-        val lost = r.lostTarget
         scope.launch {
             val item = withContext(Dispatchers.IO) {
-                runCatching { SpeechKitApp.history(this@SpeechKitEdgeService).put(id, "edge", "Edge note", full) }
-                    .onFailure { CrashLog.error(this@SpeechKitEdgeService, "Edge Drawer note save", it) }.getOrNull()
+                runCatching {
+                    if (!com.uni404.speechkit.data.Prefs(this@SpeechKitEdgeService).saveHistory) null
+                    else SpeechKitApp.history(this@SpeechKitEdgeService).put(id, "edge", "Edge dictation", full)
+                }.onFailure { CrashLog.error(this@SpeechKitEdgeService, "Edge dictation save", it) }.getOrNull()
             }
-            val copied = prefs.autoCopy && copy(full)
             ui.endNote = item
-            ui.status = buildString {
-                append(if (lost) "The text box went away, so it's saved as a note in History." else "Saved to History.")
-                if (copied) append(" Copied.")
-            }
-            if (ui.inDrawer) loadShelf()
+            if (drawer != null) loadShelf()
         }
-    }
-
-    fun flipDest() = safe("Field or note") {
-        val r = route ?: return@safe
-        val now = focusedTextBox()
-        val d = r.flip(targetInfo(now))
-        target = now.takeIf { d == EdgeRoute.Dest.FIELD }
-        ui.dest = d
     }
 
     fun continueNote() = safe("Continue") {
         val item = ui.endNote ?: return@safe
         startDictation(fromDrawer = ui.inDrawer, continueNote = item)
     }
-
-    fun closePill() = safe("Close") { if (!listening) hidePill() else stopDictation() }
 
     // ------------------------------------------------------------------ putting text in
 
@@ -540,7 +555,7 @@ class SpeechKitEdgeService : AccessibilityService() {
         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("SpeechKit 404", text))
     }.isSuccess
 
-    // ------------------------------------------------------------------ the pill
+    // ------------------------------------------------------------------ the flash line
 
     /** Adds a Compose overlay only once its root has its owners (else it would crash on attach). */
     private fun addOverlay(root: View, lp: WindowManager.LayoutParams) {
@@ -548,49 +563,17 @@ class SpeechKitEdgeService : AccessibilityService() {
         wm.addView(root, lp)
     }
 
-    private fun showPill() {
-        if (pill != null) return
-        val v = OverlayWindows.pill(this, owner) {
-            EdgePill(
-                ui,
-                onStop = { stopDictation() },
-                onFlip = { flipDest() },
-                onCopy = { ui.endNote?.let { if (copy(it.text)) ui.status = "Copied." } },
-                onContinue = { continueNote() },
-                onClose = { closePill() },
-            )
-        }
-        val lp = overlayParams(
-            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-        )
-        pill = v; pillLp = lp
-        layoutPill(add = true)
+    /** A brief line beside the tab, gone by itself. */
+    private fun flashLine(text: String, error: Boolean) = safe("Message") {
+        val y = (handleLp?.y ?: 0) + glowY
+        flash?.show(text, error, prefs.right, dp(prefs.widthDp) + dp(8), y)
     }
 
-    private fun layoutPill(add: Boolean = false) {
-        val v = pill ?: return
-        val lp = pillLp ?: return
-        lp.gravity = (if (prefs.right) Gravity.END else Gravity.START) or Gravity.TOP
-        lp.x = dp(prefs.widthDp + 18)
-        lp.y = (handleLp?.y ?: 0) - dp(8)
-        if (add) runCatching { addOverlay(v, lp) }.onFailure { report("Pill", it); pill = null }
-        else runCatching { wm.updateViewLayout(v, lp) }
-    }
-
-    private fun hidePill() {
-        pill?.let { runCatching { wm.removeView(it) } }
-        pill = null
-        ui.reset()
-    }
-
+    /** Why something didn't work: on the drawer's card if the dictation is in there, else beside the tab. */
     private fun showMessage(text: String) {
-        ui.reset()
         ui.status = text
         ui.failed = true
-        showPill()
-        main.postDelayed({ safe("Pill") { if (!listening) hidePill() } }, 5000)
+        if (drawer == null || !ui.inDrawer) flashLine(text, error = true)
     }
 
     // ------------------------------------------------------------------ the drawer
@@ -602,7 +585,8 @@ class SpeechKitEdgeService : AccessibilityService() {
         ui.canInsert = drawerTarget != null
         ui.query = ""; ui.searching = false; ui.expanded = null; ui.deleteAsk = null
         ui.drawerOpen = true
-        if (!listening) hidePill()
+        flash?.dismiss()
+        if (!listening) { ui.status = null; ui.failed = false; ui.inDrawer = false }
         val frame = OverlayWindows.drawer(this, owner, onClose = { closeDrawer() }) {
             EdgeDrawer(
                 ui,
@@ -635,9 +619,8 @@ class SpeechKitEdgeService : AccessibilityService() {
         ui.drawerOpen = false
         ui.searching = false
         if (listening && ui.inDrawer) {
-            // A note started in the drawer keeps going; show it on the pill instead.
+            // A dictation started in the drawer keeps going; the tab shows it, and the line comes at the end.
             ui.inDrawer = false
-            showPill()
         }
     }
 
@@ -724,7 +707,7 @@ class SpeechKitEdgeService : AccessibilityService() {
     }
 }
 
-/** What the pill and the drawer show. Compose state, changed on the main thread only. */
+/** What the Edge Drawer shows (and the tab's dictation state). Compose state, changed on the main thread only. */
 class EdgeUiState {
     var listening by mutableStateOf(false)
     var inDrawer by mutableStateOf(false)
