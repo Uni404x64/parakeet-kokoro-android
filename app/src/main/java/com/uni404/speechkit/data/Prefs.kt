@@ -59,6 +59,16 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("natural_reader", true)
         set(v) = sp.edit().putBoolean("natural_reader", v).apply()
 
+    /** EQ, leveling, de-esser, compressor and limiter on Kokoro's voice. */
+    var studioPolish: Boolean
+        get() = sp.getBoolean("studio_polish", true)
+        set(v) = sp.edit().putBoolean("studio_polish", v).apply()
+
+    /** Say symbols in code, paths and links (slash, dot, underscore) and keep Markdown as written. */
+    var readVerbatim: Boolean
+        get() = sp.getBoolean("read_verbatim", false)
+        set(v) = sp.edit().putBoolean("read_verbatim", v).apply()
+
     /** Background canvas: 0 off, 1 neural net, 2 matrix rain, 3 phosphor scope. */
     var bgEffect: Int
         get() = sp.getInt("bg_effect", 1)

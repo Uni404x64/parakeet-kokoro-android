@@ -396,6 +396,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         scanWords(0)
     }
 
+    /** EQ, leveling and a limiter on Kokoro's voice; takes effect on the next reading. */
+    var studioPolish by mutableStateOf(prefs.studioPolish)
+        private set
+    fun chooseStudioPolish(on: Boolean) { studioPolish = on; prefs.studioPolish = on }
+
+    /** Say code and link symbols out loud, keep Markdown as written (natural reader). */
+    var readVerbatim by mutableStateOf(prefs.readVerbatim)
+        private set
+    fun chooseReadVerbatim(on: Boolean) { readVerbatim = on; prefs.readVerbatim = on; scanWords(0) }
+
     private fun refreshKokoro() {
         kokoroStdInstalled = Models.isInstalled(ctx, Models.KOKORO)
         kokoroHqInstalled = Models.isInstalled(ctx, Models.KOKORO_HQ)
@@ -638,7 +648,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     unknownWords.clear(); unknownWords.addAll(prepared.unknown)
                     guessedWords.clear(); guessedWords.addAll(prepared.guessed)
                 }
-                val chunks = chunkText(prepared.text)
+                val chunks = engine.pieces(prepared, voice)
+                val polish = engine.newPolish()
                 val sampleRate = engine.ttsSampleRate(voice)
                 if (kind != RunKind.FILE) {
                     p = Player(ctx, sampleRate, telemetry).also { pl ->
@@ -666,7 +677,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 var playing = false
                 for ((i, chunk) in chunks.withIndex()) {
                     if (stopped()) break
-                    engine.speakChunk(voice, prepared, chunk, speedNow) { copy ->
+                    engine.speakPiece(voice, prepared, chunk, speedNow, polish) { copy ->
                         wav?.write(copy)
                         p?.let { pl ->
                             pl.enqueue(copy)
@@ -730,35 +741,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Cuts long text into pieces of about [max] characters at paragraph, then
      * sentence, then comma breaks, so each Kokoro call stays small.
      */
-    private fun chunkText(text: String, max: Int = 600): List<String> {
-        val out = ArrayList<String>()
-        for (para in text.split(Regex("\\n\\s*\\n+")).map { it.trim() }.filter { it.isNotEmpty() }) {
-            if (para.length <= max) { out += para; continue }
-            val sentences = para.split(Regex("(?<=[.!?;:])\\s+"))
-            val sb = StringBuilder()
-            fun flush() { if (sb.isNotBlank()) out += sb.toString().trim(); sb.clear() }
-            for (s in sentences) {
-                if (s.length > max) {
-                    flush()
-                    // very long sentence: break at commas, then hard at spaces
-                    var rest = s
-                    while (rest.length > max) {
-                        val cut = rest.lastIndexOf(", ", max).takeIf { it > max / 3 }?.plus(1)
-                            ?: rest.lastIndexOf(' ', max).takeIf { it > 0 } ?: max
-                        out += rest.substring(0, cut).trim()
-                        rest = rest.substring(cut).trim()
-                    }
-                    if (rest.isNotEmpty()) sb.append(rest).append(' ')
-                } else {
-                    if (sb.length + s.length > max) flush()
-                    sb.append(s).append(' ')
-                }
-            }
-            flush()
-        }
-        return out
-    }
-
     private fun stamp() = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
 
     fun suggestedFileName(): String = "speechkit-${stamp()}.${saveFormat.ext}"

@@ -405,6 +405,20 @@ private fun VoicesSection(vm: AppViewModel) {
             Switch(checked = vm.naturalReader, onCheckedChange = { vm.chooseNaturalReader(it) }, enabled = !locked)
         }
         vm.engine.naturalError?.let { Text("Didn't start, so the classic reader is on: $it", color = MaterialTheme.colorScheme.error) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Studio polish")
+                Sub("EQ, leveling and a limiter on the voice.")
+            }
+            Switch(checked = vm.studioPolish, onCheckedChange = { vm.chooseStudioPolish(it) })
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Read symbols as written")
+                Sub("Says slash, dot and underscore in code.")
+            }
+            Switch(checked = vm.readVerbatim, onCheckedChange = { vm.chooseReadVerbatim(it) }, enabled = vm.naturalReader)
+        }
         var threadsUi by remember(vm.threads) { mutableStateOf(vm.threads) }
         LabeledSlider(
             "CPU threads", threadsUi.toString(), threadsUi.toFloat(), 1f..8f,
