@@ -40,6 +40,8 @@ object InlineMarks {
         else -> f.removePrefix("+").toIntOrNull()?.toDouble()
     }
 
+    fun isPlaceholder(w: String) = w.startsWith("zqx") && w.endsWith("xqz")
+
     /** zqxa, zqxb ... letters only, so nothing in the cleanup splits or spells it. */
     private fun placeholder(i: Int): String {
         val sb = StringBuilder("zqx")

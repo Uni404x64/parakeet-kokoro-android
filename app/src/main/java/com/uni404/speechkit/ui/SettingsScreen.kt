@@ -402,8 +402,9 @@ private fun VoicesSection(vm: AppViewModel) {
                 Text("Natural pronunciation")
                 Sub("Reads English the way Kokoro learned it.")
             }
-            Switch(checked = vm.naturalReader, onCheckedChange = { vm.setNaturalReader(it) }, enabled = !locked)
+            Switch(checked = vm.naturalReader, onCheckedChange = { vm.chooseNaturalReader(it) }, enabled = !locked)
         }
+        vm.engine.naturalError?.let { Text("Didn't start, so the classic reader is on: $it", color = MaterialTheme.colorScheme.error) }
         var threadsUi by remember(vm.threads) { mutableStateOf(vm.threads) }
         LabeledSlider(
             "CPU threads", threadsUi.toString(), threadsUi.toFloat(), 1f..8f,

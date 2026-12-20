@@ -388,7 +388,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var naturalReader by mutableStateOf(prefs.naturalReader)
         private set
 
-    fun setNaturalReader(on: Boolean) {
+    fun chooseNaturalReader(on: Boolean) {
         if (on == naturalReader) return
         naturalReader = on
         prefs.naturalReader = on
