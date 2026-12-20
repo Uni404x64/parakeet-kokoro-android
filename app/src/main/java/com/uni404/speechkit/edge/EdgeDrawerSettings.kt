@@ -15,6 +15,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,11 +41,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import com.uni404.speechkit.SpeechKitApp
 import com.uni404.speechkit.audio.MicSetup
 import com.uni404.speechkit.data.Prefs
 import com.uni404.speechkit.engine.Models
 import com.uni404.speechkit.ui.Muted
+import com.uni404.speechkit.ui.Sub
 import com.uni404.speechkit.ui.Panel
 import com.uni404.speechkit.ui.SectionTitle
 
@@ -45,7 +56,11 @@ fun edgeEnabledInAndroid(ctx: Context): Boolean = runCatching {
     list.split(':').any { ComponentName.unflattenFromString(it) == mine }
 }.getOrDefault(false)
 
-/** Settings → Share → Edge Drawer: setup status, the one-time Android steps, and the tab's options. */
+/**
+ * Settings → Share & Edge Dictation → Edge Dictation. Only what's needed shows: while it's off,
+ * one button and the restricted-settings help; once it runs, talk mode, the tab's look and a
+ * "How it works" dialog. Details live in the user guide.
+ */
 @Composable
 fun EdgeDrawerSettings() {
     val ctx = LocalContext.current
@@ -58,7 +73,9 @@ fun EdgeDrawerSettings() {
     var size by remember { mutableIntStateOf(prefs.size) }
     var opacity by remember { mutableIntStateOf(prefs.opacity) }
     var mode by remember { mutableIntStateOf(prefs.talkMode) }
-    var cap by remember { mutableIntStateOf(Prefs(ctx).historyCap) }
+    var blockedOpen by remember { mutableStateOf(false) }
+    var customize by remember { mutableStateOf(false) }
+    var howItWorks by remember { mutableStateOf(false) }
     fun refresh() {
         enabled = edgeEnabledInAndroid(ctx)
         running = SpeechKitEdgeService.running
@@ -79,59 +96,88 @@ fun EdgeDrawerSettings() {
     val openAppInfo = { open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName)), "App info") }
 
     Panel {
-        SectionTitle("Edge Drawer")
-        Muted("Edge Dictation: a small tab on the screen edge, over any app. Tap it and talk; it glows with your voice. Tap again: the words go into the text box you're in, or onto the clipboard. Swipe it out for your transcripts. Hold and drag to move it.")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SectionTitle("Edge Dictation")
+            Spacer(Modifier.weight(1f))
+            if (running) IconButton(onClick = { howItWorks = true }) { Icon(Icons.AutoMirrored.Filled.HelpOutline, "How it works") }
+        }
         when {
-            running -> Text("On and running.")
+            running -> Text("On")
             enabled -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Turned on, but Android hasn't started it")
-                Muted("Turn SpeechKit 404 Edge Drawer off and on again in Accessibility. If the switch won't stay on, do the restricted-settings step below.")
+                Muted("Android hasn't started it. Turn it off and on.")
                 OutlinedButton(onClick = openAccessibility) { Text("Open Accessibility") }
             }
-            else -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Off")
-                Muted("Turn it on in Android's Accessibility settings: Installed apps (or Downloaded apps) → SpeechKit 404 Edge Drawer → on.")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = openAccessibility) { Text("Open Accessibility") }
+            else -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Muted("Dictate into any app from the screen edge.")
+                Button(onClick = openAccessibility) { Text("Turn on Edge Dictation") }
+                Row(
+                    Modifier.fillMaxWidth().clickable { blockedOpen = !blockedOpen }.padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Blocked or \"App was denied access\"?", Modifier.weight(1f))
+                    Icon(if (blockedOpen) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null)
+                }
+                if (blockedOpen) {
+                    Muted("1. Tap the greyed-out SpeechKit row once, hit Close/OK.")
+                    Muted("2. Tap Open App info below.")
+                    Muted("3. ⋮ (top right) → Allow restricted settings.")
+                    Muted("4. Come back and turn it on.")
                     OutlinedButton(onClick = openAppInfo) { Text("Open App info") }
                 }
-                Muted("Android 13 and later block this for apps installed from a file, once. If it says \"Restricted setting\": tap the switch once anyway, then Open App info → ⋮ (top right) → Allow restricted settings, confirm, come back here and turn it on again.")
             }
         }
         if (!micOk) Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Text("Mic permission missing"); Muted("The tab needs the microphone to hear you.") }
+            Text("Mic permission missing", Modifier.weight(1f))
             TextButton(onClick = { askMic.launch(Manifest.permission.RECORD_AUDIO) }) { Text("Allow mic") }
         }
-        if (!modelsOk) Muted("Download the models first (Parakeet and the speech detector); the Edge Drawer uses the same ones.")
+        if (!modelsOk) Muted("Download the models first.")
 
-        Text("Talk mode")
-        Choices(listOf("Tap to talk", "Hold to talk", "Continuous"), mode) { mode = it; prefs.talkMode = it }
-        Muted(
-            when (mode) {
-                EdgePrefs.MODE_HOLD -> "Talk while you hold the tab. The text goes in when you let go."
-                EdgePrefs.MODE_CONTINUOUS -> "Tap to start and stop. The text goes in at each pause."
-                else -> "Tap to start, tap to stop. Pauses to think never end it."
+        if (running) {
+            Text("Talk mode")
+            Choices(listOf("Tap", "Hold", "Continuous"), mode) { mode = it; prefs.talkMode = it }
+            Sub(
+                when (mode) {
+                    EdgePrefs.MODE_HOLD -> "Talk while holding the tab."
+                    EdgePrefs.MODE_CONTINUOUS -> "Text goes in at each pause."
+                    else -> "Tap to start, tap to stop."
+                }
+            )
+            Row(
+                Modifier.fillMaxWidth().clickable { customize = !customize }.padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Customize Edge Tab", Modifier.weight(1f))
+                Icon(if (customize) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null)
             }
-        )
-        Text("Side")
-        Choices(listOf("Left", "Right"), if (right) 1 else 0) { right = it == 1; prefs.right = right }
-        Text("Tab size")
-        Choices(listOf("Small", "Medium", "Large"), size) { size = it; prefs.size = it }
-        Text("How visible when idle")
-        Choices(listOf("Faint", "Normal", "Strong"), opacity) { opacity = it; prefs.opacity = it }
-        Muted("Brighter while a text box has focus. Amber while the mic starts, red while listening.")
-        Muted("Every dictation is saved to History too, so a misheard one is never lost.")
-        Text("History keeps")
-        val caps = listOf(500, 2000, 0)
-        Choices(listOf("500", "2,000", "No limit"), caps.indexOf(cap).let { if (it < 0) 2 else it }) { i ->
-            cap = caps[i]; Prefs(ctx).historyCap = cap; SpeechKitApp.history(ctx).cap = cap
+            if (customize) {
+                Text("Side")
+                Choices(listOf("Left", "Right"), if (right) 1 else 0) { right = it == 1; prefs.right = right }
+                Text("Tab size")
+                Choices(listOf("Small", "Medium", "Large"), size) { size = it; prefs.size = it }
+                Text("Idle visibility")
+                Choices(listOf("Faint", "Normal", "Strong"), opacity) { opacity = it; prefs.opacity = it }
+            }
         }
-        Muted("Pinned transcripts are always kept. Text is tiny, so No limit is the default.")
-        Muted("Privacy: Android calls this an accessibility service. SpeechKit 404 uses it only to see whether a text box is focused and to put your dictation in it, never in password boxes. Nothing leaves the phone.")
+        Muted("Offline. Types only into the focused box, never passwords.")
     }
+    if (howItWorks) AlertDialog(
+        onDismissRequest = { howItWorks = false },
+        title = { Text("How it works") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("• Tap the Edge Tab and talk. Tap again to stop.")
+                Text("• A text box was focused: the words go in. None: they're copied.")
+                Text("• Amber: mic starting. Red: listening. Cyan pulse: finishing.")
+                Text("• Swipe the tab toward the middle: the Edge Drawer, your transcripts.")
+                Text("• Hold and drag the tab to move it.")
+                Text("• Some apps need a paste, so Android may show its own \"Copied\".")
+            }
+        },
+        confirmButton = { TextButton(onClick = { howItWorks = false }) { Text("OK") } },
+    )
 }
 
-/** Settings → Engine: which mic dictation uses and what happens to music meanwhile. */
+/** Settings → Dictation: which mic dictation uses and what happens to music meanwhile. */
 @Composable
 fun MicAndMediaSettings() {
     val ctx = LocalContext.current
@@ -141,16 +187,13 @@ fun MicAndMediaSettings() {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Mic for dictation")
         Choices(listOf("Auto", "Phone mic", "Bluetooth"), source) { source = it; prefs.micSource = it }
-        Muted(
-            when (source) {
-                MicSetup.SOURCE_PHONE -> "Always the phone's own mic, even with a headset or USB-C hub plugged in."
-                MicSetup.SOURCE_BLUETOOTH -> "Your Bluetooth earbuds or headset mic (LE Audio first). If it doesn't connect within 4 s, the phone mic."
-                else -> "Whatever Android picks."
-            }
-        )
+        when (source) {
+            MicSetup.SOURCE_PHONE -> Sub("Ignores headsets and hubs.")
+            MicSetup.SOURCE_BLUETOOTH -> Sub("Earbuds mic; phone mic after 4 s.")
+            else -> {}
+        }
         Text("Music and videos while dictating")
         Choices(listOf("Lower volume", "Pause", "Leave alone"), media) { media = it; prefs.mediaWhileDictating = it }
-        Muted("Applies to Start talking and the Edge Drawer, from the next time you start.")
     }
 }
 

@@ -133,7 +133,7 @@ fun ColumnScope.MediaView(vm: AppViewModel, onClose: () -> Unit) {
         overscrollEffect = null,
     ) {
         if (!vm.mediaLoaded) item(key = "loading") { Muted("Loading…") }
-        else if (items.isEmpty()) item(key = "empty") { Muted("Saved videos, MP3s and clips show up here.") }
+        else if (items.isEmpty()) item(key = "empty") { Muted("Saved files show up here.") }
         items(items, key = { it.key }) { m ->
             MediaRow(
                 m,
@@ -160,9 +160,9 @@ fun ColumnScope.MediaView(vm: AppViewModel, onClose: () -> Unit) {
             text = {
                 Text(
                     when (m.state) {
-                        MediaLibrary.State.SAVED -> "This deletes the file from $folder on this phone. It can't be undone."
-                        MediaLibrary.State.CACHED -> "This removes the cached copy. Your saved files aren't touched."
-                        MediaLibrary.State.GONE -> "This removes it from the list."
+                        MediaLibrary.State.SAVED -> "Delete from $folder? Can't be undone."
+                        MediaLibrary.State.CACHED -> "Remove the cached copy?"
+                        MediaLibrary.State.GONE -> "Remove from the list?"
                     }
                 )
             },

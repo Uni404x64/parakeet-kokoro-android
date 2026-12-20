@@ -88,7 +88,7 @@ fun HistorySheet(vm: AppViewModel, onDismiss: () -> Unit) {
                 TextButton(onClick = { confirmClear = true }, enabled = vm.historyItems.isNotEmpty()) { Text("Clear all") }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Muted("${vm.historyItems.size} saved, only on this phone")
+                Muted("${vm.historyItems.size} saved")
                 Spacer(Modifier.weight(1f))
                 Text("Save new", style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.width(6.dp))
@@ -102,7 +102,7 @@ fun HistorySheet(vm: AppViewModel, onDismiss: () -> Unit) {
                 overscrollEffect = null,
             ) {
                 if (items.isEmpty()) item(key = "empty") {
-                    Muted(if (query.isBlank()) "Nothing yet. Transcripts and dictation land here." else "No matches.")
+                    Muted(if (query.isBlank()) "Nothing yet." else "No matches.")
                 }
                 items(items, key = { it.id }) { HistoryRow(vm, it) }
             }
@@ -112,7 +112,7 @@ fun HistorySheet(vm: AppViewModel, onDismiss: () -> Unit) {
     if (confirmClear) AlertDialog(
         onDismissRequest = { confirmClear = false },
         title = { Text("Clear all history?") },
-        text = { Text("This deletes every saved transcript on this phone except pinned ones. It can't be undone.") },
+        text = { Text("Delete all transcripts? Pinned ones stay.") },
         confirmButton = { TextButton(onClick = { vm.clearHistory(); confirmClear = false }) { Text("Delete all") } },
         dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
     )

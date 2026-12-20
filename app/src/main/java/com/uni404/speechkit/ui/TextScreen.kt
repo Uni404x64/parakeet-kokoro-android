@@ -129,7 +129,7 @@ fun TextScreen(vm: AppViewModel) {
             if (vm.liveRunning) LevelMeter(vm.liveLevel, vm.liveSpeech)
             if (vm.liveStarting) Muted("Loading Parakeet… you can start talking, nothing is lost.")
             if (vm.liveDroppedSec > 0f) Text(
-                "Your phone fell behind, so %.1f s of audio was skipped. Closing other apps helps.".format(vm.liveDroppedSec),
+                "Phone fell behind: skipped %.1f s.".format(vm.liveDroppedSec),
                 color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
             )
             vm.liveError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
@@ -153,7 +153,7 @@ fun TextScreen(vm: AppViewModel) {
                         }
                     }
                     else -> androidx.compose.ui.text.AnnotatedString(
-                        text.ifEmpty { "Transcripts land here. Talk into the mic, or load a file or YouTube link in Clip." }
+                        text.ifEmpty { "Transcripts show up here." }
                     )
                 }
                 Text(

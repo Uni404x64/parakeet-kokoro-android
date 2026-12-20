@@ -174,7 +174,7 @@ private fun SourcePicker(vm: AppViewModel) {
 
         Panel {
             SectionTitle("Your files")
-            Muted("Any video or audio on the phone. You can also share a file to SpeechKit from any app.")
+            Muted("Any video or audio on your phone.")
             OutlinedButton(onClick = { pick.launch(arrayOf("video/*", "audio/*")) }, enabled = !vm.clipBusy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Icon(Icons.Filled.AudioFile, null); Spacer(Modifier.width(8.dp)); Text("Pick a file")
             }
@@ -412,15 +412,14 @@ private fun ClipEditor(vm: AppViewModel) {
             onClick = { askExport = true }, enabled = !vm.clipBusy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         ) { Text("Export all (${vm.clipMarks.size})") }
         Muted(
-            "The subtitles button transcribes the selection; hold it for the whole thing. Clips go to " +
-                (if (vm.clipOutFormat.video) "Movies" else "Music") + "/SpeechKit404."
+            "Saves to " + (if (vm.clipOutFormat.video) "Movies" else "Music") + "/SpeechKit404."
         )
     }
 
     if (askExport) AlertDialog(
         onDismissRequest = { askExport = false },
         title = { Text("Export ${vm.clipMarks.size} marked parts") },
-        text = { Text("Save each part as its own file, or join them in order into one file.") },
+        text = { Text("Separate files, or one joined file?") },
         confirmButton = { TextButton(onClick = { askExport = false; vm.exportMarks(joined = false) }) { Text("Separate files") } },
         dismissButton = { TextButton(onClick = { askExport = false; vm.exportMarks(joined = true) }) { Text("One joined file") } },
     )
