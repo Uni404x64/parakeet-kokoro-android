@@ -54,7 +54,7 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("kokoro_hq", false)
         set(v) = sp.edit().putBoolean("kokoro_hq", v).apply()
 
-    /** Background canvas: 0 off, 1 neural net, 2 matrix rain. */
+    /** Background canvas: 0 off, 1 neural net, 2 matrix rain, 3 phosphor scope. */
     var bgEffect: Int
         get() = sp.getInt("bg_effect", 1)
         set(v) = sp.edit().putInt("bg_effect", v).apply()
