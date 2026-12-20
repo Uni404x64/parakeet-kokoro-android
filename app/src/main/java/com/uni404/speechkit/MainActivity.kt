@@ -148,10 +148,12 @@ private fun Root(vm: AppViewModel) {
     val pager = rememberPagerState(initialPage = vm.mode.ordinal) { Mode.entries.size }
     // Bare icons (History, Settings, Copy...) take LocalContentColor, which defaults to black.
     // Give the whole screen the theme's text color so they show on every theme.
-    CompositionLocalProvider(LocalContentColor provides spec.text.c()) {
+    CompositionLocalProvider(LocalContentColor provides spec.text.c(), com.uni404.speechkit.ui.LocalSurfaceAlpha provides vm.surfaceAlpha) {
     Box(Modifier.fillMaxSize().background(spec.background.c())) {
         BackgroundCanvas(vm)
-        if (!vm.modelsReady) {
+        // While Settings is open only the background sits behind it, so Panel opacity shows on its own.
+        if (vm.showSettings && vm.modelsReady) {
+        } else if (!vm.modelsReady) {
             Box(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp)) { SetupScreen(vm) }
         } else {
             // imePadding lifts the card's bottom buttons above the keyboard. The card reaches
@@ -177,7 +179,7 @@ private fun Root(vm: AppViewModel) {
                             }
                         },
                     shape = MaterialTheme.shapes.large,
-                    color = spec.surface.c().copy(alpha = 0.86f),
+                    color = spec.surface.c().copy(alpha = 0.86f * vm.surfaceAlpha.cards),
                     contentColor = spec.text.c(),
                     border = BorderStroke(1.dp, spec.accent.c().copy(alpha = 0.45f)),
                 ) {

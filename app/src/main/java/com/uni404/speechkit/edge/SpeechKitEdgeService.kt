@@ -605,6 +605,7 @@ class SpeechKitEdgeService : AccessibilityService() {
             EdgeDrawer(
                 ui,
                 right = prefs.right,
+                alpha = com.uni404.speechkit.data.Prefs(this).alphaSheets,
                 onClose = { closeDrawer() },
                 onMic = { if (listening) stopDictation() else startDictation(fromDrawer = true) },
                 onSearch = { focusable(true) },

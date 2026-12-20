@@ -65,6 +65,7 @@ fun HistorySheet(vm: AppViewModel, onDismiss: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = LocalSpec.current.surface.c().copy(alpha = LocalSurfaceAlpha.current.sheets),
         // M3 1.4.0 oscillation bug: the sheet takes no insets; the list pads itself instead.
         contentWindowInsets = { WindowInsets(0.dp) },
     ) {
