@@ -94,6 +94,8 @@ class SpeechKitEdgeService : AccessibilityService() {
     private var dictation: EdgeDictation? = null
     private var route: EdgeRoute? = null
     private var target: AccessibilityNodeInfo? = null
+    /** A tab dictation that started with no text box may still move to one you tap into before stopping. */
+    private var lateAllowed = false
     private val heard = ArrayList<String>()
     private var continueId: Long? = null
     private var continueBase = ""
@@ -338,6 +340,7 @@ class SpeechKitEdgeService : AccessibilityService() {
         val r = EdgeRoute(targetInfo(t))
         route = r
         target = t?.takeIf { r.dest == EdgeRoute.Dest.FIELD }
+        lateAllowed = !fromDrawer && continueNote == null && r.dest == EdgeRoute.Dest.NOTE
         heard.clear()
         continueId = continueNote?.id
         continueBase = continueNote?.text.orEmpty()
@@ -425,9 +428,21 @@ class SpeechKitEdgeService : AccessibilityService() {
         dictation?.cancel()
     }
 
+    /** Late focus: started with no text box, and one is focused now. Moves the words there. */
+    private fun checkLateFocus(r: EdgeRoute) {
+        if (!lateAllowed) return
+        val now = focusedTextBox() ?: return
+        val moved = r.lateFocus(targetInfo(now)) ?: return
+        lateAllowed = false
+        target = now
+        lastEvent = "late focus: words go to the text box focused after starting"
+        ui.dest = r.commitMoved(moved) { inject(target, it) }
+    }
+
     private fun onSegment(text: String) {
         val r = route ?: return
         ui.draft = ""
+        if (prefs.talkMode == EdgePrefs.MODE_CONTINUOUS) checkLateFocus(r)
         if (prefs.talkMode == EdgePrefs.MODE_CONTINUOUS) {
             val where = r.commit(text) { inject(target, it) }
             ui.dest = where
@@ -463,6 +478,8 @@ class SpeechKitEdgeService : AccessibilityService() {
         handle?.level = 0f
         tabState()
         EdgeMicService.stop(this)
+        if (r != null && error == null && failMsg == null) checkLateFocus(r)
+        lateAllowed = false
         if (r != null && heard.isNotEmpty()) {
             val where = r.commit(EdgeText.join(heard)) { inject(target, it) }
             ui.dest = where
@@ -603,7 +620,7 @@ class SpeechKitEdgeService : AccessibilityService() {
         ui.drawerOpen = true
         flash?.dismiss()
         if (!listening) { ui.status = null; ui.failed = false; ui.inDrawer = false }
-        val frame = OverlayWindows.drawer(this, owner, onClose = { closeDrawer() }) {
+        val frame = OverlayWindows.drawer(this, owner, onClose = { closeDrawer() }, right = prefs.right) {
             EdgeDrawer(
                 ui,
                 right = prefs.right,
