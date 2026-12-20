@@ -101,6 +101,9 @@ dependencies {
     // Android one is only a stub off the phone.
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+    // Android-runtime tests (the Edge Drawer overlay owners) without a phone.
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test:core:1.6.1")
 }
 
 // Name every unit test in the CI log, so a run that silently tests nothing is visible.

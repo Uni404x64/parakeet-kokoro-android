@@ -4,6 +4,9 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+- The Edge Drawer crashed the moment you swiped or touched its tab (build 89), and stayed gone until a Force stop. Its drawer and pill windows now get everything they need before they open. A quick tap no longer opens the drawer by accident either: it takes a clear swipe toward the middle.
+
 ## [build-89] - 2026-12-19
 
 ### Added
