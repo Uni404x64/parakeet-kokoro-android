@@ -1,0 +1,33 @@
+name: YouTube runtime smoke test
+
+# Starts the YouTube runtime's programs (Python, yt-dlp, QuickJS, FFmpeg) on an Android
+# emulator. Run by hand from the Actions tab.
+on:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: ytrt-out
+          key: ytrt-${{ hashFiles('scripts/build-ytdlp-runtime.sh') }}
+      - name: Build the YouTube runtime
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: ./scripts/build-ytdlp-runtime.sh
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            adb push ytrt-out /data/local/tmp/ytrt && adb push scripts/smoke-ytrt.sh /data/local/tmp/smoke.sh && adb shell sh /data/local/tmp/smoke.sh
