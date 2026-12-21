@@ -4,8 +4,10 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-135] - 2026-12-21
+
 ### Changed
-- **YouTube downloads run on SpeechKit's own runtime** instead of youtubedl-android (GPL-3.0): python.org's official Python for Android, the official yt-dlp release, QuickJS-NG for YouTube's JavaScript checks, and an FFmpeg with LAME built for just what the app does, all built in CI from upstream sources. The APK has no third-party GPL code beside the Qualcomm NPU libraries now, and it's about 45 MB smaller.
+- **YouTube downloads run on SpeechKit's own runtime** instead of youtubedl-android (GPL-3.0): python.org's official Python for Android, the official yt-dlp release, QuickJS-NG for YouTube's JavaScript checks, and an FFmpeg with LAME built for just what the app does, all built in CI from upstream sources. The APK has no third-party GPL code beside the Qualcomm NPU libraries now, and the APK is about 37 MB smaller (55 MB instead of 92 MB).
 - yt-dlp updates itself with its own `-U`, which checks the release's SHA-256 sums.
 - Cancel stops yt-dlp and the FFmpeg it started (merging) together.
 - The first YouTube download after this update unpacks Python once; the old downloader's files (a few hundred MB) are deleted then.
@@ -435,7 +437,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-131...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-135...main
+[build-135]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-135
 [build-131]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-131
 [build-129]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-129
 [build-127]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-127

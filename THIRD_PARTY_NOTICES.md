@@ -2,7 +2,7 @@
 
 SpeechKit 404 is free software under the GNU General Public License version 3 (see [LICENSE](LICENSE)), with the additional permission below for Qualcomm's runtime libraries. It ships, or downloads when you ask, the third-party parts listed here. Each keeps its own license. This file is also inside the app: **Settings → About → Licenses & notices**.
 
-Checked on 2026-12-21. The Qualcomm files were checked in build 129's APK; the YouTube runtime (section 3) is built from upstream sources, with no youtubedl-android code or binaries (it replaced youtubedl-android in the first build after 131).
+Checked on 2026-12-21. The Qualcomm files were checked in build 129's APK; the YouTube runtime (section 3) is built from upstream sources, with no youtubedl-android code or binaries (it replaced youtubedl-android in build 135).
 
 ## 1. Additional permission under GNU GPL version 3 section 7
 
