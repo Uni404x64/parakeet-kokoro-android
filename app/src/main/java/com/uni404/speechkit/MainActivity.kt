@@ -98,8 +98,10 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
             SpeechKitTheme(vm.theme) { Root(vm) }
-            LaunchedEffect(vm.busy) {
-                if (vm.busy) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            // Watching a video keeps the screen on too, like any video player.
+            val keepOn = vm.busy || (vm.clipPlaying && vm.clipHasVideo)
+            LaunchedEffect(keepOn) {
+                if (keepOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
         }
@@ -189,11 +191,13 @@ private fun Root(vm: AppViewModel) {
         }
         // Settings: a full page over the app; Back closes it.
         if (vm.showSettings) SettingsPage(vm) { vm.showSettings = false }
+        // Clip's Watch mode: the file full screen, over everything.
+        else if (vm.clipWatching && vm.clipPlayer != null && vm.mode == Mode.CLIP) com.uni404.speechkit.ui.WatchScreen(vm)
         SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).systemBarsPadding().imePadding().padding(bottom = 76.dp))
     }
     }
     // Clip's player never keeps playing behind another mode (its page now stays composed).
-    LaunchedEffect(vm.mode) { if (vm.mode != Mode.CLIP) vm.clipPlayer?.pause() }
+    LaunchedEffect(vm.mode) { if (vm.mode != Mode.CLIP) { vm.clipPlayer?.pause(); vm.clipWatching = false } }
     if (vm.showHistory) HistorySheet(vm) { vm.showHistory = false }
 }
 

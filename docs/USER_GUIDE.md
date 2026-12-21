@@ -111,7 +111,8 @@ Clip is for grabbing parts of a YouTube video or a video/audio file on your phon
 **The editor** (once something is loaded):
 
 - **Top**: the title, the length, and **×** (Close). Close takes you back to the empty Clip screen. A YouTube video stays in the Clip cache if that's on (Settings → Storage → Clip cache), otherwise its downloaded copy is deleted. A file from your phone is only closed, never deleted. If you marked parts, it asks first.
-- **Preview**: the video (or a music note for audio). Tap it to play or pause.
+- **Preview**: the video at its own shape (a tall video shows square, so the editor stays in reach), or a music note for audio. Tap it to play or pause. **Double tap** it, or tap the full-screen icon in its corner, for **Watch mode**.
+- Playback keeps going with the screen off or in another app, like any player; the notification says **Playing** with the title and has **Stop**. Switching to Speak or Text, or opening Settings, pauses it. Unplugged headphones pause it instead of switching to the speaker, and a video keeps the screen on while it plays.
 - **Timeline**: a ruler with times on top, then picture frames (video) or loudness bars (audio). The white line in the middle is the playhead and stays put; the strip slides under it, like phone video editors. The time above the timeline is where the playhead is.
   - **Drag the strip** (or the ruler) left or right to scrub. Let go mid-swipe and it keeps gliding, then stops. If it was playing, it carries on from where you stop.
   - **Pinch** to zoom in or out around the playhead. Zoomed in, the frames get sharper as they load.
@@ -127,6 +128,17 @@ Clip is for grabbing parts of a YouTube video or a video/audio file on your phon
 - **+ Mark**: adds the selection to a list of chips like `#1 0:12–0:24 ×`. Tap a chip to jump back to it, **×** to remove it. **Export all (N)** saves every mark, either as **Separate files** or **One joined file** in order.
 - **Transcribe** (subtitles icon): tap to transcribe just the selection, or **hold** to transcribe the whole source. The text appears in Text, with timestamps that match the source.
 - Exporting shows progress in the card and the status strip, with an **×** to cancel.
+
+**Watch mode** (for watching or listening rather than cutting):
+
+- The file fills the screen and the system bars hide (swipe from the edge to see them for a moment). A wide video turns the phone sideways by itself; the rotate icon at the top flips between sideways and upright.
+- The whole file plays: In and Out are left alone, and nothing stops at Out.
+- **Tap** shows or hides the controls; they fade after 3 seconds of playing. **Double tap** the left or right third of the screen to skip 10 seconds back or forward (keep tapping to skip more), or the middle to play or pause.
+- Big **back 10 s**, **Play/Pause** and **forward 10 s** buttons in the middle, and a seek bar with the time along the bottom.
+- The speed button at the top steps through **1×**, **1.25×**, **1.5×**, **2×**, **0.5×** and **0.75×**. Back in the editor, playback is normal speed again.
+- An audio file shows a big music note and its title, with the controls always showing.
+- **Back** (or the exit icon, top left) returns to the editor at the same spot.
+- Straight to Watch mode: the **play** icon on a row in History → Media, or **Open with** → SpeechKit 404 on a video or audio file in your file manager.
 
 ## Text (transcripts and dictation)
 
@@ -154,7 +166,7 @@ Two chips at the top, like Settings: **Transcripts** and **Media**.
 
 **Media**
 - Your saved videos and audio: everything in Movies/SpeechKit404 and Music/SpeechKit404 (Save video, Save as MP3 and Clip's own saved clips), read straight from the phone, so files you delete in the gallery disappear here too. Also the YouTube videos in the Clip cache, and ones the cache already cleared (title and link only).
-- Tap a row to open it in Clip. The icons are **Transcribe** (the transcript lands in Text and in Transcripts), **Share** and **Delete** (asks first; deleting a saved file can't be undone). A cleared video has a **Download again** icon instead; tapping it downloads it at the same quality.
+- Tap a row to open it in Clip. The icons are **Watch** or **Listen** (the play icon: opens it full screen in Watch mode, playing), **Transcribe** (the transcript lands in Text and in Transcripts), **Share** and **Delete** (asks first; deleting a saved file can't be undone). A cleared video has a **Download again** icon instead; tapping it downloads it at the same quality.
 - **Open folder** at the top opens your file manager at Movies/SpeechKit404 (it asks which folder when you have both videos and audio).
 - Without extra permission, Media shows the files this install of the app saved. Files from before a reinstall need **Allow access** at the bottom of the list.
 

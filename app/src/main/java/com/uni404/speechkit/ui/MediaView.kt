@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.AlertDialog
@@ -138,6 +139,7 @@ fun ColumnScope.MediaView(vm: AppViewModel, onClose: () -> Unit) {
             MediaRow(
                 m,
                 onOpen = { vm.openMedia(m); onClose() },
+                onWatch = { vm.openMedia(m, watch = true); onClose() },
                 onTranscribe = { vm.transcribeMedia(m); onClose() },
                 onShare = { shareMedia(ctx, m) },
                 onAgain = { vm.downloadMediaAgain(m); onClose() },
@@ -198,6 +200,7 @@ private fun OpenFolderButton(items: List<MediaLibrary.Item>) {
 private fun MediaRow(
     m: MediaLibrary.Item,
     onOpen: () -> Unit,
+    onWatch: () -> Unit,
     onTranscribe: () -> Unit,
     onShare: () -> Unit,
     onAgain: () -> Unit,
@@ -216,6 +219,8 @@ private fun MediaRow(
             if (m.state == MediaLibrary.State.GONE) {
                 IconButton(onClick = onAgain) { Icon(Icons.Filled.CloudDownload, "Download again") }
             } else {
+                // Straight to the full-screen player, for watching or listening.
+                IconButton(onClick = onWatch) { Icon(Icons.Filled.PlayCircle, if (m.video) "Watch" else "Listen") }
                 IconButton(onClick = onTranscribe) { Icon(Icons.Filled.Subtitles, "Transcribe") }
                 IconButton(onClick = onShare) { Icon(Icons.Filled.Share, "Share") }
             }

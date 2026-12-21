@@ -48,6 +48,8 @@ object SessionWork {
         val jobPct: Int = -1,
         /** The running job transcribes or converts (mediaProcessing) rather than only downloads (dataSync). */
         val jobProcessing: Boolean = false,
+        /** Clip's player alone is playing this file (title), so the notification says so. */
+        val media: String? = null,
     ) {
         val any get() = mic || play || download || jobs > 0
         val canStop get() = mic || play
@@ -335,7 +337,7 @@ class SpeechForegroundService : Service() {
     }
 
     private fun notification(w: SessionWork.Work): Notification {
-        val mode = if (w.mic || (w.jobs > 0 && !w.play)) Mode.TEXT else Mode.SPEAK
+        val mode = if (w.mic || (w.jobs > 0 && !w.play)) Mode.TEXT else if (w.media != null) Mode.CLIP else Mode.SPEAK
         val open = PendingIntent.getActivity(
             this, 1,
             Intent(this, MainActivity::class.java)
@@ -348,6 +350,7 @@ class SpeechForegroundService : Service() {
             w.mic && w.micSilenced -> "Mic paused by a call or another app"
             w.mic && w.play -> "Listening… and reading aloud"
             w.mic -> "Listening…"
+            w.play && w.media != null -> "Playing ${w.media}"
             w.play -> "Reading aloud…"
             w.download -> "Downloading models…"
             else -> w.jobLabel ?: "Working…"

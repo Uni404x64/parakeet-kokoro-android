@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.MusicNote
@@ -81,8 +82,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.SeekParameters
@@ -227,17 +226,22 @@ private fun ClipEditor(vm: AppViewModel) {
     // Playhead, plus stopping (or looping) at the Out point.
     LaunchedEffect(player) {
         val p = player ?: return@LaunchedEffect
+        var before = p.currentPosition
         while (true) {
             pos = p.currentPosition
             playing = p.isPlaying
             if (playing) vm.clipProbe(pos)
-            if (p.isPlaying && pos >= outMs) {
+            // Stop (or loop) only when playback runs across Out, so a file played on past Out
+            // from Watch mode isn't paused the moment you come back.
+            if (p.isPlaying && !vm.clipWatching && before < outMs && pos >= outMs) {
                 if (loop) p.seekTo(inMs) else { p.pause(); p.seekTo(outMs) }
             }
+            before = pos
             delay(40)
         }
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { player?.pause() }
+    // No pause when the screen turns off: audio keeps playing like any player, with Stop in
+    // the notification. Leaving Clip (another mode, Settings) still pauses it.
     DisposableEffect(player) { onDispose { player?.pause() } }
 
     fun playPause() {
@@ -267,16 +271,24 @@ private fun ClipEditor(vm: AppViewModel) {
             dismissButton = { TextButton(onClick = { askClose = false }) { Text("Keep") } },
         )
 
-        // Preview: the video, capped at 16:9, or a plain strip for audio.
+        // Preview: the video at its own shape (square at the tallest, so the editor stays in
+        // reach), or a plain strip for audio. Tap plays, double tap or the corner button
+        // opens Watch mode.
         Box(
-            Modifier.fillMaxWidth().aspectRatio(if (vm.clipHasVideo) 16f / 9f else 4f)
+            Modifier.fillMaxWidth().aspectRatio(if (vm.clipHasVideo) vm.clipVideoAspect.coerceIn(1f, 2.4f) else 4f)
                 .background(Color.Black, MaterialTheme.shapes.medium)
-                .pointerInput(Unit) { detectTapGestures { playPause() } },
+                .pointerInput(Unit) { detectTapGestures(onDoubleTap = { vm.clipWatching = true }, onTap = { playPause() }) },
             contentAlignment = Alignment.Center,
         ) {
-            if (vm.clipHasVideo) ContentFrame(player, Modifier.fillMaxSize(), surfaceType = SURFACE_TYPE_TEXTURE_VIEW, contentScale = ContentScale.Fit)
+            // While Watch mode shows the video, this frame lets go of the player: one surface
+            // at a time, and it takes the picture back when Watch mode closes.
+            if (vm.clipHasVideo) { if (!vm.clipWatching) ContentFrame(player, Modifier.fillMaxSize(), surfaceType = SURFACE_TYPE_TEXTURE_VIEW, contentScale = ContentScale.Fit) }
             else Icon(Icons.Filled.MusicNote, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(36.dp))
             if (!playing) Icon(Icons.Filled.PlayArrow, "Play", tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(48.dp))
+            IconButton(
+                onClick = { vm.clipWatching = true },
+                modifier = Modifier.align(Alignment.BottomEnd),
+            ) { Icon(Icons.Filled.Fullscreen, if (vm.clipHasVideo) "Watch full screen" else "Open the big player", tint = Color.White.copy(alpha = 0.85f)) }
         }
 
         Text(

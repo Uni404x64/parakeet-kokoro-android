@@ -10,7 +10,7 @@ What else it does, all on the phone:
 
 1. **Edge Dictation, system-wide:** the headline feature. Dictate into messages, notes, browsers and forms from the screen edge. Swipe the tab out for the **Edge Drawer**, your saved transcripts, to copy or insert again.
 2. **Offline text to speech with Kokoro:** 54 natural voices. Paste text and listen, save it as MP3, M4A or WAV, or select text in any app and pick **Read aloud**.
-3. **Clip and share-to-transcribe:** trim parts out of a YouTube video or your own files (MP4, MP3, M4A or WAV, no watermark), or share a link or file and get the transcript in the background.
+3. **Clip and share-to-transcribe:** trim parts out of a YouTube video or your own files (MP4, MP3, M4A or WAV, no watermark), or share a link or file and get the transcript in the background. Clip doubles as a player: **Watch mode** plays any video or audio file full screen, sideways, with big controls and speed.
 
 <!-- SCREENSHOT SLOTS: docs/media/speak.png (Speak with a voice picked), docs/media/clip.png (Clip timeline with a selection), docs/media/drawer.png (Edge Drawer open over an app). -->
 

@@ -329,8 +329,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             (downloadProgress.sumOf { it.fraction.coerceIn(0f, 1f).toDouble() } / downloadProgress.size * 100).toInt()
         else -1
         return SessionWork.Work(
-            mic = liveRunning, play = playing || wavPlaying, download = downloading,
+            mic = liveRunning, play = playing || wavPlaying || clipPlaying, download = downloading,
             micSilenced = liveSilenced, downloadPct = pct,
+            media = if (clipPlaying && !playing && !wavPlaying) clipTitle.ifBlank { "Media" } else null,
         )
     }
 
@@ -339,6 +340,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (liveRunning) stopLive()
         if (speakState != SpeakState.IDLE && speakState != SpeakState.GENERATING) stopSpeak()
         pauseWav()
+        clipPlayer?.pause()
     }
 
     /** Swiped out of Recents: save the dictation so far right now, then stop everything. */
@@ -1503,7 +1505,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     uri?.let { openSharedFile(it) }
                 }
             }
-            Intent.ACTION_VIEW -> intent.data?.let { openSharedFile(it) }
+            // "Open with" from a file manager: someone wants to see it, so it plays in Watch mode.
+            Intent.ACTION_VIEW -> intent.data?.let { openSharedFile(it, watch = true) }
         }
     }
 
@@ -1632,6 +1635,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The preview player, made when a source loads and released on Unload. */
     var clipPlayer by mutableStateOf<ExoPlayer?>(null)
         private set
+    /** The preview player is playing (from its listener). Keeps the screen on for video and
+     *  the app alive with the screen off, through the session notification. */
+    var clipPlaying by mutableStateOf(false)
+        private set
+    /** Width / height of the loaded video as it shows, pixel shape included. */
+    var clipVideoAspect by mutableStateOf(16f / 9f)
+        private set
+    /** Watch mode: the file plays full screen with big controls, ignoring In and Out. */
+    var clipWatching by mutableStateOf(false)
 
     val clipBusy: Boolean get() = clipLoading || clipExportLabel != null
 
@@ -1721,7 +1733,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Tap on a Media row: open it in Clip (a cleared one downloads again). */
-    fun openMedia(item: com.uni404.speechkit.data.MediaLibrary.Item) {
+    /** History → Media: open [item] in Clip, or with [watch] straight into Watch mode, playing. */
+    fun openMedia(item: com.uni404.speechkit.data.MediaLibrary.Item, watch: Boolean = false) {
         val uri = item.uri
         if (item.state == com.uni404.speechkit.data.MediaLibrary.State.GONE || uri == null) { downloadMediaAgain(item); return }
         if (clipBusy) { toast = "Clip is busy. Try again when it's done."; return }
@@ -1730,9 +1743,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             item.cacheId?.let { id -> scope.launch(Dispatchers.IO) { clipCache.touch(id) } }
             if (item.url != null) ytUrl = item.url
             unloadClip(deleteCache = true)
-            loadClip(uri, item.title, downloaded = true)
+            loadClip(uri, item.title, downloaded = true, watch = watch)
         } else {
-            loadClip(uri, item.title, downloaded = false)
+            loadClip(uri, item.title, downloaded = false, watch = watch)
         }
     }
 
@@ -1816,9 +1829,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         refreshClipCache()
     }
 
-    private fun openSharedFile(uri: Uri) {
+    private fun openSharedFile(uri: Uri, watch: Boolean = false) {
         mode = Mode.CLIP
-        loadClip(uri, displayName(uri).substringBeforeLast('.'), downloaded = false)
+        loadClip(uri, displayName(uri).substringBeforeLast('.'), downloaded = false, watch = watch)
     }
 
     fun pickClipFile(uri: Uri) {
@@ -1900,7 +1913,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun cancelClipLoad() { YouTube.cancel(); clipJob?.cancel() }
 
-    private fun loadClip(uri: Uri, title: String, downloaded: Boolean) {
+    private fun loadClip(uri: Uri, title: String, downloaded: Boolean, watch: Boolean = false) {
         if (!downloaded) {
             // A local file replaces a downloaded one, so clear the download cache.
             unloadClip()
@@ -1929,18 +1942,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (!info.hasVideo && clipOutFormat == ClipOut.MP4) clipOutFormat = ClipOut.MP3
                 if (info.hasVideo && clipOutFormat != ClipOut.MP4 && downloaded) clipOutFormat = ClipOut.MP4
                 clipPlayer = runCatching {
-                    ExoPlayer.Builder(ctx).build().apply {
+                    ExoPlayer.Builder(ctx)
+                        // A call or another app's sound pauses it; unplugged headphones pause it
+                        // instead of blasting the speaker; the CPU stays up with the screen off.
+                        .setAudioAttributes(
+                            androidx.media3.common.AudioAttributes.Builder()
+                                .setUsage(androidx.media3.common.C.USAGE_MEDIA)
+                                .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+                            true,
+                        )
+                        .setHandleAudioBecomingNoisy(true)
+                        .setWakeMode(androidx.media3.common.C.WAKE_MODE_LOCAL)
+                        .build().apply {
                         // A file the phone can't decode: say so instead of a frozen player.
                         addListener(object : androidx.media3.common.Player.Listener {
                             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                                 reportError("Clip playback", error, quiet = true)
                                 clipError = "Can't play this file here. Export may still work."
                             }
+                            override fun onIsPlayingChanged(isPlaying: Boolean) { clipPlaying = isPlaying }
+                            override fun onVideoSizeChanged(size: androidx.media3.common.VideoSize) {
+                                if (size.width > 0 && size.height > 0)
+                                    clipVideoAspect = size.width * size.pixelWidthHeightRatio / size.height
+                            }
                         })
                         setMediaItem(MediaItem.fromUri(uri))
                         prepare()
                     }
                 }.getOrElse { reportError("Clip player", it, "Couldn't start the player: ${it.message}"); null }
+                if (watch && clipPlayer != null) { clipWatching = true; clipPlayer?.play() }
             }
             clipPreviewJob = scope.launch(Dispatchers.IO + kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
                 // Frames and loudness are extras: the clip still plays and exports without them.
@@ -1970,6 +2000,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         clipPreviewJob?.cancel()
         clipPlayer?.release()
         clipPlayer = null
+        clipPlaying = false
+        clipWatching = false
+        clipVideoAspect = 16f / 9f
         val was = clipSource
         clipSource = null
         clipTitle = ""
@@ -2100,7 +2133,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }.getOrNull() ?: uri.lastPathSegment ?: "Audio file"
 
+    /** Headphones or a Bluetooth speaker dropped out: pause reading aloud and the Speak file
+     *  rather than carry on out of the phone's speaker. Clip's player does this itself. */
+    private val noisyReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context?, i: Intent?) {
+            if (i?.action != android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY) return
+            ui {
+                if (speakState == SpeakState.PLAYING && player?.paused == false) pauseOrResume()
+                pauseWav()
+            }
+        }
+    }
+
     override fun onCleared() {
+        runCatching { ctx.unregisterReceiver(noisyReceiver) }
         checkpointLive(blocking = true)
         SessionWork.onStop = null
         SessionWork.onTaskRemoved = null
@@ -2124,6 +2170,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // running; the foreground service follows it and stops as soon as nothing is.
         SessionWork.onStop = { ui { stopEverythingAudible() } }
         SessionWork.onTaskRemoved = { onSwipedAway() }
+        runCatching {
+            ContextCompat.registerReceiver(
+                ctx, noisyReceiver, android.content.IntentFilter(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }
         scope.launch(Dispatchers.Main) {
             androidx.compose.runtime.snapshotFlow { sessionWork() }.collect { SessionWork.update(ctx, it) }
         }
