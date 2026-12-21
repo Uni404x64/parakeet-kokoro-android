@@ -214,6 +214,7 @@ A full page with six groups: **Appearance**, **Voices**, **Dictation**, **Storag
 - The build you're on ("SpeechKit 404 · build N · code version") and the phone's chip.
 - **App updates**: **Check for updates** asks GitHub whether a newer build is out (only when you tap it). If one is, **Open release** opens its page in your browser; download the APK there and it installs over this one.
 - **User guide** opens this page.
+- **Licenses & notices**: every library and model the app uses, with its license and the license texts. It works offline.
 - **Bug reports**: **Copy diagnostics** is always there. If this build has crashed since you last cleared it, the crash shows too, with **Copy crash report** and **Clear**. Crash reports from older builds are deleted when you update.
 - **Credits**: tap to show the list.
 

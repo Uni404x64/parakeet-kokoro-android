@@ -4,6 +4,12 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+- **Licenses & notices** (Settings → About): the full list of bundled libraries and downloadable models, with their licenses, versions and the license texts, readable offline. The same file is `THIRD_PARTY_NOTICES.md` in the repository.
+
+### Changed
+- The license notes now name the Qualcomm QNN libraries' own license (Qualcomm AI Stack License) and keep them out of the GPL, and correct FFmpeg to the GPL-3.0-or-later build the app actually ships.
+
 ## [build-129] - 2026-12-21
 
 ### Added
