@@ -46,6 +46,26 @@ jobs:
           path: qnn-out/*.so
           retention-days: 3
 
+  ytrt:
+    name: YouTube runtime (Python, yt-dlp, QuickJS, LGPL FFmpeg)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: ytrt-out
+          key: ytrt-${{ hashFiles('scripts/build-ytdlp-runtime.sh') }}
+      - name: Build the YouTube runtime
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: ./scripts/build-ytdlp-runtime.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ytrt
+          path: ytrt-out
+          retention-days: 3
+
   check:
     name: Compile check (fast)
     runs-on: ubuntu-latest
@@ -69,9 +89,9 @@ jobs:
 
   apk:
     name: APK
-    needs: [qnn, check]
+    needs: [qnn, check, ytrt]
     # Still builds a CPU-only APK if the NPU build broke.
-    if: ${{ !cancelled() && needs.check.result == 'success' }}
+    if: ${{ !cancelled() && needs.check.result == 'success' && needs.ytrt.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -91,6 +111,12 @@ jobs:
 
       - name: Get the natural reader's parts (ONNX Runtime Java, Misaki, tagger)
         run: ./scripts/fetch-tts-deps.sh
+
+      - name: Get the YouTube runtime
+        uses: actions/download-artifact@v4
+        with:
+          name: ytrt
+          path: app/ytrt
 
       - name: Get NPU libs
         id: qnn
