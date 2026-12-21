@@ -55,11 +55,37 @@ for m in "$PREFIX/lib/$PYMM"/lib-dynload/_ssl*.so; do "$TC/bin/llvm-readelf" -d 
     && find "$PYMM" -name '__pycache__' -prune -exec rm -rf {} + \
     && zip -qr -9 "$OUT/assets/ytrt/python.zip" "$PYMM" )
 # The launcher: the "python" program, which the app starts in its own process.
+# It loads the lib*_python.so files from its own folder first: Python's extension modules
+# (_ssl, _sqlite3) name them only by file name, and the dynamic linker then finds them
+# already loaded, whatever library path the system honours.
 cat > pylaunch.c <<'EOF'
 #include <Python.h>
-int main(int argc, char **argv) { return Py_BytesMain(argc, argv); }
+#include <dlfcn.h>
+#include <limits.h>
+#include <string.h>
+#include <unistd.h>
+static void preload(const char *dir, const char *name) {
+    char p[PATH_MAX];
+    snprintf(p, sizeof p, "%s/%s", dir, name);
+    dlopen(p, RTLD_NOW | RTLD_GLOBAL);
+}
+int main(int argc, char **argv) {
+    char exe[PATH_MAX];
+    ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
+    if (n > 0) {
+        exe[n] = 0;
+        char *slash = strrchr(exe, '/');
+        if (slash) {
+            *slash = 0;
+            preload(exe, "libcrypto_python.so");
+            preload(exe, "libssl_python.so");
+            preload(exe, "libsqlite3_python.so");
+        }
+    }
+    return Py_BytesMain(argc, argv);
+}
 EOF
-"$CC" -O2 -fPIE -pie -Wl,-rpath,'$ORIGIN' -I"$PREFIX/include/$PYMM" pylaunch.c -L"$PREFIX/lib" -l"${PYMM}" -o "$JNI/libpylaunch.so"
+"$CC" -O2 -fPIE -pie -Wl,-rpath,'$ORIGIN' -I"$PREFIX/include/$PYMM" pylaunch.c -L"$PREFIX/lib" -l"${PYMM}" -ldl -o "$JNI/libpylaunch.so"
 
 # ---- yt-dlp ------------------------------------------------------------------------
 get "https://github.com/yt-dlp/yt-dlp/releases/download/$YTDLP_VER/yt-dlp" "$OUT/assets/ytrt/yt-dlp"
