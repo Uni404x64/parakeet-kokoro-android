@@ -4,6 +4,12 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+- **YouTube downloads run on SpeechKit's own runtime** instead of youtubedl-android (GPL-3.0): python.org's official Python for Android, the official yt-dlp release, QuickJS-NG for YouTube's JavaScript checks, and an FFmpeg with LAME built for just what the app does, all built in CI from upstream sources. The APK has no third-party GPL code beside the Qualcomm NPU libraries now, and it's about 45 MB smaller.
+- yt-dlp updates itself with its own `-U`, which checks the release's SHA-256 sums.
+- Cancel stops yt-dlp and the FFmpeg it started (merging) together.
+- The first YouTube download after this update unpacks Python once; the old downloader's files (a few hundred MB) are deleted then.
+
 ## [build-131] - 2026-12-21
 
 ### Added
