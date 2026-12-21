@@ -4,6 +4,24 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+- **Watch mode** (Clip): the loaded video or audio file full screen, for watching or listening rather than cutting. Open it with the full-screen icon on the preview or a double tap on it.
+  - The system bars hide, a wide video turns the phone sideways by itself, and a rotate button flips it.
+  - The whole file plays, ignoring In and Out.
+  - Big back 10 s, Play/Pause and forward 10 s buttons, a seek bar with times, and a speed button (0.5× to 2×). Tap shows or hides the controls; they fade after 3 seconds.
+  - Double tap the left or right third to skip 10 seconds, the middle to play or pause.
+- **Watch / Listen** icon on each History → Media row: opens the file straight in Watch mode, playing.
+- **Open with → SpeechKit 404** on a video or audio file in a file manager now opens it in Watch mode, playing (it was labeled Transcribe and only opened Clip).
+
+### Changed
+- Clip's preview shows a video at its own shape instead of always 16:9; a tall video shows square.
+- Clip playback keeps going with the screen off or in another app; the notification shows **Playing** with the title and **Stop**. Switching to Speak or Text still pauses it.
+- Turning the phone no longer pauses Clip's playback or restarts the screen.
+- A video playing in Clip keeps the screen on.
+
+### Fixed
+- Unplugging headphones (or a Bluetooth speaker dropping out) pauses Clip, reading aloud and the Speak player, instead of carrying on out of the phone's speaker. A call or another app's sound pauses Clip too.
+
 ## [build-127] - 2026-12-20
 
 ### Added
