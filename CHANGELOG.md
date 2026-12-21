@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-131] - 2026-12-21
+
 ### Added
 - **Licenses & notices** (Settings → About): the full list of bundled libraries and downloadable models, with their licenses, versions and the license texts, readable offline. The same file is `THIRD_PARTY_NOTICES.md` in the repository.
 
@@ -427,7 +429,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-129...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-131...main
+[build-131]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-131
 [build-129]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-129
 [build-127]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-127
 [build-125]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-125
