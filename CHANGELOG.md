@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-129] - 2026-12-21
+
 ### Added
 - **Watch mode** (Clip): the loaded video or audio file full screen, for watching or listening rather than cutting. Open it with the full-screen icon on the preview or a double tap on it.
   - The system bars hide, a wide video turns the phone sideways by itself, and a rotate button flips it.
@@ -419,7 +421,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-127...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-129...main
+[build-129]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-129
 [build-127]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-127
 [build-125]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-125
 [build-123]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-123
