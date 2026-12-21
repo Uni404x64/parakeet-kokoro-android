@@ -279,9 +279,9 @@ SpeechKit 404 stands on these projects. Thank you to everyone who made them.
 | Averaged-perceptron POS tagger weights ([NLTK data](https://github.com/nltk/nltk_data), from [textblob-aptagger](https://github.com/sloria/textblob-aptagger)), ported to Kotlin | Matthew Honnibal, Steven Loria, NLTK | MIT |
 | [youtubedl-android](https://github.com/yausername/youtubedl-android) (yt-dlp, Python and ffmpeg packaged for Android; JunkFood02's Maven build) | yausername, JunkFood02 | GPL-3.0 |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | yt-dlp contributors | Unlicense |
-| [FFmpeg](https://ffmpeg.org) | FFmpeg developers | LGPL-2.1+ / GPL, depending on build |
+| [FFmpeg](https://ffmpeg.org) 7.1.4 (Termux build inside youtubedl-android, with x264, x265 and Xvid) | FFmpeg developers | GPL-3.0-or-later as built |
 | Python runtime (inside youtubedl-android) | Python Software Foundation | PSF License |
-| Qualcomm AI Engine Direct (QNN) runtime libraries, NPU build only | Qualcomm | Qualcomm's license; redistributed by sherpa-onnx |
+| Qualcomm AI Engine Direct (QNN) runtime 2.40.0: `libQnnHtp.so`, `libQnnSystem.so`, `libQnnHtpV79Skel.so`, `libQnnHtpV79Stub.so` | Qualcomm Technologies, Inc. | Qualcomm AI Stack License (proprietary, not GPL); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
 | Jetpack Compose, AndroidX, Kotlin, Apache Commons Compress | Google, JetBrains, Apache | Apache-2.0 |
 
 Parakeet TDT 0.6B v2 by NVIDIA is used under [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/). The app downloads sherpa-onnx's ONNX conversions of it: int8 for the CPU, and a Qualcomm QNN build for the NPU. SpeechKit 404 makes no other changes to the model.
@@ -289,7 +289,7 @@ Parakeet TDT 0.6B v2 by NVIDIA is used under [CC-BY-4.0](https://creativecommons
 ## Notes
 
 - Signing: since build 17, release builds are signed with a key that lives only in two GitHub Actions secrets, `SIGNING_KEYSTORE_BASE64` and `SIGNING_PASSWORD`. No key file is in the working tree. CI unpacks the key into the build machine's temp folder, signs, and deletes it. Forks and builds without the secrets get the standard debug key and are never published.
-- Retired key in git history: `signing/release.p12` was added in `594aa1e` and removed in `a5c44cd`. It is a different, retired key that only signed the early builds 7 and 13, and it is no longer used for anything. Any APK signed with it, or with anything other than the certificate below, is not an official SpeechKit 404 release.
+- Retired keys in git history: `signing/release.p12` was added in `594aa1e` and removed in `a5c44cd`. It is a different, retired key that only signed the early builds 7 and 13, and it is no longer used for anything. Before that, `app/release.keystore` and its password sat in `app/build.gradle.kts` from `24fc044` until `3942204`; it signed build 1, so anyone can sign an APK with it. Build 1 should be uninstalled, not updated. Any APK signed with it, or with anything other than the certificate below, is not an official SpeechKit 404 release.
 - Release certificate SHA-256: `E2:D6:FA:F5:26:92:A1:E8:88:F6:3F:3E:77:37:D7:8E:BD:99:B4:39:41:C6:D9:FE:BA:A2:E4:2D:73:07:95:30`. Every release build prints it in the "Signing key" step of its Actions log. To check an APK you downloaded: `apksigner verify --print-certs SpeechKit404-buildN-npu.apk` and compare the "certificate SHA-256 digest" line (apksigner shows it without colons, in lower case).
 - Models live in the app's private storage. Uninstalling removes them.
 
@@ -299,10 +299,14 @@ Parakeet TDT 0.6B v2 by NVIDIA is used under [CC-BY-4.0](https://creativecommons
 - **Special Thanks:** Gemini — sounding board, design bounce-offs, and a second pair of eyes
 - **Powered by:** Kokoro TTS, Misaki, NVIDIA Parakeet, sherpa-onnx, ONNX Runtime, AndroidX Media3, yt-dlp, FFmpeg
 
-## License
+## License and third-party notices
 
-SpeechKit 404 is free software under the [GNU General Public License v3.0](LICENSE) (GPL-3.0). You can use, study, share and change it; if you share a changed version, share its source under the same license. It's GPL because it includes youtubedl-android, which is GPL-3.0. The models and other libraries keep their own licenses, listed in [Model and library credits](#model-and-library-credits).
+SpeechKit 404 is free software under the [GNU General Public License v3.0](LICENSE) (GPL-3.0). You can use, study, share and change it; if you share a changed version, share its source under the same license. It's GPL because it includes youtubedl-android, which is GPL-3.0.
 
 Copyright (C) 2026 Uni404x64.
 
-Additional permission under GNU GPL version 3 section 7: if you modify this program, or any covered work, by linking or combining it with the Qualcomm AI Engine Direct (QNN) runtime libraries (or a modified version of them), containing parts covered by the terms of Qualcomm's license, the licensors of this program grant you additional permission to convey the resulting work.
+**Additional permission under GNU GPL version 3 section 7:** If you modify this Program, or any covered work, by linking or combining it with the Qualcomm AI Engine Direct (QNN) runtime libraries of the Qualcomm AI Runtime (QAIRT) SDK (or a modified version of those libraries), containing parts covered by the terms of the Qualcomm AI Stack License, the licensors of this Program grant you additional permission to convey the resulting work.
+
+**Carve-out:** the four Qualcomm QNN libraries in the APK are not under the GPL. They are Qualcomm's, under the Qualcomm AI Stack License, distributed only as object code inside the app; don't extract and share them on their own. They are fetched by CI and never committed here. The permission above covers only Uni404x64's own code.
+
+Every bundled library and downloadable model, with versions, licenses, hashes and the FFmpeg build details, is in **[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)**, also in the app under Settings → About → **Licenses & notices**.

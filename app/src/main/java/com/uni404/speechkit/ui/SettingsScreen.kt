@@ -564,6 +564,9 @@ private fun AboutSection(vm: AppViewModel) {
                 )
             }.onFailure { vm.toast = "Couldn't open the browser." }
         }) { Text("User guide") }
+        var licenses by remember { mutableStateOf(false) }
+        TextButton(onClick = { licenses = true }) { Text("Licenses & notices") }
+        if (licenses) LicensesDialog { licenses = false }
     }
     LastCrash(vm)
     Panel {
@@ -586,8 +589,10 @@ private val CREDITS = listOf(
     "Parakeet TDT 0.6B v2 by NVIDIA (CC-BY-4.0)",
     "Silero VAD (MIT)",
     "sherpa-onnx by k2-fsa (Apache-2.0)",
-    "yt-dlp and youtubedl-android",
-    "Full list in the README on GitHub.",
+    "yt-dlp and youtubedl-android (GPL-3.0)",
+    "FFmpeg (GPL-3.0-or-later build)",
+    "Qualcomm QNN runtime (AI Stack License)",
+    "Full list: Licenses & notices, above.",
 )
 
 /** Settings → Engine → Clip cache: how long YouTube videos loaded in Clip stay, and how much room they get. */
