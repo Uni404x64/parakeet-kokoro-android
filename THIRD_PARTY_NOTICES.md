@@ -2,7 +2,7 @@
 
 SpeechKit 404 is free software under the GNU General Public License version 3 (see [LICENSE](LICENSE)), with the additional permission below for Qualcomm's runtime libraries. It ships, or downloads when you ask, the third-party parts listed here. Each keeps its own license. This file is also inside the app: **Settings → About → Licenses & notices**.
 
-Last checked against build 129's APK (`SpeechKit404-build129-npu.apk`) on 2026-12-21.
+Checked on 2026-12-21. The Qualcomm files were checked in build 129's APK; the YouTube runtime (section 3) is built from upstream sources, with no youtubedl-android code or binaries (it replaced youtubedl-android in the first build after 131).
 
 ## 1. Additional permission under GNU GPL version 3 section 7
 
@@ -10,7 +10,7 @@ Copyright (C) 2026 Uni404x64.
 
 If you modify this Program, or any covered work, by linking or combining it with the Qualcomm AI Engine Direct (QNN) runtime libraries of the Qualcomm AI Runtime (QAIRT) SDK (or a modified version of those libraries), containing parts covered by the terms of the Qualcomm AI Stack License, the licensors of this Program grant you additional permission to convey the resulting work.
 
-What this covers: only the code whose copyright Uni404x64 holds (everything in this repository's `app/`, `scripts/` and `tools/` folders). It does not, and cannot, change the license of any third-party part below. The Qualcomm libraries are not under the GPL; section 2 says what they are under.
+What this covers: only the code whose copyright Uni404x64 holds (everything in this repository's `app/`, `scripts/` and `tools/` folders). It does not, and cannot, change the license of any third-party part below. The APK now holds no third-party GPL code (the youtubedl-android library and its GPL FFmpeg were replaced), so nothing else under the GPL sits in the app beside the Qualcomm libraries. The Qualcomm libraries are not under the GPL; section 2 says what they are under.
 
 ## 2. Qualcomm QAIRT / QNN runtime libraries (not GPL, not open source)
 
@@ -51,25 +51,24 @@ Qualcomm, Snapdragon and Hexagon are trademarks of Qualcomm Incorporated.
 | ONNX Runtime (`libonnxruntime.so`, `libonnxruntime4j_jni.so`, Java API), Android build from csukuangfj/onnxruntime-libs | 1.28.2 | MIT | Copyright (c) Microsoft Corporation | https://github.com/microsoft/onnxruntime |
 | Misaki English G2P: US/UK dictionaries (in `assets/g2p`) and the lexicon logic ported to Kotlin | | Apache-2.0 | hexgrad | https://github.com/hexgrad/misaki |
 | Averaged-perceptron POS tagger weights (`assets/g2p/tagger.bin`), ported to Kotlin | | MIT | Matthew Honnibal, Steven Loria, NLTK Project | https://github.com/sloria/textblob-aptagger , https://github.com/nltk/nltk_data |
-| youtubedl-android (library and ffmpeg modules, JunkFood02's Maven build) | 0.18.1 | **GPL-3.0** | yausername, JunkFood02 and contributors | https://github.com/yausername/youtubedl-android |
-| CPython runtime (`libpython.zip.so`, packaged by youtubedl-android from Termux) | 3.12 | PSF-2.0 | Python Software Foundation | https://www.python.org |
-| Libraries inside the Python package (Termux builds): OpenSSL (Apache-2.0), SQLite (public domain), zlib (zlib), bzip2 and ncurses (BSD-style / MIT-style), libffi and Expat (MIT), liblzma (0BSD / public domain), libxcrypt (LGPL-2.1-or-later), GNU Readline and GDBM (GPL-3.0-or-later) | | as listed | their authors | https://github.com/termux/termux-packages |
-| pycryptodomex (inside the Python package) | | BSD-2-Clause and public domain | Helder Eijs and contributors | https://github.com/Legrandin/pycryptodome |
-| mutagen (inside the Python package) | | GPL-2.0-or-later | Joe Wreschnig, Michael Urman and contributors | https://github.com/quodlibet/mutagen |
-| QuickJS (`libqjs.so`, yt-dlp's JavaScript runtime) | 2025-04-26 | MIT | Fabrice Bellard, Charlie Gordon | https://bellard.org/quickjs/ |
-| **FFmpeg** (`libffmpeg.so`, `libffprobe.so`, libraries in `libffmpeg.zip.so`) | 7.1.4 | **GPL-3.0-or-later** as built (see below) | the FFmpeg developers | https://ffmpeg.org |
+| CPython for Android (`libpython3.14.so`, the launcher `libpylaunch.so`, the standard library in `assets/ytrt/python.zip`), python.org's official build | 3.14.11 | PSF-2.0 | Python Software Foundation | https://www.python.org/downloads/android/ |
+| Libraries in that Python build: OpenSSL (`libssl_python.so`, `libcrypto_python.so`), SQLite (`libsqlite3_python.so`), and bzip2, xz, libffi and the others built into its modules | | Apache-2.0 (OpenSSL), public domain (SQLite), BSD-style / 0BSD / MIT (the rest) | their authors | https://github.com/python/cpython , https://github.com/beeware/cpython-android-source-deps |
+| yt-dlp (`assets/ytrt/yt-dlp`, the official zipimport release, which bundles yt-dlp-ejs; the app updates it with yt-dlp's own `-U`) | 2026.12.12 at build time | Unlicense | yt-dlp contributors | https://github.com/yt-dlp/yt-dlp |
+| QuickJS-NG (`libqjs.so`, yt-dlp's JavaScript runtime), built from source | 0.18.0 | MIT | Fabrice Bellard, Charlie Gordon, Ben Noordhuis, Saúl Ibarra Corretgé and contributors | https://github.com/quickjs-ng/quickjs |
+| **FFmpeg** (`libffmpeg.so`, `libffprobe.so`), built from source | 7.1.6 | **LGPL-2.1-or-later** (no `--enable-gpl`, no `--enable-nonfree`) | the FFmpeg developers | https://ffmpeg.org |
+| LAME MP3 encoder, built into that FFmpeg | 3.100 | LGPL-2.0-or-later | the LAME developers | https://lame.sourceforge.io |
 | Jetpack Compose, Material 3, AndroidX (activity, core, lifecycle, graphics) | | Apache-2.0 | The Android Open Source Project | https://developer.android.com/jetpack |
 | AndroidX Media3 (ExoPlayer, Transformer, Effect, UI Compose, Inspector) | 1.11.1 | Apache-2.0 | The Android Open Source Project | https://github.com/androidx/media |
 | Kotlin standard library, kotlinx.coroutines | | Apache-2.0 | JetBrains s.r.o. and contributors | https://github.com/JetBrains/kotlin |
 | Apache Commons Compress | 1.27.1 | Apache-2.0 | The Apache Software Foundation | https://commons.apache.org/proper/commons-compress/ |
 
-### FFmpeg build
+### The YouTube runtime and FFmpeg build
 
-The FFmpeg inside the APK comes from youtubedl-android's ffmpeg module, which packages Termux's FFmpeg build (`--prefix=/data/data/com.termux/files/usr`). Its configure line includes `--enable-gpl --enable-version3 --enable-libx264 --enable-libx265 --enable-libxvid --enable-libvidstab --enable-gnutls`, and it does **not** include `--enable-nonfree`. So this FFmpeg is licensed **GPL-3.0-or-later** as a whole. It runs as a separate program that the app starts (for yt-dlp merging and MP3 / M4A export); it is not linked into the app's own code.
+`scripts/build-ytdlp-runtime.sh` builds the whole YouTube runtime in GitHub Actions from pinned upstream sources (every download checked by SHA-256, git sources by tag): python.org's CPython for Android, a three-line launcher, the official yt-dlp release, QuickJS-NG, LAME and FFmpeg. Nothing from youtubedl-android is used.
 
-Libraries packaged with it include x264, x265, Xvid, vid.stab and libpostproc (GPL-2.0-or-later); GnuTLS, libass, FriBidi, libbluray, libssh, libsoxr and LAME (LGPL); libvpx, libaom, dav1d, SVT-AV1, rav1e, Opus, Vorbis, Theora, libwebp, zimg, libxml2, FreeType, HarfBuzz, libopenmpt, SRT and libvmaf (BSD, ISC, MIT, MPL-2.0 or FreeType License).
+FFmpeg is configured with `--disable-everything` plus only what the app needs (stream-copy merging of YouTube's video and audio, MP3 / M4A / WAV export, and reading the audio of shared files), with LAME for MP3, and without `--enable-gpl` or `--enable-nonfree`; the build stops if either is on. So FFmpeg and LAME here are under the GNU LGPL. They run as separate programs that the app starts; they are not linked into the app's own code. No video is encoded with FFmpeg: Clip's MP4 export uses Android's own encoders through Media3.
 
-Source code: the source for these exact builds is Termux's package recipes and their upstream source tarballs, https://github.com/termux/termux-packages (packages `ffmpeg`, `libx264`, `libx265`, `xvidcore` and so on), and youtubedl-android's packaging, https://github.com/yausername/youtubedl-android . If either ever stops being available, ask in this repository's Issues and the source for the version shipped in a given build will be provided.
+Source code: FFmpeg `n7.1.6` from https://github.com/FFmpeg/FFmpeg and LAME 3.100 from https://lame.sourceforge.io , unmodified, built with the configure line in `scripts/build-ytdlp-runtime.sh`. If either source ever stops being available, ask in this repository's Issues and the source for the version shipped in a given build will be provided.
 
 ### Apache Commons Compress NOTICE
 
@@ -91,12 +90,12 @@ The app downloads these from sherpa-onnx's GitHub releases on first setup or fro
 | Parakeet TDT 0.6B v2 (`sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8`, sherpa-onnx ONNX conversion) | CC-BY-4.0 | NVIDIA | Attribution: "Parakeet TDT 0.6B v2" by NVIDIA, https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2 , licensed CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ . Converted to ONNX and int8 by sherpa-onnx; no other changes. |
 | Parakeet NPU pack (`sherpa-onnx-qnn-SM8750-binary-parakeet-tdt-0.6b-v2-…`) | CC-BY-4.0 (the model) | NVIDIA; compiled by sherpa-onnx | The same Parakeet model, compiled by sherpa-onnx into QNN context binaries for the Snapdragon 8 Elite NPU. Same attribution as above. |
 | Silero VAD (`silero_vad.onnx`) | MIT | Silero Team | https://github.com/snakers4/silero-vad |
-| yt-dlp (downloaded and updated by the app before YouTube use) | Unlicense (some bundled parts under their own licenses) | yt-dlp contributors | https://github.com/yt-dlp/yt-dlp |
+| yt-dlp updates (downloaded by yt-dlp's own `-U` every few days before YouTube use) | Unlicense | yt-dlp contributors | https://github.com/yt-dlp/yt-dlp |
 
 ## 5. License texts
 
 - GNU GPL version 3: [LICENSE](LICENSE), or https://www.gnu.org/licenses/gpl-3.0.txt
-- GNU LGPL version 2.1: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt
+- GNU LGPL version 2.1: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt (FFmpeg); version 2: https://www.gnu.org/licenses/old-licenses/lgpl-2.0.txt (LAME)
 - Python Software Foundation License 2: https://docs.python.org/3/license.html
 - Creative Commons Attribution 4.0: https://creativecommons.org/licenses/by/4.0/legalcode
 - The Unlicense: https://unlicense.org
@@ -104,7 +103,7 @@ The app downloads these from sherpa-onnx's GitHub releases on first setup or fro
 
 ### MIT License
 
-Applies to ONNX Runtime (Copyright (c) Microsoft Corporation), Silero VAD (Copyright (c) Silero Team), QuickJS (Copyright (c) Fabrice Bellard and Charlie Gordon) and the perceptron tagger weights (Copyright (c) Matthew Honnibal and Steven Loria), each under its own copyright line as given in its source.
+Applies to ONNX Runtime (Copyright (c) Microsoft Corporation), Silero VAD (Copyright (c) Silero Team), QuickJS-NG (Copyright (c) Fabrice Bellard, Charlie Gordon and the QuickJS-NG contributors) and the perceptron tagger weights (Copyright (c) Matthew Honnibal and Steven Loria), each under its own copyright line as given in its source.
 
 ```
 Permission is hereby granted, free of charge, to any person obtaining a copy

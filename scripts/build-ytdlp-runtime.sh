@@ -59,7 +59,7 @@ cat > pylaunch.c <<'EOF'
 #include <Python.h>
 int main(int argc, char **argv) { return Py_BytesMain(argc, argv); }
 EOF
-"$CC" -O2 -fPIE -pie -I"$PREFIX/include/$PYMM" pylaunch.c -L"$PREFIX/lib" -l"${PYMM}" -o "$JNI/libpylaunch.so"
+"$CC" -O2 -fPIE -pie -Wl,-rpath,'$ORIGIN' -I"$PREFIX/include/$PYMM" pylaunch.c -L"$PREFIX/lib" -l"${PYMM}" -o "$JNI/libpylaunch.so"
 
 # ---- yt-dlp ------------------------------------------------------------------------
 get "https://github.com/yt-dlp/yt-dlp/releases/download/$YTDLP_VER/yt-dlp" "$OUT/assets/ytrt/yt-dlp"

@@ -347,8 +347,8 @@ Check Wi-Fi and free space (about 1 GB to be safe, more for High quality and NPU
 **Some words are skipped or said wrong.**
 Tap the underlined word in Speak and give it a "sounds like". See "Fixing how words sound".
 
-**The first MP3 or M4A save takes a few extra seconds.**
-The app unpacks its audio converter (ffmpeg) the first time it's needed. Later saves are quick. WAV never needs it.
+**The first YouTube download takes a few extra seconds.**
+The app unpacks yt-dlp's Python the first time it's needed. Later downloads start at once. After an app update it unpacks once more.
 
 **Save file does nothing / I can't find my file.**
 After you pick a format, Android's save screen opens. Choose a folder and tap Save there. The file is where you chose (often Downloads). If you backed out of that screen, nothing was saved.

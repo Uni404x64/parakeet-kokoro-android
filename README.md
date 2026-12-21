@@ -259,9 +259,9 @@ Both speech engines run natively through [sherpa-onnx](https://github.com/k2-fsa
 
 - Kotlin + Jetpack Compose, one module, arm64 only.
 - `sherpa-onnx` 2.0.4: CPU build from the official AAR; NPU build compiled from source in CI with `SHERPA_ONNX_ENABLE_QNN=ON` (see `scripts/build-sherpa-qnn.sh`, cached after the first run).
-- Both speech engines (Kokoro and Parakeet) run natively through sherpa-onnx's C++ library and ONNX Runtime. There's no Python or PyTorch in the speech path. The app does ship a small Python runtime, because yt-dlp is written in Python: it comes inside `youtubedl-android` and is used only to download from YouTube. Its bundled ffmpeg makes MP3/M4A files and joins downloaded video and audio. It's unpacked the first time you use YouTube or save an MP3/M4A, not at startup. Clip cutting and exporting use Android's Media3 (ExoPlayer and Transformer).
+- Both speech engines (Kokoro and Parakeet) run natively through sherpa-onnx's C++ library and ONNX Runtime. There's no Python or PyTorch in the speech path. The app does ship a small Python runtime, because yt-dlp is written in Python: python.org's official CPython for Android, started by a tiny launcher and used only to download from YouTube, with QuickJS-NG for YouTube's JavaScript challenges. All of it is built in CI from upstream sources (`scripts/build-ytdlp-runtime.sh`). Python's standard library is unpacked the first time you use YouTube, not at startup. An LGPL FFmpeg build makes MP3/M4A files and joins downloaded video and audio without re-encoding. Clip cutting and exporting use Android's Media3 (ExoPlayer and Transformer).
 - Audio decoding: Android MediaCodec → 16 kHz mono → Silero VAD → Parakeet per segment.
-- MP3 / M4A export: the ffmpeg from `youtubedl-android` (the same binary yt-dlp uses, so only one ffmpeg ships).
+- MP3 / M4A export: the app's own LGPL FFmpeg with LAME (the same binary yt-dlp uses, so only one FFmpeg ships).
 - Builds: every push to `main` builds an APK with GitHub Actions (kept as a workflow artifact). Commits marked `[release]`, or a manual run with **release** ticked, also publish it on the Releases page.
 
 ## Model and library credits
@@ -277,10 +277,11 @@ SpeechKit 404 stands on these projects. Thank you to everyone who made them.
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) (Android build from [csukuangfj/onnxruntime-libs](https://github.com/csukuangfj/onnxruntime-libs), the one sherpa-onnx uses) | Microsoft | MIT |
 | [Misaki](https://github.com/hexgrad/misaki) English G2P and its US/UK dictionaries, ported to Kotlin | hexgrad | Apache-2.0 |
 | Averaged-perceptron POS tagger weights ([NLTK data](https://github.com/nltk/nltk_data), from [textblob-aptagger](https://github.com/sloria/textblob-aptagger)), ported to Kotlin | Matthew Honnibal, Steven Loria, NLTK | MIT |
-| [youtubedl-android](https://github.com/yausername/youtubedl-android) (yt-dlp, Python and ffmpeg packaged for Android; JunkFood02's Maven build) | yausername, JunkFood02 | GPL-3.0 |
+| [CPython for Android](https://www.python.org/downloads/android/) 3.14 (python.org's official build), for yt-dlp | Python Software Foundation | PSF-2.0 |
+| [QuickJS-NG](https://github.com/quickjs-ng/quickjs) JavaScript runtime, for yt-dlp | QuickJS-NG contributors | MIT |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | yt-dlp contributors | Unlicense |
-| [FFmpeg](https://ffmpeg.org) 7.1.4 (Termux build inside youtubedl-android, with x264, x265 and Xvid) | FFmpeg developers | GPL-3.0-or-later as built |
-| Python runtime (inside youtubedl-android) | Python Software Foundation | PSF License |
+| [FFmpeg](https://ffmpeg.org) 7.1.6, built from source with only what the app needs | FFmpeg developers | LGPL-2.1-or-later |
+| [LAME](https://lame.sourceforge.io) MP3 encoder, inside that FFmpeg | LAME developers | LGPL-2.0-or-later |
 | Qualcomm AI Engine Direct (QNN) runtime 2.40.0: `libQnnHtp.so`, `libQnnSystem.so`, `libQnnHtpV79Skel.so`, `libQnnHtpV79Stub.so` | Qualcomm Technologies, Inc. | Qualcomm AI Stack License (proprietary, not GPL); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
 | Jetpack Compose, AndroidX, Kotlin, Apache Commons Compress | Google, JetBrains, Apache | Apache-2.0 |
 
@@ -301,7 +302,7 @@ Parakeet TDT 0.6B v2 by NVIDIA is used under [CC-BY-4.0](https://creativecommons
 
 ## License and third-party notices
 
-SpeechKit 404 is free software under the [GNU General Public License v3.0](LICENSE) (GPL-3.0). You can use, study, share and change it; if you share a changed version, share its source under the same license. It's GPL because it includes youtubedl-android, which is GPL-3.0.
+SpeechKit 404 is free software under the [GNU General Public License v3.0](LICENSE) (GPL-3.0). You can use, study, share and change it; if you share a changed version, share its source under the same license. The parts it's built on keep their own licenses; none of them is GPL.
 
 Copyright (C) 2026 Uni404x64.
 
