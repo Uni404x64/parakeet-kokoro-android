@@ -2,7 +2,6 @@ package com.uni404.speechkit.audio
 
 import android.content.Context
 import android.net.Uri
-import com.yausername.ffmpeg.FFmpeg
 import java.io.File
 
 enum class SaveFormat(val label: String, val ext: String, val mime: String) {
@@ -12,35 +11,17 @@ enum class SaveFormat(val label: String, val ext: String, val mime: String) {
 }
 
 /**
- * Turns a generated WAV into MP3 or M4A with the ffmpeg that ships with
- * youtubedl-android (the same binary yt-dlp uses), then writes it wherever
- * the user picked.
+ * Turns a generated WAV into MP3 or M4A with SpeechKit's own FFmpeg (an LGPL build with
+ * LAME, see scripts/build-ytdlp-runtime.sh), then writes it wherever the user picked.
  */
 object Exporter {
-    @Volatile private var ready = false
-
-    @Synchronized
-    fun init(ctx: Context) {
-        if (ready) return
-        // ffmpeg loads libraries from yt-dlp's unpacked runtime, so unpack that first.
-        com.uni404.speechkit.engine.YouTube.init(ctx)
-        FFmpeg.getInstance().init(ctx.applicationContext)
-        ready = true
-    }
-
-    /** Runs ffmpeg with [args]; throws with ffmpeg's last lines if it fails. */
+    /** Runs FFmpeg with [args]; throws with FFmpeg's last lines if it fails. */
     fun ffmpeg(ctx: Context, args: List<String>) {
-        init(ctx)
-        val bin = File(ctx.applicationInfo.nativeLibraryDir, "libffmpeg.so")
-        val base = File(ctx.noBackupFilesDir, "youtubedl-android/packages")
-        val pb = ProcessBuilder(listOf(bin.absolutePath, "-hide_banner", "-nostdin", "-y") + args)
-            .redirectErrorStream(true)
-        pb.environment()["LD_LIBRARY_PATH"] =
-            listOf(File(base, "python/usr/lib"), File(base, "ffmpeg/usr/lib")).joinToString(":") { it.absolutePath }
-        val p = pb.start()
-        val out = p.inputStream.bufferedReader().readText()
-        val code = p.waitFor()
-        if (code != 0) throw IllegalStateException("ffmpeg failed ($code): ${out.takeLast(500)}")
+        try {
+            com.uni404.speechkit.engine.YtRuntime.ffmpeg(ctx, args)
+        } catch (e: com.uni404.speechkit.engine.YtRuntime.RunException) {
+            throw IllegalStateException("ffmpeg failed (${e.code}): ${e.message.orEmpty().takeLast(500)}")
+        }
     }
 
     /** Encodes [wav] to [fmt] and copies it to [dest]. */

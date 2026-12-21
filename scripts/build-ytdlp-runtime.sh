@@ -11,7 +11,7 @@
 set -euo pipefail
 
 PY_VER=3.14.11
-PY_SHA256=${PY_SHA256:-}   # filled in once CI has printed it; empty = print and continue
+PY_SHA256=7d4ee7897a964d7045a4f0938d19491583a5e747165d69ad25dfa038189e8ab4
 YTDLP_VER=2026.12.12
 YTDLP_SHA256=64dc23fcd1838b1c085d20b4e60c63add7d8847f93348f58f28dc91ddf9a07cf
 QJS_TAG=v0.18.0
@@ -46,7 +46,10 @@ PREFIX=$(dirname "$(find py -type f -name 'libpython3*.so' | head -1)")/..
 PREFIX=$(cd "$PREFIX" && pwd)
 PYMM=$(basename "$(find "$PREFIX/lib" -maxdepth 1 -type d -name 'python3.*' | head -1)")
 echo "Python prefix: $PREFIX ($PYMM)"; ls "$PREFIX/lib"
-cp "$PREFIX"/lib/lib*.so "$JNI/"
+# The JNI libraries python.org says an app needs: libpython and the lib*_python.so
+# builds of OpenSSL and SQLite that its extension modules load.
+cp "$PREFIX"/lib/libpython3*.so "$PREFIX"/lib/lib*_python.so "$JNI/"
+for m in "$PREFIX/lib/$PYMM"/lib-dynload/_ssl*.so; do "$TC/bin/llvm-readelf" -d "$m" | grep NEEDED; done
 # Standard library without what a downloader never needs.
 ( cd "$PREFIX/lib" && rm -rf "$PYMM"/{test,idlelib,tkinter,turtledemo,ensurepip,lib2to3,pydoc_data,__phello__} \
     && find "$PYMM" -name '__pycache__' -prune -exec rm -rf {} + \
@@ -108,3 +111,5 @@ cd "$W"
 "$STRIP" "$JNI"/libpylaunch.so "$JNI"/libqjs.so "$JNI"/libffmpeg.so "$JNI"/libffprobe.so
 printf 'python=%s\nyt-dlp=%s\nquickjs-ng=%s\nffmpeg=%s\nlame=3.100\n' "$PY_VER" "$YTDLP_VER" "$QJS_TAG" "$FFMPEG_TAG" > "$OUT/assets/ytrt/VERSIONS"
 ls -lh "$JNI" "$OUT/assets/ytrt"
+for b in libpylaunch.so libqjs.so libffmpeg.so; do echo "$b:"; "$TC/bin/llvm-readelf" -d "$JNI/$b" | grep NEEDED; done
+unzip -l "$OUT/assets/ytrt/python.zip" | grep -c lib-dynload

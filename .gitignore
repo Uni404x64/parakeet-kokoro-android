@@ -17,3 +17,8 @@ signing/
 app/src/main/assets/g2p/
 app/ortlibs/
 app/libs/*.jar
+
+# Built by CI from upstream sources (scripts/build-ytdlp-runtime.sh)
+app/ytrt/
+ytrt-out/
+ytrt-build/

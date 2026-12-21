@@ -59,12 +59,17 @@ android {
     // the libonnxruntime.so sherpa-onnx already ships, the same 1.28.2 build.
     sourceSets["main"].jniLibs.srcDir("ortlibs")
 
+    // The YouTube runtime CI builds from upstream sources (scripts/build-ytdlp-runtime.sh):
+    // Python, the launcher, QuickJS and FFmpeg as programs, the standard library and yt-dlp as assets.
+    sourceSets["main"].jniLibs.srcDir("ytrt/jni")
+    sourceSets["main"].assets.srcDir("ytrt/assets")
+
     packaging {
-        // yt-dlp's bundled Python needs real files on disk
+        // The launcher, FFmpeg and QuickJS are programs the app starts, so they must be real
+        // files in the native library folder.
         jniLibs.useLegacyPackaging = true
-        // Leave these untouched: the QNN libs are prebuilt by Qualcomm, and the *.zip.so
-        // files are really zip archives that yt-dlp and ffmpeg unpack at runtime.
-        jniLibs.keepDebugSymbols += listOf("**/libQnn*.so", "**/libffmpeg.zip.so", "**/libpython.zip.so")
+        // Leave the QNN libs untouched: they are prebuilt by Qualcomm.
+        jniLibs.keepDebugSymbols += listOf("**/libQnn*.so")
         resources.excludes += listOf("META-INF/*.kotlin_module", "META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*")
     }
 }
@@ -75,10 +80,6 @@ dependencies {
     // Kokoro straight on ONNX Runtime (same 1.28.2 build as sherpa's), Java API only
     implementation(files("libs/onnxruntime-1.28.2.jar"))
 
-    // yt-dlp on Android (bundles Python + QuickJS, used only for YouTube)
-    implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
-    // One ffmpeg for both: yt-dlp merging and MP3 / M4A export of Kokoro audio
-    implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
 
     // .tar.bz2 model archives
     implementation("org.apache.commons:commons-compress:1.27.1")
