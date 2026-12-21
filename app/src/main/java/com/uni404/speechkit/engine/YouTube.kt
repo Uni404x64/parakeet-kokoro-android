@@ -1,47 +1,35 @@
 package com.uni404.speechkit.engine
 
 import android.content.Context
-import com.yausername.youtubedl_android.YoutubeDL
-import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.File
 
 /**
- * yt-dlp running on the phone (youtubedl-android bundles Python + QuickJS for
- * this; it is only used to fetch audio, never for speech).
+ * yt-dlp running on the phone, on SpeechKit's own runtime ([YtRuntime]: python.org's
+ * CPython, upstream yt-dlp, QuickJS-NG and an LGPL FFmpeg). It is only used to fetch
+ * audio and video, never for speech.
  */
 object YouTube {
-    @Volatile private var ready = false
     /** False until yt-dlp's runtime has been unpacked (first use only). */
-    val isReady get() = ready
+    val isReady get() = YtRuntime.isReady
 
-    @Synchronized
-    fun init(ctx: Context) {
-        if (ready) return
-        YoutubeDL.getInstance().init(ctx.applicationContext)
-        ready = true
-    }
+    fun init(ctx: Context) = YtRuntime.ensure(ctx)
 
-    /**
-     * The yt-dlp version actually installed. youtubedl-android only records a version
-     * after an update, so for the copy bundled in the APK we ask yt-dlp itself.
-     */
+    /** The yt-dlp version actually installed, as yt-dlp itself reports it. */
     fun version(ctx: Context): String = runCatching {
-        init(ctx)
-        YoutubeDL.getInstance().version(ctx.applicationContext)?.takeIf { it.isNotBlank() }
-            ?: YoutubeDL.getInstance().execute(YoutubeDLRequest(emptyList<String>()).addOption("--version"))
-                .out.lines().firstOrNull { it.isNotBlank() }?.trim()
-            ?: "?"
+        YtRuntime.ytdlp(ctx, listOf("--version")).out.lines().firstOrNull { it.isNotBlank() }?.trim() ?: "?"
     }.getOrDefault("?")
 
-    /** Returns a human status like "Updated" or "Already newest". */
+    /** Updates yt-dlp in place with its own -U (it checks the release's SHA-256 sums). */
     fun update(ctx: Context): String {
-        init(ctx)
-        val st = YoutubeDL.getInstance().updateYoutubeDL(ctx.applicationContext, YoutubeDL.UpdateChannel.STABLE)
+        val r = YtRuntime.ytdlp(ctx, listOf("-U"))
         markChecked(ctx)
-        return when (st) {
-            YoutubeDL.UpdateStatus.DONE -> "Updated to ${version(ctx)}"
-            YoutubeDL.UpdateStatus.ALREADY_UP_TO_DATE -> "Already on the newest (${version(ctx)})"
-            else -> "Update finished"
+        val text = (r.out + "\n" + r.err)
+        val v = version(ctx)
+        YtRuntime.noteYtdlpVersion(ctx, v)
+        return when {
+            text.contains("Updated yt-dlp", ignoreCase = true) -> "Updated to $v"
+            text.contains("up to date", ignoreCase = true) -> "Already on the newest ($v)"
+            else -> "Update finished ($v)"
         }
     }
 
@@ -93,7 +81,7 @@ object YouTube {
 
     class Result(val file: File, val title: String, val track: Track? = null)
 
-    fun cancel(proc: String = PROC) = runCatching { YoutubeDL.getInstance().destroyProcessById(proc) }
+    fun cancel(proc: String = PROC) = runCatching { YtRuntime.cancel(proc) }
 
     private const val PROC = "speechkit-yt"
     /**
@@ -121,37 +109,43 @@ object YouTube {
     fun downloadAudio(ctx: Context, url: String, proc: String, cache: File, progress: (Float, String) -> Unit): Result {
         init(ctx)
         val dir = cache.apply { deleteRecursively(); mkdirs() }
-        val first = fetchAudio(url, File(dir, "a"), null, proc, progress)
+        val first = fetchAudio(ctx, url, File(dir, "a"), null, proc, progress)
         val t = first.track ?: return first
         if (t.english || t.offered.any { it.lowercase().startsWith("en") }) return first
         // The default clients listed no English track. Some YouTube clients leave the
         // dubbed tracks out of their format list, so ask a wider set once before settling.
-        val more = runCatching { probeLanguages(url, ALT_CLIENTS, proc) }.getOrDefault(emptyList())
+        val more = runCatching { probeLanguages(ctx, url, ALT_CLIENTS, proc) }.getOrDefault(emptyList())
         if (more.none { it.lowercase().startsWith("en") }) return first
-        return runCatching { fetchAudio(url, File(dir, "b"), ALT_CLIENTS, proc, progress) }
+        return runCatching { fetchAudio(ctx, url, File(dir, "b"), ALT_CLIENTS, proc, progress) }
             .getOrNull()?.takeIf { it.track?.english == true }
             ?.also { first.file.delete() }
             ?: first
     }
 
-    private fun fetchAudio(url: String, dir: File, clients: String?, proc: String, progress: (Float, String) -> Unit): Result {
-        dir.mkdirs()
-        val req = YoutubeDLRequest(url.trim())
-            .addOption("-f", AUDIO_FORMAT)
-            .addOption("--no-playlist")
-            .addOption("--no-mtime")
-            .addOption("--no-part")
-            .addOption("--no-simulate")
-            .addOption("-o", File(dir, "%(id)s.%(ext)s").absolutePath)
-            .addOption("--print", "before_dl:TITLE=%(title)s")
-            .addOption("--print", "before_dl:TRACK=%(language)s|%(format_note)s")
-            .addOption("--print", "before_dl:LANGS=%(formats.:.language)j")
-            .addOption("--print", "after_move:FILE=%(filepath)s")
-        progressOptions(req)
-        if (clients != null) req.addOption("--extractor-args", clients)
-        val resp = YoutubeDL.getInstance().execute(req, proc, false) { p, _, line ->
-            progress((p / 100f).coerceIn(0f, 1f), line)
+    /** Runs yt-dlp, passing each progress line on as 0..1 (and -1 for other lines, which are ignored). */
+    private fun execute(ctx: Context, args: List<String>, proc: String, progress: (Float, String) -> Unit): YtRuntime.Response {
+        var last = 0f
+        return YtRuntime.ytdlp(ctx, args, proc) { line ->
+            YtRuntime.percent(line)?.let { last = (it / 100f).coerceIn(0f, 1f) }
+            progress(last, line)
         }
+    }
+
+    private fun fetchAudio(ctx: Context, url: String, dir: File, clients: String?, proc: String, progress: (Float, String) -> Unit): Result {
+        dir.mkdirs()
+        val req = mutableListOf(
+            "-f", AUDIO_FORMAT,
+            "--no-playlist", "--no-mtime", "--no-part", "--no-simulate",
+            "-o", File(dir, "%(id)s.%(ext)s").absolutePath,
+            "--print", "before_dl:TITLE=%(title)s",
+            "--print", "before_dl:TRACK=%(language)s|%(format_note)s",
+            "--print", "before_dl:LANGS=%(formats.:.language)j",
+            "--print", "after_move:FILE=%(filepath)s",
+        )
+        progressOptions(req)
+        if (clients != null) req += listOf("--extractor-args", clients)
+        req += listOf("--", url.trim())
+        val resp = execute(ctx, req, proc, progress)
         val lines = resp.out.lines()
         val title = lines.firstOrNull { it.startsWith("TITLE=") }?.removePrefix("TITLE=") ?: url
         val path = lines.lastOrNull { it.startsWith("FILE=") }?.removePrefix("FILE=")
@@ -181,33 +175,29 @@ object YouTube {
             "b[ext=mp4]$h/bv*$h+ba[language^=en]/bv*$h+ba/b$h/best"
 
     /**
-     * Downloads a video (or just its audio) into [dir] for the Clip editor. ffmpeg, bundled
-     * with youtubedl-android, merges separate video and audio streams into one MP4.
+     * Downloads a video (or just its audio) into [dir] for the Clip editor. FFmpeg merges
+     * separate video and audio streams into one MP4 by copying them, with no re-encoding.
      */
     fun downloadMedia(ctx: Context, url: String, q: Quality, dir: File, progress: (Float, String) -> Unit): Result =
         downloadMedia(ctx, url, q, dir, PROC, progress)
 
     fun downloadMedia(ctx: Context, url: String, q: Quality, dir: File, proc: String, progress: (Float, String) -> Unit): Result {
         init(ctx)
-        com.uni404.speechkit.audio.Exporter.init(ctx)
         dir.mkdirs()
-        val req = YoutubeDLRequest(url.trim())
-            .addOption("-f", q.format)
-            .addOption("--no-playlist")
-            .addOption("--no-mtime")
-            .addOption("--no-part")
-            .addOption("--no-simulate")
-            .addOption("-o", File(dir, "%(id)s_${q.name.lowercase()}.%(ext)s").absolutePath)
-            .addOption("--print", "before_dl:TITLE=%(title)s")
-            .addOption("--print", "before_dl:FORMAT=%(format_id)s")
-            .addOption("--print", "before_dl:SIZE=%(filesize,filesize_approx)s")
-            .addOption("--print", "before_dl:SIZES=%(requested_formats.:.filesize)j")
-            .addOption("--print", "after_move:FILE=%(filepath)s")
+        val req = mutableListOf(
+            "-f", q.format,
+            "--no-playlist", "--no-mtime", "--no-part", "--no-simulate",
+            "-o", File(dir, "%(id)s_${q.name.lowercase()}.%(ext)s").absolutePath,
+            "--print", "before_dl:TITLE=%(title)s",
+            "--print", "before_dl:FORMAT=%(format_id)s",
+            "--print", "before_dl:SIZE=%(filesize,filesize_approx)s",
+            "--print", "before_dl:SIZES=%(requested_formats.:.filesize)j",
+            "--print", "after_move:FILE=%(filepath)s",
+        )
         progressOptions(req)
-        if (q != Quality.AUDIO) req.addOption("--merge-output-format", "mp4")
-        val resp = YoutubeDL.getInstance().execute(req, proc, false) { p, _, line ->
-            progress((p / 100f).coerceIn(0f, 1f), line)
-        }
+        if (q != Quality.AUDIO) req += listOf("--merge-output-format", "mp4")
+        req += listOf("--", url.trim())
+        val resp = execute(ctx, req, proc, progress)
         val lines = resp.out.lines()
         val title = lines.firstOrNull { it.startsWith("TITLE=") }?.removePrefix("TITLE=") ?: url
         val path = lines.lastOrNull { it.startsWith("FILE=") }?.removePrefix("FILE=")
@@ -221,22 +211,17 @@ object YouTube {
      * moved (build 71 and earlier). --progress brings them back, one per line with --newline.
      * The timeouts and retries stop a dead connection from hanging a download for hours.
      */
-    private fun progressOptions(req: YoutubeDLRequest) {
-        req.addOption("--progress")
-            .addOption("--newline")
-            .addOption("--socket-timeout", "30")
-            .addOption("--retries", "10")
-            .addOption("--fragment-retries", "10")
+    private fun progressOptions(req: MutableList<String>) {
+        req += listOf("--progress", "--newline", "--socket-timeout", "30", "--retries", "10", "--fragment-retries", "10")
     }
 
     /** Lists the audio languages a video offers, without downloading anything. */
-    private fun probeLanguages(url: String, clients: String, proc: String): List<String> {
-        val req = YoutubeDLRequest(url.trim())
-            .addOption("--no-playlist")
-            .addOption("--simulate")
-            .addOption("--extractor-args", clients)
-            .addOption("--print", "LANGS=%(formats.:.language)j")
-        val resp = YoutubeDL.getInstance().execute(req, proc)
+    private fun probeLanguages(ctx: Context, url: String, clients: String, proc: String): List<String> {
+        val resp = YtRuntime.ytdlp(
+            ctx,
+            listOf("--no-playlist", "--simulate", "--extractor-args", clients, "--print", "LANGS=%(formats.:.language)j", "--", url.trim()),
+            proc,
+        )
         return parseLangs(resp.out.lines().firstOrNull { it.startsWith("LANGS=") })
     }
 
