@@ -11,9 +11,8 @@ import java.util.Date
 import java.util.Locale
 
 class SpeechKitApp : Application() {
-    // yt-dlp and ffmpeg are unpacked the first time they're needed (YouTube tab or
-    // saving MP3/M4A), not at startup, so the app opens fast and people who never
-    // use YouTube never pay for it.
+    // yt-dlp's Python is unpacked the first time it's needed (YouTube), not at startup,
+    // so the app opens fast and people who never use YouTube never pay for it.
 
     override fun onCreate() {
         super.onCreate()

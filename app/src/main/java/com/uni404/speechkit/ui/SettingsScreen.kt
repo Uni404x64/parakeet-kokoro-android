@@ -589,8 +589,8 @@ private val CREDITS = listOf(
     "Parakeet TDT 0.6B v2 by NVIDIA (CC-BY-4.0)",
     "Silero VAD (MIT)",
     "sherpa-onnx by k2-fsa (Apache-2.0)",
-    "yt-dlp and youtubedl-android (GPL-3.0)",
-    "FFmpeg (GPL-3.0-or-later build)",
+    "yt-dlp (Unlicense), Python (PSF)",
+    "FFmpeg and LAME (LGPL), QuickJS-NG (MIT)",
     "Qualcomm QNN runtime (AI Stack License)",
     "Full list: Licenses & notices, above.",
 )
