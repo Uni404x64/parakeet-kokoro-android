@@ -4,6 +4,12 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+- **Kokoro as Android's text-to-speech engine**: SpeechKit 404 now shows up in Android's Settings → Text-to-speech → Preferred engine, so any app that reads aloud (e-book readers, Select to Speak, TalkBack) uses Kokoro, with no root.
+  - The 28 American and British English voices and your Voice lab voices, with the same reader as the app: Natural pronunciation, text cleanup, your pronunciations and Studio polish.
+  - Text streams sentence by sentence, so the first words come quickly and Stop is immediate. Android's speech rate slider sets the speed (half to double), and **Play** in Android's settings reads a sample.
+  - **Settings → Voices → System TTS engine**: **Open Android TTS settings**, **Voice for other apps** (Same as the app, or any English voice), and **Free memory after** 1, 5 (default) or 15 minutes, or Never.
+
 ## [build-135] - 2026-12-21
 
 ### Changed

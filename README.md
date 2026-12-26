@@ -9,7 +9,7 @@
 What else it does, all on the phone:
 
 1. **Edge Dictation, system-wide:** the headline feature. Dictate into messages, notes, browsers and forms from the screen edge. Swipe the tab out for the **Edge Drawer**, your saved transcripts, to copy or insert again.
-2. **Offline text to speech with Kokoro:** 54 natural voices. Paste text and listen, save it as MP3, M4A or WAV, or select text in any app and pick **Read aloud**.
+2. **Offline text to speech with Kokoro:** 54 natural voices. Paste text and listen, save it as MP3, M4A or WAV, or select text in any app and pick **Read aloud**. Kokoro can also be **Android's own text-to-speech engine**, so e-book readers, Select to Speak, TalkBack and any other app read with it.
 3. **Clip and share-to-transcribe:** trim parts out of a YouTube video or your own files (MP4, MP3, M4A or WAV, no watermark), or share a link or file and get the transcript in the background. Clip doubles as a player: **Watch mode** plays any video or audio file full screen, sideways, with big controls and speed.
 
 <!-- SCREENSHOT SLOTS: docs/media/speak.png (Speak with a voice picked), docs/media/clip.png (Clip timeline with a selection), docs/media/drawer.png (Edge Drawer open over an app). -->
@@ -116,6 +116,19 @@ Then:
 Dictation, read-aloud and model downloads keep going when you lock the screen or switch apps. A quiet notification shows what's running and for how long. Tap it to come back, or tap **Stop** to end dictation or read-aloud from the lock screen. Swiping the app out of Recents saves your dictation and stops everything.
 
 If long sessions stop with the screen off, open **Settings → Dictation → Battery use**, tap **Open**, then Battery, and choose **Unrestricted**.
+
+### Kokoro as Android's text-to-speech engine
+
+SpeechKit 404 is a system text-to-speech engine too, like Google's or Samsung's, with no root. Pick it once and every app that reads aloud uses Kokoro: e-book readers, Select to Speak, TalkBack, maps and the rest.
+
+1. Open **Settings → Voices → System TTS engine → Open Android TTS settings** (or Android's Settings → General management → Text-to-speech on Samsung).
+2. Set **Preferred engine** to **SpeechKit 404**, and tap **Play** to hear the sample.
+
+- **Voices:** the 28 American and British English voices, plus your own Voice lab voices. An app that picks a voice gets that one; otherwise it's the one under **Voice for other apps** (or the app's own voice), and Android's language setting picks US or UK. Other languages stay with your other engine.
+- **Speech rate:** Android's speech rate slider changes Kokoro's speed (half to double).
+- **Same reader as the app:** Natural pronunciation (Misaki), text cleanup, your pronunciations and Studio polish all apply. Text is read sentence by sentence, so the first words come quickly and Stop is instant.
+- **Memory:** Kokoro stays loaded between requests, then **Free memory after** (1, 5 or 15 minutes, or Never; 5 by default) unloads it once other apps go quiet.
+- It needs Kokoro downloaded. Until then Android shows the engine as needing data, and its install button opens the app's setup.
 
 ### Sharing from other apps
 
