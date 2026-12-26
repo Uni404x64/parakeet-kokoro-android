@@ -5,7 +5,7 @@ This is the full walkthrough of the app: every mode, button, menu and setting, w
 SpeechKit 404 is a free Android app that works fully on the phone, with no account and no internet once set up:
 
 - **Edge Dictation:** talk into any app from the **Edge Tab** on the screen edge; NVIDIA Parakeet types it into the text box you're in, or copies it. The **Edge Drawer** keeps your transcripts. See [Edge Dictation](#edge-dictation-in-share--edge-dictation).
-- **Text to speech (TTS):** reads text aloud with Kokoro voices, saves it as an audio file, and adds **Read aloud** to other apps' share and selection menus.
+- **Text to speech (TTS):** reads text aloud with Kokoro voices, saves it as an audio file, adds **Read aloud** to other apps' share and selection menus, and can be Android's own text-to-speech engine for every app. See [System TTS engine](#system-tts-engine-in-voices).
 - **Speech to text and clips:** turns audio, video, YouTube links and your own voice into text, and trims clips out of videos.
 
 Names used here: **Edge Dictation** is the feature, the **Edge Tab** is the small tab on the screen edge, and the **Edge Drawer** is the list of transcripts you swipe out from it.
@@ -195,6 +195,18 @@ A full page with six groups: **Appearance**, **Voices**, **Dictation**, **Storag
   - Picking the one you don't have downloads it, then switches. Once both are downloaded, a **Delete** button removes the one you don't use.
 - **CPU threads**: 1 to 8. 4 is a good default. More isn't always faster.
 - These are locked while something is running ("Stop what's running to change these.").
+
+### System TTS engine (in Voices)
+
+Kokoro as Android's own text-to-speech engine, so other apps (e-book readers, Select to Speak, TalkBack, maps) read with it. No root needed.
+
+- **Open Android TTS settings** opens Android's text-to-speech page. Set **Preferred engine** to **SpeechKit 404** there; **Play** reads a sample. On Samsung it's also at Settings → General management → Text-to-speech. Android's settings button next to the engine opens this page in SpeechKit 404.
+- **Voice for other apps**: **Same as the app** (the default: the voice picked in Speak) or any American or British voice, Voice lab voices included. An app that asks for a voice by name gets that voice. When the voice doesn't match Android's language (US or UK), the best voice for that accent reads instead: Heart for US, Emma for UK.
+- **Free memory after**: **1 min**, **5 min** (default), **15 min** or **Never**. Kokoro stays loaded while other apps keep reading, so back-to-back sentences start at once, then unloads after that long with nothing to read. It loads again on the next request (a second or two).
+- Android's **Speech rate** slider sets Kokoro's speed, from half to double. Pitch isn't changed.
+- Everything the app's reader does applies: Natural pronunciation, text cleanup, your pronunciations, Studio polish and dialogue tags. Text is read sentence by sentence, so the first words come quickly and Stop ends it between words.
+- Only English (US and UK) is offered to other apps. For other languages Android keeps using its other engine.
+- Before Kokoro is downloaded, Android shows the engine as needing voice data; its install button opens SpeechKit 404's setup.
 
 ### Dictation
 
