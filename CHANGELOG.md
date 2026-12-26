@@ -4,6 +4,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [build-137] - 2026-12-26
+
 ### Added
 - **Kokoro as Android's text-to-speech engine**: SpeechKit 404 now shows up in Android's Settings → Text-to-speech → Preferred engine, so any app that reads aloud (e-book readers, Select to Speak, TalkBack) uses Kokoro, with no root.
   - The 28 American and British English voices and your Voice lab voices, with the same reader as the app: Natural pronunciation, text cleanup, your pronunciations and Studio polish.
@@ -443,7 +445,8 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 ### Added
 - First release: Speak (Kokoro, 54 voices), Files and YouTube transcription (Parakeet), Live dictation, History, theme settings, share sheet, and NPU transcription on Snapdragon 8 Elite.
 
-[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-135...main
+[Unreleased]: https://github.com/Uni404x64/parakeet-kokoro-android/compare/build-137...main
+[build-137]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-137
 [build-135]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-135
 [build-131]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-131
 [build-129]: https://github.com/Uni404x64/parakeet-kokoro-android/releases/tag/build-129
