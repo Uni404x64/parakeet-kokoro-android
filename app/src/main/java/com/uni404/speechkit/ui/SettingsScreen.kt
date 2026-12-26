@@ -107,6 +107,9 @@ enum class SettingsGroup(val title: String, val sub: String) {
 @Composable
 fun SettingsPage(vm: AppViewModel, onClose: () -> Unit) {
     var group by rememberSaveable { mutableStateOf<SettingsGroup?>(null) }
+    LaunchedEffect(vm.settingsStartGroup) {
+        vm.settingsStartGroup?.let { g -> SettingsGroup.entries.firstOrNull { it.name == g }?.let { group = it }; vm.settingsStartGroup = null }
+    }
     androidx.activity.compose.BackHandler { if (group != null) group = null else onClose() }
     val spec = LocalSpec.current
     androidx.compose.material3.Surface(
@@ -448,6 +451,37 @@ private fun VoicesSection(vm: AppViewModel) {
         ) { threadsUi = it.roundToInt().coerceIn(1, 8) }
         if (vm.downloading) DownloadRows(vm)
         vm.downloadError?.let { Text("Download stopped: $it", color = MaterialTheme.colorScheme.error) }
+    }
+    SystemTtsSection(vm)
+}
+
+/** Settings → Voices → System TTS engine: Kokoro for other apps (tts.KokoroTtsService). */
+@Composable
+private fun SystemTtsSection(vm: AppViewModel) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Panel {
+        SectionTitle("System TTS engine")
+        Muted("Other apps can read aloud with Kokoro.")
+        OutlinedButton(onClick = {
+            val tts = android.content.Intent("com.android.settings.TTS_SETTINGS").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            val fallback = android.content.Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { ctx.startActivity(tts) }.recoverCatching { ctx.startActivity(fallback) }
+                .onFailure { vm.toast = "Couldn't open Android's settings." }
+        }, modifier = Modifier.fillMaxWidth()) { Text("Open Android TTS settings") }
+        Sub("Pick SpeechKit 404 as the preferred engine.")
+        Text("Voice for other apps")
+        VoicePicker(
+            vm.systemVoice.takeIf { it >= 0 }?.let { com.uni404.speechkit.engine.Voices.byId(it).name } ?: "Same as the app",
+            vm.customVoices.filter { it.english } + com.uni404.speechkit.engine.Voices.MIXABLE, Modifier.fillMaxWidth(), noneLabel = "Same as the app",
+        ) { vm.chooseSystemVoice(if (it.id < 0) -1 else it.id) }
+        Sub("Apps that pick a voice get that one.")
+        Text("Free memory after")
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(1 to "1 min", 5 to "5 min", 15 to "15 min", 0 to "Never").forEach { (m, label) ->
+                FilterChip(selected = vm.ttsIdleMinutes == m, onClick = { vm.chooseTtsIdleMinutes(m) }, label = { Text(label) })
+            }
+        }
+        Sub("Unloads Kokoro once other apps go quiet.")
     }
 }
 

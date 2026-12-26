@@ -79,6 +79,36 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- Each alias is off until switched on in Settings. Never rename one. -->
+        <!-- Kokoro as a system text-to-speech engine (Settings → Text-to-speech → Preferred engine) -->
+        <service
+            android:name=".tts.KokoroTtsService"
+            android:exported="true"
+            android:label="SpeechKit 404">
+            <intent-filter>
+                <action android:name="android.intent.action.TTS_SERVICE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data android:name="android.speech.tts" android:resource="@xml/tts_engine" />
+        </service>
+        <activity
+            android:name=".tts.CheckVoiceDataActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.speech.tts.engine.CHECK_TTS_DATA" />
+                <action android:name="android.speech.tts.engine.GET_SAMPLE_TEXT" />
+                <action android:name="android.speech.tts.engine.INSTALL_TTS_DATA" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <!-- The settings button for the TTS engine: opens Settings → Voices. -->
+        <activity-alias
+            android:name=".TtsSettings"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:label="SpeechKit 404" />
         <activity-alias
             android:name=".share.Transcribe"
             android:targetActivity=".jobs.ShareRouterActivity"

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kokoro as an Android text-to-speech engine. The settings button in Android's TTS
+     settings opens SpeechKit 404's Settings → Voices (the TtsSettings alias). -->
+<tts-engine xmlns:android="http://schemas.android.com/apk/res/android"
+    android:settingsActivity="com.uni404.speechkit.TtsSettings" />

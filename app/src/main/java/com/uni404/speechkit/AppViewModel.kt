@@ -436,6 +436,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     fun chooseQuoteVoice(id: Int) { quoteVoice = id; prefs.quoteVoice = id }
 
+    // ---- Android's text-to-speech (tts.KokoroTtsService)
+    /** The voice other apps get, or -1 for the app's own voice. */
+    var systemVoice by mutableStateOf(prefs.systemVoice)
+        private set
+    fun chooseSystemVoice(id: Int) { systemVoice = id; prefs.systemVoice = id }
+    /** Minutes Kokoro stays loaded after the system voice last spoke; 0 = always. */
+    var ttsIdleMinutes by mutableStateOf(prefs.ttsIdleMinutes)
+        private set
+    fun chooseTtsIdleMinutes(m: Int) { ttsIdleMinutes = m; prefs.ttsIdleMinutes = m }
+    /** A Settings page to open straight away (Android's TTS settings button), by SettingsGroup name. */
+    var settingsStartGroup by mutableStateOf<String?>(null)
+
     /** Very short lines use a longer line's style row (livelier, less flat). */
     var steadyShortLines by mutableStateOf(prefs.steadyShortLines)
         private set
@@ -1430,6 +1442,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ------------------------------------------------------------ incoming shares
     fun handleIntent(intent: Intent?) {
         intent ?: return
+        // The settings button in Android's text-to-speech settings (the TtsSettings alias).
+        if (intent.component?.className?.endsWith(".TtsSettings") == true) {
+            showSettings = true
+            settingsStartGroup = "VOICES"
+            return
+        }
         when (intent.action) {
             SpeechForegroundService.ACTION_OPEN -> {
                 // From the running-session notification: show the mode that's running, touch nothing else.

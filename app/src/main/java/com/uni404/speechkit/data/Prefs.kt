@@ -79,6 +79,16 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("quote_voice", -1)
         set(v) = sp.edit().putInt("quote_voice", v).apply()
 
+    /** The voice other apps get from Android's text-to-speech, or -1 for the app's own voice. */
+    var systemVoice: Int
+        get() = sp.getInt("system_voice", -1)
+        set(v) = sp.edit().putInt("system_voice", v).apply()
+
+    /** Minutes the system voice keeps Kokoro loaded after it last spoke; 0 keeps it loaded. */
+    var ttsIdleMinutes: Int
+        get() = sp.getInt("tts_idle_minutes", 5)
+        set(v) = sp.edit().putInt("tts_idle_minutes", v).apply()
+
     /** Background canvas: 0 off, 1 neural net, 2 matrix rain, 3 phosphor scope. */
     var bgEffect: Int
         get() = sp.getInt("bg_effect", 1)

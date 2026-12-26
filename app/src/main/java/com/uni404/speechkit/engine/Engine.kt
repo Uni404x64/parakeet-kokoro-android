@@ -47,7 +47,26 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
      * Runs [block] with a ready Kokoro for [voice], holding the lock the whole
      * time. Settings changes wait until the current generation finishes.
      */
-    fun <T> withTts(voice: Voice, block: (OfflineTts) -> T): T = synchronized(ttsLock) { block(ttsLocked(voice)) }
+    fun <T> withTts(voice: Voice, block: (OfflineTts) -> T): T =
+        synchronized(ttsLock) { try { block(ttsLocked(voice)) } finally { lastTtsUse = System.currentTimeMillis() } }
+
+    /** When Kokoro last made audio, for the system voice's idle unload. */
+    @Volatile var lastTtsUse = 0L
+        private set
+
+    /** Kokoro's files are on the phone (the pack the quality setting picks). */
+    fun ttsInstalled(): Boolean = Models.isInstalled(ctx, kokoroPack())
+
+    /**
+     * Frees Kokoro (either reader) if it hasn't spoken for [idleMs]; it loads again on the
+     * next request. Waits for a generation in progress. Returns true if it freed anything.
+     */
+    fun releaseTtsIfIdle(idleMs: Long): Boolean = synchronized(ttsLock) {
+        if (System.currentTimeMillis() - lastTtsUse < idleMs || (tts == null && ort == null)) return false
+        tts?.release(); tts = null; ttsKey = ""
+        ort?.close(); ort = null; ortKey = ""
+        true
+    }
 
     // ------------------------------------------------- natural reader (Misaki + direct ORT)
     /** Misaki's dictionaries and tagger, built into the APK by CI. */
@@ -179,7 +198,9 @@ class Engine(private val ctx: Context, private val prefs: Prefs) {
                 } ?: return speakPiece(voice, prepared, piece, speed, polish, timeline, onAudio)
                 val (ids, s) = k.idsWithSource(ps)
                 src = s
-                if (ids.size <= 2) null else k.run(ids, k.styleFor(pv, ids.size - 2, if (prefs.steadyShortLines) MIN_ROW else 0), speed)
+                try {
+                    if (ids.size <= 2) null else k.run(ids, k.styleFor(pv, ids.size - 2, if (prefs.steadyShortLines) MIN_ROW else 0), speed)
+                } finally { lastTtsUse = System.currentTimeMillis() }
             } ?: continue
             val f = out.frames
             val cut = Seams.speech(
