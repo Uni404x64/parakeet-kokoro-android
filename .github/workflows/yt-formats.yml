@@ -7,6 +7,9 @@ on:
         default: "https://youtube.com/shorts/smIV6n3tRP0"
       selector:
         default: "ba[language^=en][ext=m4a]/ba[language^=en]/ba[ext=m4a]/ba/b"
+permissions:
+  contents: read
+
 jobs:
   probe:
     runs-on: ubuntu-latest

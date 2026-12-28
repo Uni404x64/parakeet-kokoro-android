@@ -2,6 +2,9 @@ name: Dependency version probe
 # Test only: prints the latest versions on Google's Maven of the libraries the app may
 # upgrade to, and the compileSdk / Kotlin each Media3 artifact needs.
 on: workflow_dispatch
+permissions:
+  contents: read
+
 jobs:
   probe:
     runs-on: ubuntu-latest

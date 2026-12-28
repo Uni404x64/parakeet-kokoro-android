@@ -5,6 +5,9 @@ name: Checksums
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   hashes:
     runs-on: ubuntu-latest

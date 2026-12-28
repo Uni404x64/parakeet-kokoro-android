@@ -5,6 +5,9 @@ on:
       url:
         description: Optional YouTube link to test with
         default: ""
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest

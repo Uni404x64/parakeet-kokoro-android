@@ -1,9 +1,17 @@
 name: YouTube runtime smoke test
 
 # Starts the YouTube runtime's programs (Python, yt-dlp, QuickJS, FFmpeg) on an Android
-# emulator. Run by hand from the Actions tab.
+# emulator. Runs by itself when the runtime's build or smoke script changes, or by hand from
+# the Actions tab.
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - scripts/build-ytdlp-runtime.sh
+      - scripts/smoke-ytrt.sh
+
+permissions:
+  contents: read
 
 jobs:
   smoke:

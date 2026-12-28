@@ -1,5 +1,8 @@
 name: Kokoro audio check
 on: workflow_dispatch
+permissions:
+  contents: read
+
 jobs:
   render:
     strategy:
