@@ -192,6 +192,11 @@
             android:name=".jobs.CopyReceiver"
             android:exported="false" />
 
+        <!-- The "Dictation cut off" notification (Save new off): tap copies, swipe deletes. -->
+        <receiver
+            android:name=".edge.EdgeRescueReceiver"
+            android:exported="false" />
+
         <!-- The recovered-dictation notification's Continue. -->
         <receiver
             android:name=".edge.EdgeRecoveryReceiver"

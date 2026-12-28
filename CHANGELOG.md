@@ -10,6 +10,7 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 - **yt-dlp can't break itself any more.** Its update runs on a copy, which has to start before it replaces the one in use, and it's swapped in only when no download is using it. If yt-dlp ever stops starting at all, the copy in the app goes back by itself and the download is tried again; a dead link, a YouTube block or no internet never does that.
 - **Deleting a transcript, or Clear all, now removes it from History's backup file too.** Before, the last deleted transcript (or everything after Clear all) stayed in the backup and could come back if the main file was ever damaged. Clear all also removes old damaged-file copies. Pinned entries still survive Clear all.
 - A very long download can no longer push the saved file's name out of yt-dlp's output.
+- **With History's Save new off, a cut-off Edge Dictation no longer goes into History.** When an error stops it or Android kills the app, the words wait in one private file instead, with a **Dictation cut off** notification: tap it to copy what you said (the file goes once it's copied), swipe it away to delete it. It's deleted after 24 hours either way, and a newer cut-off dictation replaces it. With notifications off, the same line shows at the top of the Edge Drawer, with an × to delete it. With Save new on, nothing changes.
 
 ## [build-137] - 2026-12-26
 

@@ -123,6 +123,7 @@ class SpeechKitEdgeService : AccessibilityService() {
             addHandle()
             handle?.pulse()
             recoverDraft()
+            rescueChanged() // also deletes a rescue file older than 24 hours
             prefs.sp.registerOnSharedPreferenceChangeListener(prefListener)
             running = true
             lastEvent = "tab shown"
@@ -478,6 +479,17 @@ class SpeechKitEdgeService : AccessibilityService() {
      */
     private fun recoverDraft() {
         val d = EdgeDraft.read(this) ?: run { EdgeDraft.delete(this); return }
+        if (!com.uni404.speechkit.data.Prefs(this).saveHistory) {
+            // Save new is off: never History. The words wait in the rescue file instead.
+            scope.launch {
+                val notified = withContext(Dispatchers.IO) { runCatching { EdgeRescue.save(this@SpeechKitEdgeService, d.text) }.getOrDefault(false) }
+                EdgeDraft.delete(this@SpeechKitEdgeService)
+                lastEvent = "cut-off dictation kept outside History"
+                rescueChanged()
+                if (!notified) flashLine("Dictation cut off. Open the Edge Drawer to copy it.", error = false)
+            }
+            return
+        }
         scope.launch {
             val verdict = withContext(Dispatchers.IO) { EdgeAutopsy.verdict(this@SpeechKitEdgeService, d) }
             val item = withContext(Dispatchers.IO) {
@@ -555,14 +567,33 @@ class SpeechKitEdgeService : AccessibilityService() {
         lastEvent = "idle"
     }
 
-    /** A dictation that stopped on an error still keeps what it heard, in History. */
+    /**
+     * A dictation that stopped on an error still keeps what it heard: in History, or with
+     * Save new off, in the rescue file behind a "Dictation cut off" notification.
+     */
     private fun saveHeard(r: EdgeRoute?) {
         val text = r?.all?.takeIf { it.isNotBlank() } ?: return
         val full = if (continueBase.isBlank()) text else EdgeText.append(continueBase, text)
         val id = continueId
         scope.launch(Dispatchers.IO) {
+            if (!com.uni404.speechkit.data.Prefs(this@SpeechKitEdgeService).saveHistory) {
+                runCatching { EdgeRescue.save(this@SpeechKitEdgeService, full) }
+                    .onFailure { CrashLog.error(this@SpeechKitEdgeService, "Edge dictation rescue", it) }
+                rescueChanged()
+                return@launch
+            }
             runCatching { SpeechKitApp.history(this@SpeechKitEdgeService).put(id, "edge", "Edge dictation", full) }
                 .onFailure { CrashLog.error(this@SpeechKitEdgeService, "Edge dictation save", it) }
+        }
+    }
+
+    /** The rescue line in the Edge Drawer: shown only when notifications can't carry it. */
+    fun rescueChanged() {
+        scope.launch {
+            val show = withContext(Dispatchers.IO) {
+                runCatching { EdgeRescue.read(this@SpeechKitEdgeService) != null && !EdgeRescue.canNotify(this@SpeechKitEdgeService) }.getOrDefault(false)
+            }
+            ui.rescue = show
         }
     }
 
@@ -699,6 +730,8 @@ class SpeechKitEdgeService : AccessibilityService() {
                 onPin = { item -> shelfOp { it.setPinned(item.id, !item.pinned) } },
                 onDelete = { item -> shelfOp { it.delete(item.id) } },
                 onContinue = { continueNote() },
+                onRescueCopy = { scope.launch { withContext(Dispatchers.IO) { EdgeRescue.copy(this@SpeechKitEdgeService) }; rescueChanged() } },
+                onRescueDismiss = { scope.launch { withContext(Dispatchers.IO) { EdgeRescue.delete(this@SpeechKitEdgeService) }; ui.rescue = false } },
             )
         }
         val lp = overlayParams(
@@ -710,6 +743,7 @@ class SpeechKitEdgeService : AccessibilityService() {
         addOverlay(frame, lp)
         drawer = frame; drawerLp = lp
         loadShelf()
+        rescueChanged()
     }
 
     fun closeDrawer() = safe("Drawer") {
@@ -818,6 +852,8 @@ class EdgeUiState {
     var failed by mutableStateOf(false)
     var lost by mutableStateOf(false)
     var endNote by mutableStateOf<HistoryItem?>(null)
+    /** A cut-off dictation waits in the rescue file and notifications are off. */
+    var rescue by mutableStateOf(false)
     var fieldFocused by mutableStateOf(false)
 
     var drawerOpen by mutableStateOf(false)

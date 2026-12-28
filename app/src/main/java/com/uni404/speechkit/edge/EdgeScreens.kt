@@ -75,6 +75,8 @@ fun EdgeDrawer(
     onPin: (HistoryItem) -> Unit,
     onDelete: (HistoryItem) -> Unit,
     onContinue: () -> Unit,
+    onRescueCopy: () -> Unit,
+    onRescueDismiss: () -> Unit,
 ) = EdgeTheme {
     val shape = if (right) RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp) else RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp)
     Surface(shape = shape, color = MaterialTheme.colorScheme.surface.copy(alpha = alpha), contentColor = MaterialTheme.colorScheme.onSurface, tonalElevation = 4.dp, shadowElevation = 12.dp, modifier = Modifier.fillMaxSize()) {
@@ -87,6 +89,19 @@ fun EdgeDrawer(
                 }
                 IconButton(onClick = onClipboard) { Icon(Icons.Filled.ContentPaste, "Add the clipboard") }
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Close") }
+            }
+            // A cut-off dictation (Save new off) when notifications can't show it: tap copies, X deletes.
+            if (ui.rescue) Surface(
+                shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onRescueCopy),
+            ) {
+                Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(EdgeRescue.TITLE, style = MaterialTheme.typography.labelLarge)
+                        Text(EdgeRescue.LINE, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(onClick = onRescueDismiss) { Icon(Icons.Filled.Close, "Delete those words") }
+                }
             }
             if (ui.inDrawer && (ui.listening || ui.status != null)) Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                 Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
