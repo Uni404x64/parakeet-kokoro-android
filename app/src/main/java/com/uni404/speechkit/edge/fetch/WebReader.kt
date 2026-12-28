@@ -80,7 +80,7 @@ class WebReader(private val ctx: Context, private val wm: WindowManager, onGrab:
             javaScriptCanOpenWindowsAutomatically = false
             setGeolocationEnabled(false)
         }
-        web.setOffscreenPreRaster(true)
+        web.settings.offscreenPreRaster = true
         web.setDownloadListener { _, _, _, _, _ -> } // downloads are never started
         web.webViewClient = Client()
         root.orientation = LinearLayout.VERTICAL

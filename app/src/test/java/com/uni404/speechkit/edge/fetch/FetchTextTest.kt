@@ -64,4 +64,19 @@ class FetchTextTest {
         assertEquals(emoji, e.joinToString(""))
         assertTrue(e.all { !it.first().isLowSurrogate() })
     }
+
+    @Test fun stuckPages() {
+        assertTrue(FetchText.looksStuck("Just a moment...", "Checking your browser", false))
+        assertTrue(FetchText.looksStuck("Sign in to GitHub", "Username Password", true))
+        assertTrue(!FetchText.looksStuck("A long article", "word ".repeat(5000), false))
+        assertTrue(!FetchText.looksStuck("Reddit thread", "A post about login screens. " + "reply ".repeat(2000), false))
+    }
+
+    @Test fun copyPartsOnlyPastTheLimit() {
+        assertEquals(1, com.uni404.speechkit.edge.FetchActions.copyParts("x".repeat(250_000)).size)
+        val big = "line\n".repeat(120_000)
+        val parts = com.uni404.speechkit.edge.FetchActions.copyParts(big)
+        assertTrue(parts.size >= 3)
+        assertEquals(big, parts.joinToString(""))
+    }
 }
