@@ -624,6 +624,7 @@ private val CREDITS = listOf(
     "Silero VAD (MIT)",
     "sherpa-onnx by k2-fsa (Apache-2.0)",
     "yt-dlp (Unlicense), Python (PSF)",
+    "meriyah (ISC) and astring (MIT), in yt-dlp",
     "FFmpeg and LAME (LGPL), QuickJS-NG (MIT)",
     "Qualcomm QNN runtime (AI Stack License)",
     "Full list: Licenses & notices, above.",

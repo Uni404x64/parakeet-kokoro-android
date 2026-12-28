@@ -202,6 +202,24 @@ jobs:
         with:
           subject-path: ${{ steps.apk.outputs.file }}
 
+      # The LGPL parts inside the APK (FFmpeg and LAME) ship with their source: the exact
+      # FFmpeg tag and LAME tarball scripts/build-ytdlp-runtime.sh builds, read from that script.
+      - name: LGPL source archives (FFmpeg, LAME)
+        if: ${{ steps.sign.outputs.signed == 'true' && (contains(github.event.head_commit.message, '[release]') || inputs.release) }}
+        run: |
+          set -euo pipefail
+          S=scripts/build-ytdlp-runtime.sh
+          tag=$(sed -n 's/^FFMPEG_TAG=//p' "$S")
+          lame_sha=$(sed -n 's/^LAME_SHA256=//p' "$S")
+          lame_url=$(grep -o 'https://downloads.sourceforge.net/project/lame/lame/[^ ]*\.tar\.gz' "$S" | head -1)
+          [ -n "$tag" ] && [ -n "$lame_sha" ] && [ -n "$lame_url" ]
+          git -c advice.detachedHead=false clone -q --depth 1 --branch "$tag" https://github.com/FFmpeg/FFmpeg.git "$RUNNER_TEMP/ffsrc"
+          git -C "$RUNNER_TEMP/ffsrc" archive --format=tar.gz --prefix="ffmpeg-$tag/" -o "$PWD/ffmpeg-$tag-source.tar.gz" HEAD
+          lame_file="$(basename "$lame_url" .tar.gz)-source.tar.gz"
+          curl -fsSL --retry 3 -o "$lame_file" "$lame_url"
+          echo "$lame_sha  $lame_file" | sha256sum -c -
+          echo "LGPL_SOURCES=ffmpeg-$tag-source.tar.gz $lame_file" >> "$GITHUB_ENV"
+
       # Only commits marked [release] (or a manual run with "release" ticked) become a
       # GitHub release. Every build still leaves its APK as a workflow artifact above.
       - name: Publish as a release
@@ -223,6 +241,8 @@ jobs:
           fi
           echo "Install the .apk on your phone; it installs over earlier builds. Built from ${GITHUB_SHA::7}. Full history: [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/main/CHANGELOG.md)." >> body.md
           echo "Check it: \`sha256sum -c SHA256SUMS.txt\`, or \`gh attestation verify <apk> --repo ${GITHUB_REPOSITORY}\` for the build provenance." >> body.md
-          gh release create "build-${GITHUB_RUN_NUMBER}" "${{ steps.apk.outputs.file }}" SHA256SUMS.txt \
+          echo "The \`ffmpeg-*-source\` and \`lame-*-source\` archives are the unmodified source of the LGPL FFmpeg and LAME inside the APK (see THIRD_PARTY_NOTICES.md)." >> body.md
+          # shellcheck disable=SC2086 # two file names, split on purpose
+          gh release create "build-${GITHUB_RUN_NUMBER}" "${{ steps.apk.outputs.file }}" SHA256SUMS.txt $LGPL_SOURCES \
             --title "SpeechKit 404 build ${GITHUB_RUN_NUMBER} (${KIND})" \
             --notes-file body.md $gen $latest

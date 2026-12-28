@@ -4,6 +4,9 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+- **Licenses & notices** now name meriyah (ISC) and astring (MIT), two small JavaScript libraries yt-dlp bundles for YouTube's checks, and carry the full LGPL texts for FFmpeg and LAME. Each release also attaches the FFmpeg and LAME source archives next to the APK.
+
 ### Fixed
 - **Cancelling a YouTube download no longer crashes the app.** On Android 15 and 16, stopping yt-dlp woke its output reader with an error that nothing caught. Cancel from Clip, from the YouTube transcript and from the notification (and the stall and low-space stops) now end the download quietly, with no error text, and a new download right after a Cancel can't be stopped by the old one.
 - **Cancel works while it says "Checking yt-dlp is up to date"**: the update stops and no download starts. A Cancel during the English-track retry stops it too, instead of carrying on with the first file.

@@ -293,6 +293,7 @@ SpeechKit 404 stands on these projects. Thank you to everyone who made them.
 | [CPython for Android](https://www.python.org/downloads/android/) 3.14 (python.org's official build), for yt-dlp | Python Software Foundation | PSF-2.0 |
 | [QuickJS-NG](https://github.com/quickjs-ng/quickjs) JavaScript runtime, for yt-dlp | QuickJS-NG contributors | MIT |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | yt-dlp contributors | Unlicense |
+| [meriyah](https://github.com/meriyah/meriyah) and [astring](https://github.com/davidbonnet/astring), bundled inside yt-dlp for YouTube's JavaScript checks | KFlash and others; David Bonnet | ISC; MIT |
 | [FFmpeg](https://ffmpeg.org) 7.1.6, built from source with only what the app needs | FFmpeg developers | LGPL-2.1-or-later |
 | [LAME](https://lame.sourceforge.io) MP3 encoder, inside that FFmpeg | LAME developers | LGPL-2.0-or-later |
 | Qualcomm AI Engine Direct (QNN) runtime 2.40.0: `libQnnHtp.so`, `libQnnSystem.so`, `libQnnHtpV79Skel.so`, `libQnnHtpV79Stub.so` | Qualcomm Technologies, Inc. | Qualcomm AI Stack License (proprietary, not GPL); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
