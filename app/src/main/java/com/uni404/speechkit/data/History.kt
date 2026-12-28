@@ -123,12 +123,21 @@ class History(private val file: File) {
     }
 
     @Synchronized
-    fun delete(id: Long) = save(all().filterNot { it.id == id })
+    fun delete(id: Long) = save(all().filterNot { it.id == id }, forget = true)
 
+    /** Clear all: keeps pinned entries, and leaves no copy of the rest anywhere on disk. */
     @Synchronized
-    fun clear() = save(all().filter { it.pinned })
+    fun clear() {
+        save(all().filter { it.pinned }, forget = true)
+        file.parentFile?.listFiles { f -> f.name.startsWith(file.name + ".damaged-") }?.forEach { runCatching { it.delete() } }
+    }
 
-    private fun save(items: List<HistoryItem>) {
+    /**
+     * Writes [items]. Normally the old file becomes the backup first, so a damaged save can
+     * be undone. With [forget] (a delete or Clear all) the backup is rewritten from the new
+     * content once the main file is safely replaced, so what was deleted is in neither file.
+     */
+    private fun save(items: List<HistoryItem>, forget: Boolean = false) {
         if (damaged && file.exists()) {
             // Never overwrite a history file we couldn't read: keep it for recovery by hand.
             runCatching { file.renameTo(File(file.path + ".damaged-" + System.currentTimeMillis())) }
@@ -147,10 +156,11 @@ class History(private val file: File) {
             o.fd.sync()
         }
         // The current file was read fine (or there is none): it becomes the backup.
-        if (file.exists() && parse(file) != null) {
+        if (!forget && file.exists() && parse(file) != null) {
             runCatching { file.copyTo(bak, overwrite = true); sync(bak) }
         }
         check(replace(tmp, file)) { "Couldn't save History" }
+        if (forget) runCatching { file.copyTo(bak, overwrite = true); sync(bak) }
         version++
     }
 

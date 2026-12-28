@@ -72,4 +72,32 @@ class HistoryTest {
         assertEquals(2, items.size)
         assertEquals("hello world", items.first { it.id == a.id }.text)
     }
+
+    @Test fun deletedTextIsInNeitherFile() {
+        val (f, bak, h) = files()
+        h.add("live", "keep", "kept words")
+        val gone = h.add("live", "secret", "words to forget")!!
+        h.delete(gone.id)
+        assertTrue(!f.readText().contains("words to forget"))
+        assertTrue(!bak.readText().contains("words to forget"))
+        assertEquals(listOf("keep"), History(f).all().map { it.title })
+        // a damaged main file falls back to a backup that doesn't bring it back
+        f.writeText("[{\"id\":1,")
+        assertEquals(listOf("keep"), History(f).all().map { it.title })
+    }
+
+    @Test fun clearAllLeavesOnlyPinnedAnywhere() {
+        val (f, bak, h) = files()
+        val pin = h.add("live", "pinned", "pinned words")!!
+        h.setPinned(pin.id, true)
+        h.add("live", "a", "first gone")
+        h.add("live", "b", "second gone")
+        java.io.File(f.path + ".damaged-123").writeText("old damaged first gone")
+        h.clear()
+        listOf(f, bak).forEach { assertTrue(!it.readText().contains("gone")) }
+        assertTrue(tmp.root.listFiles()!!.none { it.name.contains(".damaged-") })
+        assertEquals(listOf("pinned"), History(f).all().map { it.title })
+        f.delete()
+        assertEquals(listOf("pinned"), History(f).all().map { it.title })
+    }
 }

@@ -8,6 +8,7 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 - **Cancelling a YouTube download no longer crashes the app.** On Android 15 and 16, stopping yt-dlp woke its output reader with an error that nothing caught. Cancel from Clip, from the YouTube transcript and from the notification (and the stall and low-space stops) now end the download quietly, with no error text, and a new download right after a Cancel can't be stopped by the old one.
 - **Cancel works while it says "Checking yt-dlp is up to date"**: the update stops and no download starts. A Cancel during the English-track retry stops it too, instead of carrying on with the first file.
 - **yt-dlp can't break itself any more.** Its update runs on a copy, which has to start before it replaces the one in use, and it's swapped in only when no download is using it. If yt-dlp ever stops starting at all, the copy in the app goes back by itself and the download is tried again; a dead link, a YouTube block or no internet never does that.
+- **Deleting a transcript, or Clear all, now removes it from History's backup file too.** Before, the last deleted transcript (or everything after Clear all) stayed in the backup and could come back if the main file was ever damaged. Clear all also removes old damaged-file copies. Pinned entries still survive Clear all.
 - A very long download can no longer push the saved file's name out of yt-dlp's output.
 
 ## [build-137] - 2026-12-26
