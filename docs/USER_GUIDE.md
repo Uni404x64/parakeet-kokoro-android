@@ -283,6 +283,20 @@ When it's done you feel a tick and see a short line beside the tab for a couple 
 - Cards are your History transcripts, pinned first then newest. Each shows a preview, when, how many words, and **Copy**. Tap a card to see all of it, then **Copy** (copies and closes), **Insert** (puts it in the text box that was focused when you opened the drawer), **Pin** and **Delete** (tap twice).
 - To close it: swipe it back toward its edge, tap outside it, press Back, or tap **×**.
 
+**Web Fetch** (the globe at the top of the drawer; the list icon goes back to your transcripts) gets web pages and GitHub files for an AI chat while you stay in the chat:
+
+1. **Copy AI prompt** and paste it into the chat once. It teaches the AI to ask in this form: `{"fetch":[{"do":"files","url":"https://github.com/owner/repo"},{"do":"read","url":"https://…","from":0},{"do":"links","url":"https://…"}]}`.
+2. When the AI asks for something, copy its reply, open the drawer from the chat's text box and tap **Paste**. Plain links work too (each one is a **read** from the start). Every action and its full address is listed; blocked ones say why. Nothing loads until you tap **Fetch**.
+3. When it's done, tap **Paste All**. The text goes into the chat's text box; you check it and press Send yourself.
+
+- **files**: every file in a GitHub repo with its size, and how to turn a path into a **read** address. A private repo (or GitHub's hourly limit) gets a note saying to **read** the repo page instead, signed in.
+- **read**: a page's text as the browser shows it, or a GitHub file's raw text. Long text comes in 50,000-character slices; each slice ends with the exact range and the request for the next slice, ready for the AI to send back. A page's first slice ends with its links (same site first, up to 150).
+- **links**: only the page's links.
+- Pages load in a hidden browser inside the app that keeps cookies, so a sign-in done once stays signed in. **Show** opens that browser over the app you're in; if a page seems to want a sign-in or a human check, the drawer (or a line beside the tab) asks you to. Sign in or clear it, then tap **Grab** to carry on, or **Skip**.
+- Only https:// addresses load, and never this phone or your local network, on every redirect too. Links on fetched pages are only listed, never opened, so every round goes through your list and your Fetch tap.
+- Closing the drawer doesn't stop a fetch; **Cancel** does. The result stays until you tap **Clear** or fetch again; it's never saved to History.
+- **Paste All** puts everything in at once up to 250,000 characters, and in 50,000-character pieces above that, checking that each piece went in before the next. Your clipboard is put back once at the end. It never pastes into a password box. If a piece doesn't show up, or the text box changes, it stops and says **Check if it pasted**; **Copy** then hands you the text (in parts of about 240,000 characters when it's bigger than 250,000).
+
 **Hold and drag the tab up or down** to move it. Under **Customize Edge Tab**: the **Side**, **Tab size** and **Idle visibility** (Faint, Normal, Strong). **Talk mode**: **Tap** (tap, talk, tap again; pauses to think never end it), **Hold** (talk while holding the tab) or **Continuous** (the text goes in at each pause).
 
 Things Android does that the app can't change: putting text in some web pages and custom boxes needs a paste, and Android 13 and later show their own "Copied" popup each time. + Clipboard briefly gives the drawer focus so Android lets it read the clipboard, which closes the other app's keyboard for a moment. If Android won't give the mic to the tab, SpeechKit opens an invisible screen for a split second to get it; if that fails too, the line beside the tab says so.

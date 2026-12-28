@@ -27,6 +27,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
@@ -77,12 +79,18 @@ fun EdgeDrawer(
     onContinue: () -> Unit,
     onRescueCopy: () -> Unit,
     onRescueDismiss: () -> Unit,
+    onFetch: () -> Unit,
+    fetchActions: FetchActions,
 ) = EdgeTheme {
     val shape = if (right) RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp) else RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp)
     Surface(shape = shape, color = MaterialTheme.colorScheme.surface.copy(alpha = alpha), contentColor = MaterialTheme.colorScheme.onSurface, tonalElevation = 4.dp, shadowElevation = 12.dp, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Transcripts", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(if (ui.fetch.open) "Fetch" else "Transcripts", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                IconButton(onClick = onFetch) {
+                    Icon(if (ui.fetch.open) Icons.AutoMirrored.Filled.List else Icons.Filled.Public, if (ui.fetch.open) "Back to transcripts" else "Fetch web pages",
+                        tint = if (ui.fetch.running) Color(0xFF4DD0E1) else MaterialTheme.colorScheme.onSurface)
+                }
                 IconButton(onClick = onMic) {
                     Icon(if (ui.listening && ui.inDrawer) Icons.Filled.Stop else Icons.Filled.Mic, if (ui.listening) "Stop" else "Dictate to the clipboard",
                         tint = if (ui.listening) Color(0xFFFF5252) else MaterialTheme.colorScheme.onSurface)
@@ -112,35 +120,39 @@ fun EdgeDrawer(
                     if (!ui.listening && ui.endNote != null) TextButton(onClick = onContinue) { Text("Keep talking") }
                 }
             }
-            if (ui.searching) {
-                val fr = remember { FocusRequester() }
-                OutlinedTextField(
-                    value = ui.query, onValueChange = { ui.query = it }, singleLine = true,
-                    placeholder = { Text("Search") }, leadingIcon = { Icon(Icons.Filled.Search, null) },
-                    modifier = Modifier.fillMaxWidth().focusRequester(fr),
-                )
-                LaunchedEffect(Unit) { runCatching { fr.requestFocus() } }
-            } else Surface(
-                shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.fillMaxWidth().clickable(onClick = onSearch),
-            ) {
-                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Search, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
-                    Text(ui.query.ifEmpty { "Search" }, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (ui.fetch.open) {
+                FetchPanel(ui.fetch, canPaste = ui.canInsert, a = fetchActions, modifier = Modifier.weight(1f))
+            } else {
+                if (ui.searching) {
+                    val fr = remember { FocusRequester() }
+                    OutlinedTextField(
+                        value = ui.query, onValueChange = { ui.query = it }, singleLine = true,
+                        placeholder = { Text("Search") }, leadingIcon = { Icon(Icons.Filled.Search, null) },
+                        modifier = Modifier.fillMaxWidth().focusRequester(fr),
+                    )
+                    LaunchedEffect(Unit) { runCatching { fr.requestFocus() } }
+                } else Surface(
+                    shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth().clickable(onClick = onSearch),
+                ) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Search, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                        Text(ui.query.ifEmpty { "Search" }, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
-            }
-            ui.shelfNote?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            val q = ui.query.trim()
-            val shown = ui.items
-                .filter { q.isEmpty() || it.text.contains(q, ignoreCase = true) || it.title.contains(q, ignoreCase = true) }
-                .sortedByDescending { it.pinned } // stable: newest first within each group
-            if (shown.isEmpty()) Text(
-                if (ui.items.isEmpty()) "Nothing here yet." else "No match.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp),
-            )
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
-                items(shown, key = { it.id }) { item ->
-                    ShelfCard(ui, item, onCopy, onInsert, onPin, onDelete)
+                ui.shelfNote?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                val q = ui.query.trim()
+                val shown = ui.items
+                    .filter { q.isEmpty() || it.text.contains(q, ignoreCase = true) || it.title.contains(q, ignoreCase = true) }
+                    .sortedByDescending { it.pinned } // stable: newest first within each group
+                if (shown.isEmpty()) Text(
+                    if (ui.items.isEmpty()) "Nothing here yet." else "No match.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp),
+                )
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
+                    items(shown, key = { it.id }) { item ->
+                        ShelfCard(ui, item, onCopy, onInsert, onPin, onDelete)
+                    }
                 }
             }
         }

@@ -4,6 +4,14 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+- **Web Fetch in the Edge Drawer**: fetch web pages and GitHub files for an AI chat without leaving it. Tap the globe at the top of the drawer.
+  - **Copy AI prompt** teaches any AI a short request format (`files`, `read`, `links`). Paste its reply (or plain links) with **Paste**; every action and full address is listed, and nothing loads until you tap **Fetch**. Links found on pages are only listed, never followed.
+  - **files** lists every file in a GitHub repo with its size. **read** gives a page's text, or a GitHub file's raw text, in 50,000-character slices, each ending with the exact request for the next slice; a page's first slice also lists its links. **links** lists a page's links only.
+  - Pages load in a hidden in-app browser that keeps your sign-ins. If a page wants you to sign in or pass a human check, **Show** opens it over the app you're in; sign in, then tap **Grab**.
+  - **Paste All** puts the whole result into the text box you opened the drawer from (in pieces when it's huge) and puts your clipboard back once at the end. It never pastes into a password box and never presses Send. If a piece doesn't go in, it stops and says "Check if it pasted", with **Copy** to hand.
+  - Only https:// addresses are fetched, never this phone or your local network, on every redirect too. Closing the drawer doesn't stop a fetch; only **Cancel** does.
+
 ### Changed
 - **Licenses & notices** now name meriyah (ISC) and astring (MIT), two small JavaScript libraries yt-dlp bundles for YouTube's checks, and carry the full LGPL texts for FFmpeg and LAME. Each release also attaches the FFmpeg and LAME source archives next to the APK.
 
