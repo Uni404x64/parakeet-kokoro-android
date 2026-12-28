@@ -41,6 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
@@ -107,6 +108,8 @@ class SpeechKitEdgeService : AccessibilityService() {
     private var failMsg: String? = null
     /** The text box that was focused when the drawer opened, for Insert. */
     private var drawerTarget: AccessibilityNodeInfo? = null
+    /** Web Fetch: runs in here, so closing the drawer doesn't stop it. */
+    private var fetch: com.uni404.speechkit.edge.fetch.WebFetch? = null
 
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> main.post { safe("Settings") { layoutHandle() } } }
 
@@ -164,6 +167,8 @@ class SpeechKitEdgeService : AccessibilityService() {
             listOfNotNull(handle, drawer).forEach { v -> runCatching { wm.removeViewImmediate(v) } }
             flash?.remove()
             handle = null; flash = null; drawer = null
+            runCatching { fetch?.destroy() }
+            fetch = null
             owner.stop()
             scope.cancel()
             main.removeCallbacksAndMessages(null)
@@ -733,6 +738,8 @@ class SpeechKitEdgeService : AccessibilityService() {
                 onContinue = { continueNote() },
                 onRescueCopy = { scope.launch { withContext(Dispatchers.IO) { EdgeRescue.copy(this@SpeechKitEdgeService) }; rescueChanged() } },
                 onRescueDismiss = { scope.launch { withContext(Dispatchers.IO) { EdgeRescue.delete(this@SpeechKitEdgeService) }; ui.rescue = false } },
+                onFetch = { toggleFetch() },
+                fetchActions = fetchActions,
             )
         }
         val lp = overlayParams(
@@ -762,13 +769,30 @@ class SpeechKitEdgeService : AccessibilityService() {
      * The drawer only takes focus when it must (typing a search, reading the clipboard), so the
      * app's keyboard stays put otherwise.
      */
-    private fun focusable(on: Boolean) {
+    private fun focusable(on: Boolean, search: Boolean = true) {
         val v = drawer ?: return
         val lp = drawerLp ?: return
         lp.flags = if (on) lp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
         else lp.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         runCatching { wm.updateViewLayout(v, lp) }
-        if (on) ui.searching = true
+        if (on && search) ui.searching = true
+    }
+
+    /**
+     * Android shares the clipboard only with the app that has focus, so the drawer takes focus
+     * for a moment and reads it. Null if it's empty or couldn't be read.
+     */
+    private suspend fun readClip(): ClipData? {
+        val v = drawer ?: return null
+        val wasSearching = ui.searching
+        val wasFocusable = ui.searching || ui.fetch.editing
+        focusable(true, search = false)
+        var waited = 0
+        while (!v.hasWindowFocus() && waited < 1200) { delay(50); waited += 50 }
+        val clip = runCatching { getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 } }.getOrNull()
+        ui.searching = wasSearching
+        if (!wasFocusable) focusable(false)
+        return clip
     }
 
     /**
@@ -777,17 +801,8 @@ class SpeechKitEdgeService : AccessibilityService() {
      */
     private fun grabClipboard() {
         scope.launch {
-            val v = drawer ?: return@launch
-            val wasSearching = ui.searching
-            focusable(true)
-            ui.searching = wasSearching
-            var waited = 0
-            while (!v.hasWindowFocus() && waited < 1200) { delay(50); waited += 50 }
-            val text = runCatching {
-                getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }
-                    ?.getItemAt(0)?.coerceToText(this@SpeechKitEdgeService)?.toString()
-            }.getOrNull()?.trim()
-            if (!wasSearching) focusable(false)
+            drawer ?: return@launch
+            val text = runCatching { readClip()?.getItemAt(0)?.coerceToText(this@SpeechKitEdgeService)?.toString() }.getOrNull()?.trim()
             if (text.isNullOrEmpty()) { ui.shelfNote = "Clipboard is empty."; return@launch }
             shelfOp { it.add("clip", "Clipboard", text) }
             ui.shelfNote = "Added from the clipboard."
@@ -806,6 +821,150 @@ class SpeechKitEdgeService : AccessibilityService() {
                 }
             }
         }, 200)
+    }
+
+    // ------------------------------------------------------------------ Web Fetch
+
+    private fun webFetch(): com.uni404.speechkit.edge.fetch.WebFetch = fetch
+        ?: com.uni404.speechkit.edge.fetch.WebFetch(this, wm, scope, ui.fetch, drawerOpen = { drawer != null }, tell = { flashLine(it, error = false) })
+            .also { fetch = it }
+
+    private fun toggleFetch() {
+        val f = ui.fetch
+        f.open = !f.open
+        if (!f.open && f.editing) { f.editing = false; focusable(false) }
+    }
+
+    private val fetchActions = object : FetchActions {
+        override fun copyPrompt() {
+            ui.fetch.note = if (copy(com.uni404.speechkit.edge.fetch.FetchText.PROMPT)) "AI prompt copied. Paste it into your AI chat." else "Couldn't copy the prompt."
+        }
+
+        override fun edit() {
+            ui.searching = false
+            focusable(true, search = false)
+            ui.fetch.editing = true
+        }
+
+        override fun paste() {
+            scope.launch {
+                val text = runCatching { readClip()?.getItemAt(0)?.coerceToText(this@SpeechKitEdgeService)?.toString() }.getOrNull()
+                if (text.isNullOrBlank()) { ui.fetch.note = "Clipboard is empty."; return@launch }
+                ui.fetch.input = text
+                extract()
+            }
+        }
+
+        override fun extract() {
+            val f = ui.fetch
+            if (f.editing) { f.editing = false; focusable(false) }
+            val plan = com.uni404.speechkit.edge.fetch.FetchPlan.parse(f.input)
+            f.plan = plan
+            f.note = when {
+                plan.isEmpty() -> "No links or fetch requests found."
+                plan.none { it.allowed } -> "Every link here is blocked; see why below."
+                else -> null
+            }
+        }
+
+        override fun clearPlan() { ui.fetch.plan = emptyList(); ui.fetch.input = ""; ui.fetch.note = null }
+        override fun start() = webFetch().start(ui.fetch.plan)
+        override fun cancel() { fetch?.cancel() }
+        override fun show() { fetch?.show() }
+        override fun skip() { fetch?.skip() }
+        override fun pasteAll() = pasteBundle()
+
+        override fun copyPart(part: Int) {
+            val b = ui.fetch.bundle ?: return
+            val parts = FetchActions.copyParts(b)
+            val ok = copy(parts.getOrElse(part) { return })
+            ui.fetch.pasteStuck = ui.fetch.pasteStuck && !ok
+            ui.fetch.note = when {
+                !ok -> "Couldn't copy it."
+                parts.size == 1 -> "Copied ${b.length} characters."
+                else -> "Copied part ${part + 1} of ${parts.size}."
+            }
+        }
+
+        override fun clearBundle() { ui.fetch.bundle = null; ui.fetch.bundleItems = 0; ui.fetch.pasteStuck = false; ui.fetch.note = null; ui.fetch.log = emptyList() }
+    }
+
+    /**
+     * Paste All: the bundle goes into the text box the drawer was opened from, as a paste. The
+     * clipboard is read first (while the drawer has focus) and put back once at the end, not
+     * after each piece. Never a password box, and nothing is sent.
+     */
+    private fun pasteBundle() {
+        val f = ui.fetch
+        val text = f.bundle ?: return
+        if (f.pasting) return
+        val t = drawerTarget
+        if (t == null) { f.note = "Open the Edge Drawer from a text box to paste into it. Copy works anywhere."; return }
+        f.pasting = true; f.pasteStuck = false; f.note = null
+        scope.launch {
+            val cm = getSystemService(ClipboardManager::class.java)
+            val original = readClip()?.takeUnless { EdgeClip.isSensitive(it.description) }
+            closeDrawer()
+            delay(250)
+            val why = try { pasteInto(t, text) } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (e: Throwable) {
+                CrashLog.error(this@SpeechKitEdgeService, "Edge Fetch paste", e); e.message ?: "error"
+            } finally {
+                original?.let { o -> runCatching { cm.setPrimaryClip(o) } }
+                f.pasting = false
+            }
+            if (why == null) {
+                f.note = "Pasted ${text.length} characters. Nothing was sent."
+                flashLine("Pasted ${text.length} characters. Check it, then send it yourself.", error = false)
+            } else {
+                f.pasteStuck = true
+                f.note = "Check if it pasted. $why"
+                flashLine("Check if it pasted. Copy is in the Edge Drawer's Fetch view.", error = true)
+            }
+        }
+    }
+
+    private fun boxLength(n: AccessibilityNodeInfo): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && n.isShowingHintText) 0 else n.text?.length ?: 0
+
+    /** Null when it went in; else why it stopped. Never retries a piece. */
+    private suspend fun pasteInto(n: AccessibilityNodeInfo, text: String): String? {
+        if (!n.refresh()) return "The text box is gone."
+        if (n.isPassword || !n.isEditable) return "That isn't a text box SpeechKit pastes into."
+        val cm = getSystemService(ClipboardManager::class.java)
+        suspend fun grew(before: Int, ms: Long): Boolean = withTimeoutOrNull(ms) {
+            var r: Boolean? = null
+            while (r == null) {
+                delay(100)
+                r = if (!n.refresh()) false else if (boxLength(n) > before) true else null
+            }
+            r
+        } ?: false
+        fun pasteOnce(chunk: String): Boolean {
+            cm.setPrimaryClip(ClipData.newPlainText("SpeechKit 404", chunk))
+            if (!n.isFocused) n.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+            return n.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+        }
+        if (text.length <= FetchActions.ONE_GO) {
+            val before = boxLength(n)
+            val ok = try { pasteOnce(text) } catch (e: RuntimeException) { null } // too big for the clipboard: in pieces below
+            if (ok == false) return "The app didn't take the paste."
+            if (ok == true) {
+                grew(before, 1500) // give the app time to read the clipboard before it's put back
+                return null
+            }
+        }
+        val parts = com.uni404.speechkit.edge.fetch.FetchText.chunks(text, FetchActions.CHUNK)
+        for ((i, part) in parts.withIndex()) {
+            if (!n.refresh() || n.isPassword) return "The text box changed after part $i of ${parts.size}."
+            val focused = focusedTextBox()
+            if (focused != null && focused != n) return "The text box changed after part $i of ${parts.size}."
+            val before = boxLength(n)
+            val ok = try { pasteOnce(part) } catch (e: RuntimeException) { return "Part ${i + 1} of ${parts.size} was too big for the clipboard." }
+            if (!ok) return "The app didn't take part ${i + 1} of ${parts.size}."
+            val g = grew(before, if (i == parts.lastIndex) 1500 else 1000)
+            if (g != true && i < parts.lastIndex) return "Part ${i + 1} of ${parts.size} didn't show up in the text box."
+        }
+        return null
     }
 
     private fun loadShelf() {
@@ -855,6 +1014,8 @@ class EdgeUiState {
     var endNote by mutableStateOf<HistoryItem?>(null)
     /** A cut-off dictation waits in the rescue file and notifications are off. */
     var rescue by mutableStateOf(false)
+    /** The Edge Drawer's Fetch view and its last result. */
+    val fetch = com.uni404.speechkit.edge.fetch.FetchUi()
     var fieldFocused by mutableStateOf(false)
 
     var drawerOpen by mutableStateOf(false)
