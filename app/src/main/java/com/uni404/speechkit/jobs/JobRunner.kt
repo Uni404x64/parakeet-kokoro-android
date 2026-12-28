@@ -32,6 +32,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -270,7 +271,10 @@ object JobRunner {
         val url = item.url ?: return item.staged.await()
         if (!YouTube.isReady) YouTube.init(app)
         item.touch()
-        val checked = YouTube.updateIfStale(app)
+        val checked = YouTube.updateIfStale(app, YouTube.BG_PROC)
+        // Cancel, the watchdog or a low-space stop during the update check: no download starts.
+        currentCoroutineContext().ensureActive()
+        if (item.failReason != null) throw CancellationException(item.failReason)
         item.touch()
         // The jobs folder also holds the job marker, so downloads go one level down.
         val dir = File(app.cacheDir, "jobs/${item.id}/dl")
@@ -319,7 +323,9 @@ object JobRunner {
         val res = try { once() } catch (first: Throwable) {
             // As in the app: YouTube may have changed; update yt-dlp once and retry.
             if (first is CancellationException || checked || item.failReason != null || !currentCoroutineContext().isActive) throw first
-            runCatching { YouTube.update(app) }
+            YouTube.updateQuietly(app, YouTube.BG_PROC)
+            currentCoroutineContext().ensureActive()
+            if (item.failReason != null) throw CancellationException(item.failReason)
             item.phase = YtProgress.Phase.DOWNLOAD
             once()
         }

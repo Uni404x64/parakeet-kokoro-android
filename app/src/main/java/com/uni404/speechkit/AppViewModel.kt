@@ -50,6 +50,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
@@ -954,6 +955,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (!YouTube.isReady) YouTube.init(ctx)
                 ui { if (yt.running) yt.phase = "Checking yt-dlp is up to date…" }
                 val checked = YouTube.updateIfStale(ctx)
+                // A Cancel while the update check ran stops here, before any download starts.
+                if (ytCancelled) throw CancellationException()
+                currentCoroutineContext().ensureActive()
                 if (checked) refreshYtVersion()
                 ui { if (yt.running) yt.phase = "Fetching video info…" }
                 val onProgress: (Float, String) -> Unit = { p, _ ->
@@ -975,7 +979,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     // once and try again before giving up.
                     if (ytCancelled || first is CancellationException || checked) throw first
                     ui { if (yt.running) yt.phase = "Download failed, updating yt-dlp and trying again…" }
-                    runCatching { YouTube.update(ctx) }
+                    YouTube.updateQuietly(ctx)
+                    if (ytCancelled) throw CancellationException()
+                    currentCoroutineContext().ensureActive()
                     refreshYtVersion()
                     YouTube.downloadAudio(ctx, url, onProgress)
                 }
@@ -1018,7 +1024,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (ytUpdating) return
         ytUpdating = true
         scope.launch(Dispatchers.IO) {
-            val msg = runCatching { YouTube.update(ctx) }.getOrElse { CrashLog.error(ctx, "yt-dlp update", it); "Update failed: ${it.message}" }
+            val msg = runCatching { YouTube.update(ctx, proc = null) }.getOrElse { CrashLog.error(ctx, "yt-dlp update", it); "Update failed: ${it.message}" }
             val v = runCatching { YouTube.version(ctx) }.getOrDefault(ytVersion)
             withContext(Dispatchers.Main) { toast = msg; ytVersion = v; ytUpdating = false }
         }
@@ -1898,6 +1904,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 YouTube.updateIfStale(ctx)
+                currentCoroutineContext().ensureActive()
                 var lastPct = -2
                 // Video and audio download one after the other; this keeps one bar that only goes up.
                 val yt = com.uni404.speechkit.jobs.YtProgress()

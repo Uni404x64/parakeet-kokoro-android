@@ -19,18 +19,25 @@ object YouTube {
         YtRuntime.ytdlp(ctx, listOf("--version")).out.lines().firstOrNull { it.isNotBlank() }?.trim() ?: "?"
     }.getOrDefault("?")
 
-    /** Updates yt-dlp in place with its own -U (it checks the release's SHA-256 sums). */
-    fun update(ctx: Context): String {
-        val r = YtRuntime.ytdlp(ctx, listOf("-U"))
+    /**
+     * Updates yt-dlp with its own -U, on a copy that's swapped in only once it works
+     * ([YtRuntime.updateYtdlp]). [proc] lets that caller's Cancel stop the update, which then
+     * throws CancellationException.
+     */
+    fun update(ctx: Context, proc: String? = PROC): String {
+        val (r, v) = YtRuntime.updateYtdlp(ctx, proc)
         markChecked(ctx)
         val text = (r.out + "\n" + r.err)
-        val v = version(ctx)
-        YtRuntime.noteYtdlpVersion(ctx, v)
         return when {
             text.contains("Updated yt-dlp", ignoreCase = true) -> "Updated to $v"
             text.contains("up to date", ignoreCase = true) -> "Already on the newest ($v)"
             else -> "Update finished ($v)"
         }
+    }
+
+    /** [update] where a failure only means "keep the current yt-dlp", but a Cancel still stops the caller. */
+    fun updateQuietly(ctx: Context, proc: String? = PROC) {
+        try { update(ctx, proc) } catch (c: java.util.concurrent.CancellationException) { throw c } catch (_: Throwable) { }
     }
 
     private const val CHECK_EVERY_MS = 3L * 24 * 60 * 60 * 1000
@@ -42,11 +49,11 @@ object YouTube {
      * download we update yt-dlp the first time and then every few days. Offline or a
      * failed check just keeps the current copy. Returns true if it ran an update check.
      */
-    fun updateIfStale(ctx: Context): Boolean {
+    fun updateIfStale(ctx: Context, proc: String? = PROC): Boolean {
         init(ctx)
         val last = sp(ctx).getLong("ytdlp_checked_at", 0L)
         if (System.currentTimeMillis() - last < CHECK_EVERY_MS) return false
-        runCatching { update(ctx) }
+        updateQuietly(ctx, proc)
         return true
     }
 
@@ -114,13 +121,17 @@ object YouTube {
         if (t.english || t.offered.any { it.lowercase().startsWith("en") }) return first
         // The default clients listed no English track. Some YouTube clients leave the
         // dubbed tracks out of their format list, so ask a wider set once before settling.
-        val more = runCatching { probeLanguages(ctx, url, ALT_CLIENTS, proc) }.getOrDefault(emptyList())
+        val more = notCancelled { probeLanguages(ctx, url, ALT_CLIENTS, proc) }.getOrDefault(emptyList())
         if (more.none { it.lowercase().startsWith("en") }) return first
-        return runCatching { fetchAudio(ctx, url, File(dir, "b"), ALT_CLIENTS, proc, progress) }
+        return notCancelled { fetchAudio(ctx, url, File(dir, "b"), ALT_CLIENTS, proc, progress) }
             .getOrNull()?.takeIf { it.track?.english == true }
             ?.also { first.file.delete() }
             ?: first
     }
+
+    /** runCatching that lets a Cancel through instead of carrying on with the first result. */
+    private inline fun <T> notCancelled(block: () -> T): kotlin.Result<T> =
+        try { kotlin.Result.success(block()) } catch (c: java.util.concurrent.CancellationException) { throw c } catch (t: Throwable) { kotlin.Result.failure(t) }
 
     /** Runs yt-dlp, passing each progress line on as 0..1 (and -1 for other lines, which are ignored). */
     private fun execute(ctx: Context, args: List<String>, proc: String, progress: (Float, String) -> Unit): YtRuntime.Response {
