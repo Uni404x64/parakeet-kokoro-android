@@ -1253,16 +1253,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             var mic: com.uni404.speechkit.audio.MicSetup.Mic? = null
             try {
                 // Settings → Engine: which mic, and what music and videos do meanwhile.
-                mic = com.uni404.speechkit.audio.MicSetup.open(ctx)
-                mic.note?.let { n -> ui { toast = n } }
-                if (mic.connecting) ui { toast = "Connecting the Bluetooth mic…" }
-                rec = mic.record
-                rec.startRecording()
-                check(rec.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "the mic didn't start. Another app may be using it." }
+                val opened = com.uni404.speechkit.audio.MicSetup.open(ctx)
+                mic = opened
+                opened.note?.let { n -> ui { toast = n } }
+                if (opened.connecting) ui { toast = "Connecting the Bluetooth mic…" }
+                val firstRec = opened.record
+                rec = firstRec
+                firstRec.startRecording()
+                check(firstRec.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "the mic didn't start. Another app may be using it." }
                 // A phone call or another app taking the mic silences us (Android 10+): show it,
                 // keep the session open, and carry on when the mic comes back.
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    val r = rec
+                    val r = firstRec
                     val cb = object : android.media.AudioManager.AudioRecordingCallback() {
                         override fun onRecordingConfigChanged(configs: MutableList<android.media.AudioRecordingConfiguration>) {
                             val mine = configs.firstOrNull { it.clientAudioSessionId == r.audioSessionId } ?: return
@@ -1274,7 +1276,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     micCallback = cb
                 }
                 telemetry.micName = runCatching {
-                    rec.routedDevice?.let { d -> "${d.productName}".ifBlank { "Mic" } + micKind(d.type) }
+                    firstRec.routedDevice?.let { d -> "${d.productName}".ifBlank { "Mic" } + micKind(d.type) }
                 }.getOrNull()
                 val tel = telemetry
                 val meter = com.uni404.speechkit.audio.LevelMeter(16000)
@@ -1283,17 +1285,44 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 var quietMs = 0
                 var floor = -60f
                 var wasSpeech = false
-                var wasConnecting = mic.connecting
+                var wasConnecting = opened.connecting
+                // Zeros wait a moment (a call keeps the session open); an error reopens the mic once.
+                val reads = com.uni404.speechkit.audio.MicReads {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) micCallback?.let { cb -> runCatching { rec?.unregisterAudioRecordingCallback(cb) } }
+                    micCallback = null
+                    mic?.close()
+                    rec = null
+                    val m = com.uni404.speechkit.audio.MicSetup.open(ctx)
+                    mic = m
+                    val r = m.record
+                    rec = r
+                    r.startRecording()
+                    if (r.recordingState != AudioRecord.RECORDSTATE_RECORDING) return@MicReads false
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        val cb = object : android.media.AudioManager.AudioRecordingCallback() {
+                            override fun onRecordingConfigChanged(configs: MutableList<android.media.AudioRecordingConfiguration>) {
+                                val mine = configs.firstOrNull { it.clientAudioSessionId == r.audioSessionId } ?: return
+                                val silenced = mine.isClientSilenced
+                                ui { if (liveRunning) liveSilenced = silenced }
+                            }
+                        }
+                        r.registerAudioRecordingCallback(ContextCompat.getMainExecutor(ctx), cb)
+                        micCallback = cb
+                    }
+                    true
+                }
                 while (isActive) {
-                    val n = rec.read(buf, 0, buf.size, AudioRecord.READ_BLOCKING)
+                    val live = rec ?: break
+                    val n = reads.read { live.read(buf, 0, buf.size, AudioRecord.READ_BLOCKING) }
                     if (n <= 0) continue
+                    val m = mic ?: break
                     // Bluetooth settled (connected, or moved to the phone mic): say so, and name the mic again.
-                    mic.takeChange()?.let { n2 -> ui { toast = n2 } }
-                    if (wasConnecting && !mic.connecting) {
+                    m.takeChange()?.let { n2 -> ui { toast = n2 } }
+                    if (wasConnecting && !m.connecting) {
                         wasConnecting = false
                         telemetry.micName = runCatching {
-                            rec.routedDevice?.let { d -> "${d.productName}".ifBlank { "Mic" } + micKind(d.type) }
-                        }.getOrNull() ?: mic.route
+                            live.routedDevice?.let { d -> "${d.productName}".ifBlank { "Mic" } + micKind(d.type) }
+                        }.getOrNull() ?: m.route
                     }
                     val chunk = buf.copyOf(n)
                     if (audio.trySend(chunk).isFailure) break
@@ -1324,6 +1353,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         ui { liveLevel = peak; if (dropped != liveDroppedSec) liveDroppedSec = dropped }
                     }
                 }
+            } catch (t: com.uni404.speechkit.audio.MicStoppedException) {
+                CrashLog.error(ctx, "Mic", t)
+                ui { liveError = com.uni404.speechkit.audio.MicReads.STOPPED }
             } catch (t: Throwable) {
                 if (t !is CancellationException) { CrashLog.error(ctx, "Mic", t); ui { liveError = "Mic error: ${t.message}" } }
             } finally {
@@ -1331,7 +1363,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     micCallback?.let { cb -> runCatching { rec?.unregisterAudioRecordingCallback(cb) } }
                 }
                 micCallback = null
-                if (mic != null) mic.close() else { runCatching { rec?.stop() }; rec?.release() }
+                val m = mic
+                if (m != null) m.close() else { runCatching { rec?.stop() }; rec?.release() }
                 telemetry.vadSpeech = false
                 telemetry.end(com.uni404.speechkit.audio.Telemetry.Source.MIC)
                 audio.close() // Parakeet finishes what's queued, then stops

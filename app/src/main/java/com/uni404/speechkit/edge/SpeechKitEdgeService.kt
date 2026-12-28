@@ -534,6 +534,7 @@ class SpeechKitEdgeService : AccessibilityService() {
     private fun onDone(lostSec: Int, error: String?) {
         val r = route
         dictation?.let { lastMic = it.micRoute }
+        val micGone = dictation?.micStopped == true
         dictation = null
         listening = false
         stopAt = 0L
@@ -556,10 +557,10 @@ class SpeechKitEdgeService : AccessibilityService() {
             fail != null -> { showMessage(fail); handle?.result(false); saveHeard(r) }
             error != null -> { showMessage("Parakeet stopped: $error"); handle?.result(false); saveHeard(r) }
             r == null || r.all.isBlank() -> {
-                showMessage("Didn't catch that.")
+                showMessage(if (micGone) "The mic stopped." else "Didn't catch that.")
                 handle?.result(false)
             }
-            else -> finish(r, lostSec)
+            else -> finish(r, lostSec, micGone)
         }
         failMsg = null
         target = null
@@ -602,7 +603,7 @@ class SpeechKitEdgeService : AccessibilityService() {
      * clipboard, everything is saved to History (the Edge Drawer's list), and a tick and a short
      * line say where it went.
      */
-    private fun finish(r: EdgeRoute, lostSec: Int) {
+    private fun finish(r: EdgeRoute, lostSec: Int, micGone: Boolean = false) {
         // Keep talking (from the drawer) adds to the last dictation; the clipboard gets all of it.
         val clip = if (continueBase.isBlank()) r.note else EdgeText.append(continueBase, r.note)
         val copied = r.keepNote && copy(clip)
@@ -611,7 +612,7 @@ class SpeechKitEdgeService : AccessibilityService() {
             r.keepNote && !copied -> "Couldn't copy it. It's in the Edge Drawer: " + EdgeText.preview(r.note)
             r.keepNote -> "Copied: " + EdgeText.preview(r.note)
             else -> "Typed: " + EdgeText.preview(r.all)
-        } + if (lostSec > 0) " (skipped ${lostSec}s while Parakeet caught up)" else ""
+        }.let { if (micGone) "The mic stopped. $it" else it } + if (lostSec > 0) " (skipped ${lostSec}s while Parakeet caught up)" else ""
         handle?.result(true)
         ui.status = line
         ui.failed = false

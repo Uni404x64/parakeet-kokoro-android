@@ -12,7 +12,9 @@ import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.uni404.speechkit.CrashLog
 import com.uni404.speechkit.SpeechKitApp
+import com.uni404.speechkit.audio.MicReads
 import com.uni404.speechkit.audio.MicSetup
+import com.uni404.speechkit.audio.MicStoppedException
 import com.uni404.speechkit.data.Prefs
 import com.uni404.speechkit.engine.Engine
 import com.uni404.speechkit.engine.Transcriber
@@ -58,6 +60,8 @@ class EdgeDictation(
     @Volatile var connecting = false; private set
     /** Which mic is in use, for diagnostics. */
     @Volatile var micRoute: String = "not open"; private set
+    /** The mic gave errors and reopening it didn't help; the words before that are kept. */
+    @Volatile var micStopped = false; private set
     private var job: Job? = null
     val active: Boolean get() = job?.isActive == true
 
@@ -129,14 +133,16 @@ class EdgeDictation(
         var mic: MicSetup.Mic? = null
         var cb: AudioManager.AudioRecordingCallback? = null
         try {
-            mic = MicSetup.open(ctx)
-            mic.note?.let { n -> ui { onStatus(n) } }
-            connecting = mic.connecting
-            micRoute = mic.route
-            val r: AudioRecord = mic.record
-            r.startRecording()
-            check(r.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "the mic didn't start. Another app may be using it." }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val opened = MicSetup.open(ctx)
+            mic = opened
+            opened.note?.let { n -> ui { onStatus(n) } }
+            connecting = opened.connecting
+            micRoute = opened.route
+            val first: AudioRecord = opened.record
+            first.startRecording()
+            check(first.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "the mic didn't start. Another app may be using it." }
+            fun watch(r: AudioRecord) {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
                 val c = object : AudioManager.AudioRecordingCallback() {
                     override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>) {
                         val mine = configs.firstOrNull { it.clientAudioSessionId == r.audioSessionId } ?: return
@@ -146,17 +152,32 @@ class EdgeDictation(
                 r.registerAudioRecordingCallback(ContextCompat.getMainExecutor(ctx), c)
                 cb = c
             }
+            watch(first)
+            // Zeros wait a moment (a call keeps the dictation open); an error reopens the mic once.
+            val reads = MicReads {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) cb?.let { c -> runCatching { mic?.record?.unregisterAudioRecordingCallback(c) } }
+                cb = null
+                mic?.close()
+                mic = null
+                val m = MicSetup.open(ctx)
+                mic = m
+                m.record.startRecording()
+                if (m.record.recordingState != AudioRecord.RECORDSTATE_RECORDING) return@MicReads false
+                watch(m.record)
+                true
+            }
             val buf = FloatArray(512)
             var lastUi = 0L
             while (currentCoroutineContext().isActive && !stopRequested.get()) {
-                val n = r.read(buf, 0, buf.size, AudioRecord.READ_BLOCKING)
+                val live = mic ?: break
+                val n = reads.read { live.record.read(buf, 0, buf.size, AudioRecord.READ_BLOCKING) }
                 if (n <= 0) continue
                 audio.trySend(buf.copyOf(n))
                 var peak = 0f
                 for (i in 0 until n) { val a = abs(buf[i]); if (a > peak) peak = a }
-                connecting = mic.connecting
-                micRoute = mic.route
-                mic.takeChange()?.let { n -> ui { onStatus(n) } }
+                connecting = live.connecting
+                micRoute = live.route
+                live.takeChange()?.let { n -> ui { onStatus(n) } }
                 // While a Bluetooth mic is switching on, its silence (or the phone mic it's
                 // replacing) says nothing yet: no level, and no count toward "Android silenced us".
                 if (!connecting) {
@@ -171,6 +192,10 @@ class EdgeDictation(
             }
         } catch (c: CancellationException) {
             throw c
+        } catch (t: MicStoppedException) {
+            // Not a failure of the dictation: Parakeet finishes what it heard and it's put in as usual.
+            CrashLog.error(ctx, "Edge Drawer mic", t)
+            micStopped = true
         } catch (t: Throwable) {
             CrashLog.error(ctx, "Edge Drawer mic", t)
             ui { onStatus("Mic problem: ${t.message ?: t.javaClass.simpleName}") }

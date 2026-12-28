@@ -11,6 +11,7 @@ Notable changes to SpeechKit 404, newest first. The format follows [Keep a Chang
 - **Deleting a transcript, or Clear all, now removes it from History's backup file too.** Before, the last deleted transcript (or everything after Clear all) stayed in the backup and could come back if the main file was ever damaged. Clear all also removes old damaged-file copies. Pinned entries still survive Clear all.
 - A very long download can no longer push the saved file's name out of yt-dlp's output.
 - **With History's Save new off, a cut-off Edge Dictation no longer goes into History.** When an error stops it or Android kills the app, the words wait in one private file instead, with a **Dictation cut off** notification: tap it to copy what you said (the file goes once it's copied), swipe it away to delete it. It's deleted after 24 hours either way, and a newer cut-off dictation replaces it. With notifications off, the same line shows at the top of the Edge Drawer, with an × to delete it. With Save new on, nothing changes.
+- **A dead mic no longer spins forever.** If the mic starts giving errors, Text's mic and Edge Dictation reopen it once; if that doesn't help they stop, keep every word heard so far and say "The mic stopped." A phone call or another app taking the mic still keeps the session open, and now it waits quietly instead of running a core flat out.
 
 ## [build-137] - 2026-12-26
 
