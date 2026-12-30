@@ -1,6 +1,6 @@
-# SpeechKit 404
+# SpeechKit 404: offline speech to text and text to speech for Android
 
-**[Download the latest APK from Releases](https://github.com/Uni404x64/parakeet-kokoro-android/releases/latest)**
+**[Download the latest APK from Releases](https://github.com/Uni404x64/parakeet-kokoro-android/releases/latest)** | [Website](https://uni404x64.github.io/speechkit-404/)
 
 **Talk into any app, 100% offline.** Tap the Edge Tab on the side of your screen, talk, tap again: NVIDIA Parakeet types your words into the text box you're in, or puts them on the clipboard. It works over every app, needs no cloud and no account, and doesn't replace your keyboard.
 
@@ -14,7 +14,7 @@ What else it does, all on the phone:
 
 <!-- SCREENSHOT SLOTS: docs/media/speak.png (Speak with a voice picked), docs/media/clip.png (Clip timeline with a selection), docs/media/drawer.png (Edge Drawer open over an app). -->
 
-It's free and open source (GPL-3.0), with no account, no sign-in and no API keys. Dictation, the voices and the clip trimming all run on the phone itself, so your audio and text never leave it.
+SpeechKit 404 is a free, open-source voice typing, text-to-speech and transcription app (GPL-3.0), with no account, no sign-in and no API keys. Dictation, the voices and the clip trimming all run on the phone itself, so your audio and text never leave it.
 
 **When it uses the internet:**
 - Once at first launch, to download the voice and transcription models (about 600 to 800 MB), plus the optional NPU pack (about 420 MB) on Snapdragon 8 Elite phones like the Galaxy S25. The same goes for switching voice quality or adding the NPU pack later in Settings.
@@ -35,7 +35,7 @@ Everything else, Edge Dictation included, works in airplane mode.
 **Works on:** Android 8.0 or newer, on a 64-bit ARM (arm64) phone or tablet. That's nearly every Android phone made since about 2017. It doesn't run on x86 Chromebooks or emulators, or on old 32-bit-only phones. 4 GB of memory is enough for the Lighter voice model; 8 GB or more is best for High quality. Built and tested on a Galaxy S25 Ultra.
 
 1. Open the [Releases page](https://github.com/Uni404x64/parakeet-kokoro-android/releases/latest) on your phone. No GitHub account needed.
-2. Download the `.apk` file (`SpeechKit404-buildN-npu.apk`, about 80 MB) and open it. Android asks once to allow installs from your browser.
+2. Download the `.apk` file (`SpeechKit404-buildN-npu.apk`, about 55 MB) and open it. Android asks once to allow installs from your browser.
 3. First launch asks which voice model you want (it suggests one based on your phone's memory) and downloads the models once, about 600 to 800 MB. Wi-Fi recommended. After that, everything except YouTube works offline.
 
 What changed in each build: see the [changelog](CHANGELOG.md).
