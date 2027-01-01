@@ -330,9 +330,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             (downloadProgress.sumOf { it.fraction.coerceIn(0f, 1f).toDouble() } / downloadProgress.size * 100).toInt()
         else -1
         return SessionWork.Work(
-            mic = liveRunning, play = playing || wavPlaying || clipPlaying, download = downloading,
+            // Clip's player has its own media notification (media/ClipMedia), so it isn't listed here.
+            mic = liveRunning, play = playing || wavPlaying, download = downloading,
             micSilenced = liveSilenced, downloadPct = pct,
-            media = if (clipPlaying && !playing && !wavPlaying) clipTitle.ifBlank { "Media" } else null,
+            media = null,
         )
     }
 
@@ -2018,13 +2019,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                                 reportError("Clip playback", error, quiet = true)
                                 clipError = "Can't play this file here. Export may still work."
                             }
-                            override fun onIsPlayingChanged(isPlaying: Boolean) { clipPlaying = isPlaying }
+                            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                                clipPlaying = isPlaying
+                                // First play: Android's media notification and lock-screen controls.
+                                if (isPlaying) clipPlayer?.let { p -> runCatching { com.uni404.speechkit.media.ClipMedia.attach(ctx, p) }.onFailure { e -> reportError("Media notification", e, quiet = true) } }
+                            }
                             override fun onVideoSizeChanged(size: androidx.media3.common.VideoSize) {
                                 if (size.width > 0 && size.height > 0)
                                     clipVideoAspect = size.width * size.pixelWidthHeightRatio / size.height
                             }
                         })
-                        setMediaItem(MediaItem.fromUri(uri))
+                        // The title shows on the media notification and the lock screen.
+                        setMediaItem(
+                            MediaItem.Builder().setUri(uri)
+                                .setMediaMetadata(androidx.media3.common.MediaMetadata.Builder().setTitle(title.ifBlank { "Media" }).setArtist("SpeechKit 404").build())
+                                .build(),
+                        )
                         prepare()
                     }
                 }.getOrElse { reportError("Clip player", it, "Couldn't start the player: ${it.message}"); null }
@@ -2053,9 +2063,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** The media notification's Stop: pause, back to the start, and the notification goes. The file stays loaded in Clip. */
+    fun stopClipPlayback() {
+        clipPlayer?.pause()
+        clipPlayer?.seekTo(0)
+        clipWatching = false
+        com.uni404.speechkit.media.ClipMedia.release()
+    }
+
     /** Unload / New source: drops the player and the downloaded file. */
     fun unloadClip(deleteCache: Boolean = true) {
         clipPreviewJob?.cancel()
+        com.uni404.speechkit.media.ClipMedia.release()
         clipPlayer?.release()
         clipPlayer = null
         clipPlaying = false
@@ -2213,6 +2232,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         player?.stop()
         liveRecJob?.cancel()
         releaseWavPlayer()
+        com.uni404.speechkit.media.ClipMedia.onStop = null
+        com.uni404.speechkit.media.ClipMedia.release()
         clipPlayer?.release()
         super.onCleared()
     }
@@ -2228,6 +2249,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // running; the foreground service follows it and stops as soon as nothing is.
         SessionWork.onStop = { ui { stopEverythingAudible() } }
         SessionWork.onTaskRemoved = { onSwipedAway() }
+        com.uni404.speechkit.media.ClipMedia.onStop = { ui { stopClipPlayback() } }
         runCatching {
             ContextCompat.registerReceiver(
                 ctx, noisyReceiver, android.content.IntentFilter(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY),

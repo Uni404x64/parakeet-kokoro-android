@@ -138,7 +138,8 @@ Clip is for grabbing parts of a YouTube video or a video/audio file on your phon
 - The speed button at the top steps through **1×**, **1.25×**, **1.5×**, **2×**, **0.5×** and **0.75×**. Back in the editor, playback is normal speed again.
 - An audio file shows a big music note and its title, with the controls always showing.
 - **Back** (or the exit icon, top left) returns to the editor at the same spot.
-- Straight to Watch mode: the **play** icon on a row in History → Media, or **Open with** → SpeechKit 404 on a video or audio file in your file manager.
+- Straight to Watch mode: the **play** icon on a row in History → Media, or **Open with** → SpeechKit 404 on a video or audio file in your file manager. It opens in the same SpeechKit 404 you already had open, so switching apps and coming back always lands on the player.
+- **Media controls:** while Clip plays, the notification shade and the lock screen show the title with **Play/Pause**, seeking and **Stop**; headphone and Bluetooth buttons work too. **Stop** pauses it, goes back to the start and takes the notification away; the file stays loaded in Clip. The notification also opens Clip.
 
 ## Text (transcripts and dictation)
 

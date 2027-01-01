@@ -99,6 +99,8 @@ dependencies {
     // Clip editor: player, trim export, thumbnails (needs compileSdk 36, Kotlin 2.2)
     val media3 = "1.11.1"
     implementation("androidx.media3:media3-exoplayer:$media3")
+    // Clip's media notification and lock-screen controls (MediaSession + MediaSessionService)
+    implementation("androidx.media3:media3-session:$media3")
     implementation("androidx.media3:media3-ui-compose:$media3")
     implementation("androidx.media3:media3-transformer:$media3")
     implementation("androidx.media3:media3-effect:$media3")
